@@ -31,6 +31,35 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17b — 2026-12-12 — Der Druck senkt den Knopf, statt ihn zu verschieben
+
+**Zweig `fix/symbolklick-navigation`**, abgezweigt von `origin/main` @ `0ddcf95`
+(`0.0.16`). Eigenes Arbeitsverzeichnis, eigener Zweig. Kein Force, kein Merge,
+kein `--no-verify`, keine neue Abhaengigkeit; `factory/lib/orchestrator.mjs`
+bleibt Fassade und unberuehrt.
+
+- **Die Figur bleibt, wo sie ist.** Die globale Regel `button:active` setzte
+  `transform: translateY(1px)` und damit das ganze `transform` neu. Jeder Knopf,
+  der sich per `transform` selbst zentriert, verlor diese Zentrierung beim
+  Druecken: die Figur der Buehne sprang um die halbe Groesse weg (gemessen an
+  einem 90×75-Knoten: `[446,390]` → `[491,429]`), unter dem Zeiger lag danach
+  der Raum statt der Figur. `mouseup` traf ein anderes Element, `click` fiel
+  aus, die Akte blieb zu. Jetzt senkt `translate: 0 1px` den Knopf additiv; das
+  Layout-`transform` bleibt unangetastet.
+- **Der Klick haengt am Knoten, nicht an der Stelle.** Der Knoten faengt den
+  Zeiger beim Druecken (`setPointerCapture`). Wandert die Figur waehrend des
+  Drucks — Umsortierung, laufende Aktualisierung —, endet der Klick trotzdem auf
+  der angeklickten Figur statt auf der Flaeche.
+- **Beleg am laufenden Daemon** (`127.0.0.1:7717` vorher, eigener Daemon aus
+  diesem Zweig nachher, gleiche Datenbank als Kopie). Vorher: der erste Klick
+  auf Shinon oeffnet nichts, `#drawer` bleibt ohne `open`. Nachher: der erste
+  Klick oeffnet die Akte `Shinon`. Zusatzfaelle: Druck mit Positionswechsel,
+  Doppelklick auf dieselbe Figur, zwei Figuren tauschen die Plaetze — die Akte
+  zeigt in allen drei Faellen die angeklickte Figur; eine Figur, die waehrend
+  des Drucks verschwindet, oeffnet nichts und wirft keinen Fehler.
+- **Bereichspruefung gruen:** `ui-modules` 38/38, `panel-logic` 32/32,
+  `l4-selectors` gruen, `docs-kanon` gruen; `factory/ui-dist/l4-app.js` stammt
+  aus diesem Quellstand (`vite build`, 66 Module).
 ## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
 
 **Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
@@ -229,47 +258,6 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 `npm test`: GATE pass, 948/948, 0 FAIL, `skip=0`, Exit 0. `npm run test:deep`:
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
-
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
-
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
-
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 

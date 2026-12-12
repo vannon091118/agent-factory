@@ -249,7 +249,13 @@ button {
   transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
 button:hover { color: var(--paper); border-color: var(--hair-strong); }
-button:active { transform: translateY(1px); }
+/* Der Druck senkt den Knopf, statt sein Layout zu ersetzen. Mit `transform`
+   verlor jedes Element mit eigener Zentrierung (`translate(-50%,-50%)`, z. B.
+   die Figur der Buehne) diese Zentrierung beim Druecken und sprang um die
+   halbe Groesse weg — der Zeiger stand danach neben dem Ziel, der Klick fiel
+   aus. `translate` ist eine eigene Eigenschaft und addiert sich auf das
+   bestehende `transform`. */
+button:active { translate: 0 1px; }
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
