@@ -27,7 +27,7 @@
 2. **Implementierung vor Selbstauskunft.** Bewertet wird beobachtbares Verhalten und nachvollziehbare Implementierungslogik. Produktbeschreibungen, Readmes, Roadmaps und Selbstaudits sind keine Qualitätsbelege und werden nicht benotet. Veraltete oder fehlende Dokumentation ist kein Review-Befund.
 3. **Keine erfundenen Befunde.** Jede Kritik braucht einen überprüfbaren Bezug: beobachtetes Verhalten, Datenfluss, Zustandsübergang, Vertragsverletzung, Testassertion oder reproduzierbare Laufzeitbeobachtung.
 4. **Analyse und Lösung trennen.** Erst Problem, Ursache, Auswirkung und Reichweite bestimmen. Danach darf eine Optimierungsrichtung genannt werden. Keine vorschnellen Fixlisten, keine erfundenen Pfade, keine implementationsspezifischen Umbaupläne ohne Ursachenbeleg.
-5. **Nicht geprüft ist nicht bestanden.** Eine nicht ausführbare Prüfung wird als `UNVERIFIED` markiert. Sie darf weder als PASS noch als bestätigter Defekt ausgegeben werden.
+5. **Nicht geprüft ist nicht bestanden.** Eine nicht ausführbare Prüfung bekommt den Evidenz-Vermerk `UNVERIFIED` (Definition: [docs/DEFINITIONEN.md](docs/DEFINITIONEN.md)). Sie darf weder als PASS noch als bestätigter Defekt ausgegeben werden.
 6. **Komplexität ist kein Qualitätsbonus.** Mehr Module, mehr Tests, mehr Animationen, mehr Metriken oder mehr Code erhöhen den Score nicht automatisch.
 7. **Risiko schlägt Durchschnitt.** P0- und kritische P1-Befunde bleiben Release-Blocker, auch wenn andere Kategorien hohe Werte erreichen.
 8. **Reviewer bewerten unabhängig.** Vor dem Abgleich werden Einzel-Scores und Befunde nicht gegenseitig beeinflusst.
@@ -206,7 +206,7 @@ Scores von 9.0 oder höher benötigen E4 für den bewerteten Sachverhalt. Ein Re
 ### Nicht ausgeführte Prüfungen
 
 Bei nicht verfügbaren Umgebungen, fehlenden Zugangsdaten oder nicht reproduzierbarem Setup:
-- Status `UNVERIFIED` statt PASS/FAIL.
+- Vermerk `UNVERIFIED` statt PASS/FAIL.
 - betroffene Vektoren und Unterkriterien nennen;
 - erklären, welche Aussage deshalb nicht getroffen werden kann;
 - Bewertungsabdeckung und Vertrauensstufe reduzieren;

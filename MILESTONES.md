@@ -7,10 +7,12 @@ das Zielbild [`docs/ROADMAP.md`](docs/ROADMAP.md), die laufende Chronik
 [`CHANGELOG.md`](CHANGELOG.md).
 
 Quelle: `todo.md` vor dem Split vom 2026-12-06. Die Abschnitte sind byte-genau
-übernommen (Prüfsummen in [`docs/audits/testkette/milestones-split.md`](docs/audits/testkette/milestones-split.md)).
+übernommen (Prüfsummen im Testketten-Archiv [`docs/archiv/audits-testkette.md`](docs/archiv/audits-testkette.md)).
 Ein `[x]` belegt den damaligen Lauf seines Auftrags, nicht den heutigen Stand.
 Offene Punkte in den Abschnitten sind historischer Stand; verbindlich ist die
-Liste in `todo.md`.
+Liste in `todo.md`. **Zeilenanker sind Momentaufnahmen:** jede Angabe
+`Datei:Zeile` bezieht sich auf den Commit des jeweiligen Auftrags, nicht auf den
+heutigen Kopf; wer einen Mechanismus prueft, liest die Datei, nicht die Zeile.
 
 > Ursache der zwei `mission`-FAILs, Stand 2026-12-06: Das Release-Gate blockt
 > ohne Git-Remote (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist
@@ -141,8 +143,8 @@ die Grün/Rot-Entscheidung liegt in `factory/test/runner-gate.mjs` (29 Zeilen).
   und Sperren jetzt explizit dastehen statt implizit im Ablauf zu stecken.
 - [x] **Sperren statt Raten:** `tmp-root` (`e2e` + `patch-api` teilen eine
   Temp-Wurzel), `port-7814` (`delegation-loop` + `release-api` binden beide 7814)
-  und `rotation` (neun Fälle teilen einen SQLite-Zähler). Belege:
-  `docs/audits/testkette/parallelsicherheit.md`.
+  und `rotation` (neun Fälle teilen einen SQLite-Zähler).   Belege:
+  `docs/archiv/audits-testkette.md`.
 - [x] **Gate gehärtet:** `factory/test/runner-gate.mjs` trennt harte Fehler
   (Timeout, Spawn-Fehler, Exit ≠ 0 ohne belegten Umgebungs-Gap) von
   Umgebungslücken; `hooks` liegt in `counts`, ein PASS-Defizit ist ein
@@ -273,7 +275,7 @@ Stub-Zähler 1:1).
   `test:fallback` 6/6, `test:keyless` 7/7, `test:cooldown` 4/4, `test:models`
   62/62, `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
   `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S4/`,
-  Audit: `docs/audits/routing/S4.md` (8.58, mergebar).
+  Audit: `docs/archiv/audits-fundament.md` (S4, 8.58, mergebar).
 - [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `live.fallback_scores`
   → `live.scores_jobs_only` (ein 429 ist kein Job-Fehlschlag); Policy-Fixtures
   enthalten `contractValidity`, weil die Skaleninvarianz über sechs Dimensionen läuft.
@@ -471,7 +473,7 @@ echter NVIDIA-Key, serielle Jobs.
 Ziel war nicht „mehr Gewichte“, sondern **eine** Definition, sichtbare Wirkung
 und benannte Lücken. Sechs parallele Research-Agenten haben Routing, Kontext,
 Skills/Prompts, Typografie/UI, Vektor-Retrieval und Eskalation geprüft; die
-Berichte liegen unter `docs/audits/weights/`.
+Berichte liegen verdichtet in `docs/archiv/audits-weights.md`.
 
 - [x] **Eine Registry:** `factory/lib/weighting.mjs` definiert die fünf Skalen
   (Vektor, Pool, Notiz, Prompt-Tier, Typografie) mit Einheit, Bereich,
@@ -1703,8 +1705,9 @@ UI-Branch war schon gemergt, die Doku log an mehreren Stellen.
 - [x] **Doku in dieser Runde nachgezogen:** `todo.md` (Orchestrator-Block,
   CI-/Doku-Gate-Falschaussagen, Zahlen-Drift), `README.md`,
   `docs/weights.md`, `docs/ARCHITEKTUR.md` (Inbox-Zeile, Chromium-Aussage),
-  `docs/audits/routing/{S1,S2,S4,up-down}.md` und
-  `docs/audits/weights/{01-routing,04-typography-ui,06-evaluation,PHASE-1}.md`
+  die Routing-Audits (heute `docs/archiv/audits-fundament.md` und
+  `docs/audits/routing/up-down.md`) und die Weight-Audits (heute
+  `docs/archiv/audits-weights.md`)
   (je ein Nachprüfungs-Block mit Belegtabelle), `factory/ui/DESIGN.md`
   (Abnahmetabelle der UI-Fehler).
 - **Widerspruch, damals offen (historisch):** der Messblock

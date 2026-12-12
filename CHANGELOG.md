@@ -19,6 +19,9 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 - **Kein Datum raten.** Ein Eintrag nennt den Tag, an dem der Nachweis lief.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
+- **Zeilenanker sind Momentaufnahmen.** Jede Angabe `Datei:Zeile` gilt für den
+  Commit, der den Eintrag erzeugt hat, nicht für den heutigen Kopf; wer einen
+  Mechanismus prüft, liest die Datei.
 
 <!-- testnumbers:start -->
 **Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.

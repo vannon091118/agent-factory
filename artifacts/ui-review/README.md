@@ -15,13 +15,13 @@ Die Bindung steht in [`belege.json`](belege.json). Der Check in
 
 | Datei | Was sie zeigt | Genannt in |
 |---|---|---|
-| `31-prod-room.png` | Raum-PNG in der laufenden Runtime, 1280×720, `data-room=deepnight` | `docs/agent-assets/README.md`, `docs/agent-assets/AUDIT-5.md` |
+| `31-prod-room.png` | Raum-PNG in der laufenden Runtime, 1280×720, `data-room=deepnight` | `docs/agent-assets/README.md` |
 | `31-room-morning-final.png` | Morgen-Situation der Bühne nach der Umstellung auf Raum-PNG | `docs/changelog/ARCHIV.md` |
-| `32-prod-room-stage.png` | Bühnenschnitt 1060×560, Ausschnitt wie im Browser | `docs/agent-assets/README.md`, `docs/agent-assets/AUDIT-5.md` |
-| `33-prod-room-fallback.png` | Rückfall, wenn das Raum-PNG nicht lädt (`data-room=fallback`) | `docs/agent-assets/README.md`, `docs/agent-assets/AUDIT-5.md` |
-| `34-prod-room-fallback-full.png` | Rückfall über die volle Fläche. `AUDIT-5.md` nennt es nur als Kurzform `34-…-full.png`; der volle Name steht deshalb hier | diese Datei |
-| `40-rework-stage.png` | Bühne nach dem UI-Rework, Telefonbreite | `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md` |
-| `42-rework-desktop.png` | Bühne nach dem UI-Rework, 1440×900 | `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`, `docs/ARCHITEKTUR.md` |
+| `32-prod-room-stage.png` | Bühnenschnitt 1060×560, Ausschnitt wie im Browser | `docs/agent-assets/README.md` |
+| `33-prod-room-fallback.png` | Rückfall, wenn das Raum-PNG nicht lädt (`data-room=fallback`) | `docs/agent-assets/README.md` |
+| `34-prod-room-fallback-full.png` | Rückfall über die volle Fläche. Der frühere Audit nannte nur die Kurzform `34-…-full.png`; der volle Name steht deshalb hier | diese Datei |
+| `40-rework-stage.png` | Bühne nach dem UI-Rework, Telefonbreite | diese Datei |
+| `42-rework-desktop.png` | Bühne nach dem UI-Rework, 1440×900 | diese Datei |
 | `54-plates-fixed.png` | Schriftplatten im Normalzustand nach dem Fix | `docs/changelog/ARCHIV.md` |
 | `56-focus-text.png` | Focus-Modus mit sichtbarem Bühnentext | `docs/changelog/ARCHIV.md` |
 | `71-desktop-before-halle.png` | Desktop vor der Halle, Vergleichsstand | `docs/changelog/ARCHIV.md` |

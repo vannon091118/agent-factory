@@ -102,7 +102,7 @@ die Gap-Entschuldigung (nur der belegte FAIL, kein zusätzlicher, kein Abbruch).
 | Sperre | Suiten | Grund / Beleg |
 |---|---|---|
 | `tmp-root` | `e2e`, `patch-api` | gemeinsame Temp-Wurzel bzw. Aufräumen; `parallelsicherheit.md` |
-| `port-7814` | `delegation-loop`, `release-api` | beide binden fest 7814 (`delegation-loop.mjs:138`, `release-api.mjs:10`) |
+| `port-7814` | `delegation-loop`, `release-api` | beide binden fest 7814 (`factory/test/delegation-loop.mjs:138`, `factory/test/release-api.mjs:10`) |
 | `rotation` | neun `rotation.mjs`-Fälle | gemeinsamer SQLite-Zähler; laufen als serieller Block |
 
 Der Pool sortiert lange Suiten zuerst (`estMs` aus `timing.json`), `--jobs 1`
