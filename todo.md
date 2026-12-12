@@ -44,6 +44,13 @@ Analyse mit allen Belegen:
   Doku-Commit abgewiesen. Abnahme: `test:ui:libs` im `postinstall` oder in der
   Meldung des Hooks, danach ein Push ohne Handarbeit.
 
+- [ ] `beauftragt` **Vier Remote-Zweige neben `main`.** `feat/vertrag-und-netz`,
+  `fix/fehlerklassen`, `freebuff/e0c27791562812722dc38e03` und
+  `rework/logik-battle-exit97` liegen auf `origin`, alle vier sind vollstaendig
+  in `main` enthalten (`0` Commits voraus). Abnahme: entscheiden — loeschen
+  (gemergt) oder als Zweck benennen; bis dahin bleibt `main` nicht der einzige
+  Zweig, wie der Auftrag ihn wollte.
+
 - [ ] `beauftragt` **Doku-Anker zeigen ins Leere.** 936 Anker `Datei:Zeile` in
   Markdown, 144 hinter dem Dateiende, 85 auf `orchestrator.mjs`, davon 81 hinter
   dem Ende der 40-Zeilen-Fassade (#126). Kein Gate prüft Anker. Repro:
