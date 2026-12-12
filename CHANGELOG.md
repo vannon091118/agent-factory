@@ -31,6 +31,37 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17b — 2026-12-12 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
+
+Suffix `b`: `0.0.17` traegt parallel der Gate-Schnitt; niemand renumeriert.
+Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
+
+- **Repo-Auswahl klont in die Fabrik.** `connectRepo` legt den Klon unter
+  `<DATA_DIR>/github/repos/<owner__repo>` an (aus der Konfiguration, nicht aus
+  dem CWD) und checkt `Factory-Branch` aus. Existiert der Zweig, wird er
+  ausgecheckt und per `--ff-only` auf den Remote-Stand gebracht; lokaler Stand
+  bleibt stehen und wird als `localAhead` benannt.
+- **Ein Push-Ziel.** `pushTarget`/`setPushTarget` speichern das Ziel sichtbar
+  (`meta github.push.<id>`), Standard ist `Factory-Branch`. `pushTargetFor`
+  lehnt `main` ohne ausdrueckliche Vorgabe ab (`push_target_main`),
+  `pushRepoBranch` verlangt `confirm`.
+- **Basis je Phase.** `mission/baseline.mjs` merkt sich `origin/main` beim
+  Start, prueft vor jeder Phase, uebernimmt einen bewegten Stand und blockt
+  benannt (`ziel_weg`, `funktion_umbenannt`, `ziel_erledigt`). Pruef-Zeitpunkt
+  und Commit stehen im Ledger (`mission.baseline*`), der Stufenprompt nennt die
+  Basis.
+- **Loeschen fragt nach.** `DeleteDialog` (React) und `askDelete` (Drawer) mit
+  nicht vorausgewaehltem Haekchen „Arbeitsbaum mit entfernen“; die Routen
+  verlangen `confirm=1`, der Repo-Loeschpfad zusaetzlich `remove=1`.
+- **Schreib-Guard.** `lib/write-guard.mjs` erlaubt Schreiben nur im
+  Fabrik-Arbeitsbaum des Auftrags (`missions.repo_id` +
+  `github_repos.local_path`, gebunden in `turn/setup.mjs`). `..`, absolute
+  Pfade und Symlinks nach draussen werden abgelehnt; jede Ablehnung landet in
+  `write_denials`.
+- **Tests.** `factory/test/foreign-repo-order.mjs` (`npm run test:fremd`)
+  prueft die acht Betriebsfaelle; bestehende Guard-Suiten geben den Arbeitsbaum
+  explizit mit.
+
 ## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
 
 **Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
@@ -229,47 +260,6 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 `npm test`: GATE pass, 948/948, 0 FAIL, `skip=0`, Exit 0. `npm run test:deep`:
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
-
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
-
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
-
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 

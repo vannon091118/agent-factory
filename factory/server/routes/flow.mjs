@@ -36,6 +36,7 @@ import {
 import { reasoningStats } from '../../lib/reasoning.mjs'
 import { listEscalations, resolveEscalation } from '../../lib/escalations.mjs'
 import { requireSameOrigin } from '../shared.mjs'
+import { badRequest } from '../../lib/domain/errors.mjs'
 
 // Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
 // Pruefung landet ein 5-MB-Task oder ein Array als context erst in der
@@ -192,6 +193,11 @@ export async function flowRoutes({ req, res, url, route }) {
   const deleteSessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
   if (deleteSessionRoute && req.method === 'DELETE') {
     requireSameOrigin(req)
+    // Der Dialog in der Oberflaeche ist keine Bestaetigung. Die Route verlangt
+    // sie im Request; ohne `confirm=1` passiert nichts.
+    if (url.searchParams.get('confirm') !== '1') {
+      throw badRequest('Loeschen braucht eine Bestaetigung im Request (confirm=1)')
+    }
     json(res, 200, deleteSession(decodeURIComponent(deleteSessionRoute[1])))
     return true
   }

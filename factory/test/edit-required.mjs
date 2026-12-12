@@ -24,26 +24,26 @@ try {
 
   ok('edit.guard_covers_write_tools', WRITE_TOOLS.has('write_file') && WRITE_TOOLS.has('replace_in_file'), [...WRITE_TOOLS].join(','))
 
-  const noApproval = await preToolUse({ tool: 'write_file', args: { path: 'a.txt', content: 'x' }, context: { role: 'editor', workspaceRoot: root } })
+  const noApproval = await preToolUse({ tool: 'write_file', args: { path: 'a.txt', content: 'x' }, context: { role: 'editor', workspaceRoot: root, factoryWorktree: root } })
   ok('edit.write_needs_approval', noApproval.allow === false && /Schreibfreigabe edit fehlt/.test(noApproval.reason || ''), JSON.stringify(noApproval))
 
-  ok('edit.replace_needs_approval', (await allow('replace_in_file', { role: 'editor', workspaceRoot: root })) === false)
-  ok('edit.with_approval_allowed', (await allow('write_file', { role: 'editor', workspaceRoot: root, approvals: ['edit'] })) === true)
-  ok('edit.read_unaffected', (await allow('read_file', { role: 'editor', workspaceRoot: root })) === true)
-  ok('edit.other_scope_not_enough', (await allow('write_file', { role: 'editor', workspaceRoot: root, approvals: ['test'] })) === false)
+  ok('edit.replace_needs_approval', (await allow('replace_in_file', { role: 'editor', workspaceRoot: root, factoryWorktree: root })) === false)
+  ok('edit.with_approval_allowed', (await allow('write_file', { role: 'editor', workspaceRoot: root, factoryWorktree: root, approvals: ['edit'] })) === true)
+  ok('edit.read_unaffected', (await allow('read_file', { role: 'editor', workspaceRoot: root, factoryWorktree: root })) === true)
+  ok('edit.other_scope_not_enough', (await allow('write_file', { role: 'editor', workspaceRoot: root, factoryWorktree: root, approvals: ['test'] })) === false)
 
-  const roleDeny = await preToolUse({ tool: 'write_file', args: { path: 'a.txt', content: 'x' }, context: { role: 'thinker', workspaceRoot: root, approvals: ['edit'] } })
+  const roleDeny = await preToolUse({ tool: 'write_file', args: { path: 'a.txt', content: 'x' }, context: { role: 'thinker', workspaceRoot: root, factoryWorktree: root, approvals: ['edit'] } })
   ok('edit.role_still_blocks', roleDeny.allow === false && /nur fuer editor|Schreibwerkzeug/.test(roleDeny.reason || ''), JSON.stringify(roleDeny))
 
-  ok('edit.readonly_still_blocks', (await allow('write_file', { role: 'editor', workspaceRoot: root, workspaceReadOnly: true, approvals: ['edit'] })) === false)
+  ok('edit.readonly_still_blocks', (await allow('write_file', { role: 'editor', workspaceRoot: root, factoryWorktree: root, workspaceReadOnly: true, approvals: ['edit'] })) === false)
 
   let denied = null
   try {
-    await execTool('write_file', { path: 'blocked.txt', content: 'x' }, { role: 'editor', workspaceRoot: root })
+    await execTool('write_file', { path: 'blocked.txt', content: 'x' }, { role: 'editor', workspaceRoot: root, factoryWorktree: root })
   } catch (error) { denied = error }
   ok('edit.exec_denied_code', denied?.code === 'hook_denied' && /Schreibfreigabe/.test(denied.message), denied?.message)
 
-  const written = await execTool('write_file', { path: 'allowed.txt', content: 'ok' }, { role: 'editor', workspaceRoot: root, approvals: ['edit'] })
+  const written = await execTool('write_file', { path: 'allowed.txt', content: 'ok' }, { role: 'editor', workspaceRoot: root, factoryWorktree: root, approvals: ['edit'] })
   ok('edit.exec_with_approval_writes', written?.written === true, JSON.stringify(written))
 
   // Die Freigabe darf nicht vom Modell kommen: sie wird aus der Job-Zeile gelesen.

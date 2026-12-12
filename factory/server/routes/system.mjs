@@ -2,6 +2,7 @@
 // Capabilities, Sessions, Progression, Trace/Events sowie Provider- und
 // Modellpflege. Alle Handler liefern `true`, wenn sie geantwortet haben.
 import { PORT, dbLabel, requireSameOrigin } from '../shared.mjs'
+import { badRequest } from '../../lib/domain/errors.mjs'
 import { json, bodyOf } from '../../lib/http.mjs'
 import { runsList, status } from '../../lib/orchestrator.mjs'
 import { stream, tail, trace } from '../../lib/trace.mjs'
@@ -294,6 +295,11 @@ export async function systemRoutes({ req, res, url, route }) {
   const workspaceDrop = route.match(/^\/api\/workspaces\/([^/]+)$/)
   if (workspaceDrop && req.method === 'DELETE') {
     requireSameOrigin(req)
+    // Ohne Bestaetigung im Request passiert nichts; der Dialog allein ist
+    // Dekoration.
+    if (url.searchParams.get('confirm') !== '1') {
+      throw badRequest('Loeschen braucht eine Bestaetigung im Request (confirm=1)')
+    }
     const removed = removeWorkspace(decodeURIComponent(workspaceDrop[1]))
     await trace('workspace.remove', { id: removed.id })
     json(res, 200, removed)

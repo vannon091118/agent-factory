@@ -287,20 +287,21 @@ const ANKER = [
   // verlangt den Token, frei sind nur Health und der OAuth-Callback.
   [SERVER, 66, 'requireToken'],
   [SRV_STATIC, 52, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
-  [SRV_SYSTEM, 27, "route === '/api/health'"],
-  [SRV_SYSTEM, 38, "route === '/api/runs'"],
-  [SRV_SYSTEM, 43, "route === '/api/status'"],
-  [SRV_SYSTEM, 52, "route === '/api/workspaces'"],
+  // +1 durch den `badRequest`-Import (Loeschen braucht `confirm=1`).
+  [SRV_SYSTEM, 28, "route === '/api/health'"],
+  [SRV_SYSTEM, 39, "route === '/api/runs'"],
+  [SRV_SYSTEM, 44, "route === '/api/status'"],
+  [SRV_SYSTEM, 53, "route === '/api/workspaces'"],
   [SRV_AGENTS, 21, "route === '/api/agents' && req.method === 'GET'"],
   [SRV_AGENTS, 26, "route === '/api/agents' && req.method === 'POST'"],
-  // 460 statt 426: die Eskalations-Routen (GET/Schliessen) stehen davor.
-  [SRV_FLOW, 460, "route === '/api/patches'"],
-  [SRV_SYSTEM, 65, "route === '/api/routing'"],
-  [SRV_SYSTEM, 70, "route === '/api/model-scores'"],
+  // 466 statt 426: die Eskalations-Routen (GET/Schliessen) stehen davor.
+  [SRV_FLOW, 466, "route === '/api/patches'"],
+  [SRV_SYSTEM, 66, "route === '/api/routing'"],
+  [SRV_SYSTEM, 71, "route === '/api/model-scores'"],
   // +19 Zeilen: die Capability-Route uebersetzt typisierte Fehler (502/409/400)
   // statt 500, der Zustandsblock wuchs entsprechend.
-  [SRV_SYSTEM, 104, "route === '/api/capabilities'"],
-  [SRV_SYSTEM, 117, "route === '/api/sessions'"],
+  [SRV_SYSTEM, 105, "route === '/api/capabilities'"],
+  [SRV_SYSTEM, 118, "route === '/api/sessions'"],
   // Zeilennummern nach dem 09.12.2026 (+1 durch den `config`-Import,
   // +401-Sperre). Die Nummern sind der Sollinhalt, nicht die Wahrheit selbst:
   // wer router.mjs umsortiert, zieht diese Tabelle mit.
@@ -339,7 +340,7 @@ const ANKER = [
   ['factory/lib/orchestrator/queue-guard.mjs', 16, 'export function jobRunnableProblem(job = {})'],
   ['factory/lib/orchestrator/turn/run.mjs', 15, 'export async function runJob(job)'],
   ['factory/lib/orchestrator/turn/run.mjs', 39, 'function beginTurn(job, jobKind, startedMs)'],
-  ['factory/lib/orchestrator/turn/setup.mjs', 21, 'export async function prepareTurn(turn)'],
+  ['factory/lib/orchestrator/turn/setup.mjs', 22, 'export async function prepareTurn(turn)'],
   ['factory/lib/orchestrator/turn/route.mjs', 12, 'export async function selectTurnRoute(turn)'],
   ['factory/lib/orchestrator/turn/exchange.mjs', 20, 'export async function exchangeTurn(turn)'],
   ['factory/lib/orchestrator/turn/finish.mjs', 24, 'export async function finishTurn(turn)'],

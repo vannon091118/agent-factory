@@ -2,26 +2,12 @@
 // Git-QA-Lauf. Die Oberflaeche kennt nur Routen und Namen; Tokens bleiben
 // serverseitig. Kein Merge, kein Force-Push und keine Branch-Loeschung.
 import { $, esc, api, toast, showError } from './core.js'
+import { kicker, pill, commitLine, paintWorktrees, deleteRepoFlow } from './github-common.js'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 const RISK_LABELS = ['Basis', 'Lesen', 'Analyse', 'Push + PR', 'Manuell', 'Blockiert']
 const RISK_CLASSES = ['is-base', 'is-muted', 'is-muted', 'is-ready', 'is-warn', 'is-danger']
-
-function kicker(text) {
-  return '<span class="gh-kicker">' + esc(text) + '</span>'
-}
-
-function pill(text, state = '') {
-  return '<span class="gh-pill' + (state ? ' ' + state : '') + '">' + esc(text) + '</span>'
-}
-
-function commitLine(value) {
-  const raw = String(value || '')
-  const [hash, ...subject] = raw.split('\t')
-  if (!hash) return 'kein Commit gelesen'
-  return esc(hash) + (subject.length ? ' · ' + esc(subject.join(' ')) : '')
-}
 
 export function githubSection({ heading = true } = {}) {
   return (heading ? '<h2>GitHub</h2>' : '') +
@@ -68,6 +54,7 @@ function repoRow(repo) {
       '<button class="primary gh-overview-btn">Branches &amp; PRs</button>' +
       '<button class="ghost gh-sync">Sync</button>' +
       '<button class="ghost gh-list">Worktrees</button>' +
+      '<button class="ghost is-danger gh-delete-repo">Verbindung löschen</button>' +
     '</div>' +
     '<div class="gh-overview" aria-live="polite"></div>' +
     '<details class="gh-details">' +
@@ -98,25 +85,6 @@ function repoRow(repo) {
       '<div class="gh-plan-out"><p class="gh-empty">Noch kein Plan. „Plan erstellen“ liest nur.</p></div>' +
     '</section>' +
   '</article>'
-}
-
-function worktreeLine(worktree) {
-  const label = worktree.primary ? 'Haupt-Klon' : worktree.managed ? 'verwaltet' : 'extern'
-  const branch = worktree.branch || (worktree.detached ? 'detached' : '?')
-  return '<div class="gh-wt-row">' +
-    '<span class="gh-wt-branch">' + esc(branch) + '</span>' +
-    '<span class="gh-wt-label">' + esc(label) + '</span>' +
-    '<span class="gh-wt-path" title="' + esc(worktree.path) + '">' + esc(worktree.path) + '</span>' +
-    (worktree.managed && !worktree.primary
-      ? '<button class="ghost gh-remove" data-path="' + esc(worktree.path) + '">entfernen</button>'
-      : '') +
-  '</div>'
-}
-
-function paintWorktrees(container, worktrees) {
-  if (!container) return
-  container.innerHTML = (worktrees || []).map(worktreeLine).join('') ||
-    '<span class="gh-empty">Keine Worktrees.</span>'
 }
 
 function paintStatus(status) {
@@ -546,6 +514,8 @@ export async function wireGithub() {
         composer.remove()
         toast('PR #' + data.pull.number + ' erstellt')
         await loadOverview(row)
+      } else if (event.target.closest('.gh-delete-repo')) {
+        await deleteRepoFlow({ id, label: row.dataset.id, api, refresh, toast })
       } else if (event.target.closest('.gh-remove')) {
         const target = event.target.closest('.gh-remove').dataset.path
         await api('/api/github/repos/' + encodeURIComponent(id) + '/worktrees?path=' + encodeURIComponent(target),

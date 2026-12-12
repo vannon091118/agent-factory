@@ -1,6 +1,7 @@
 // Start eines Turns: Workspace, Projektvertrag, Rolle und Agent. Der Block
 // war frueher der Anfang von `runJob`; die Reihenfolge der Schritte und die
 // Fehlerbehandlung (ein Fehler hier beendet den Job als 97) sind unveraendert.
+import path from 'node:path'
 import { ROOT, nowIso } from '../../store.mjs'
 import { get, run } from '../../db.mjs'
 import { trace } from '../../trace.mjs'
@@ -33,6 +34,27 @@ async function loadTurnWorkspace(turn) {
   turn.workspace = job.workspace ? getWorkspace(job.workspace) : null
   job.workspaceRoot = turn.workspace?.root || ROOT
   job.workspaceReadOnly = turn.workspace?.readOnly === true
+  // Schreiben ist nur in einem Fabrik-Arbeitsbaum erlaubt, der zu diesem
+  // Auftrag gehoert. Die Bindung steht an der Mission (repo_id), nicht im
+  // Prompt und nicht im CWD. Ohne Bindung bleibt der Guard zu.
+  job.factoryWorktree = null
+  if (job.mission_id) {
+    const boundRepoId = get('SELECT repo_id FROM missions WHERE id = ?', job.mission_id)?.repo_id
+    const boundRepo = boundRepoId ? get('SELECT id, local_path FROM github_repos WHERE id = ?', boundRepoId) : null
+    if (boundRepo) {
+      const fold = (value) => (process.platform === 'win32' ? String(value).toLowerCase() : String(value))
+      if (fold(path.resolve(boundRepo.local_path)) === fold(path.resolve(job.workspaceRoot))) {
+        job.factoryWorktree = boundRepo.local_path
+      }
+    }
+  }
+  await trace('job.worktree', {
+    jobId: job.id,
+    role: job.role,
+    missionId: job.mission_id || null,
+    worktree: job.factoryWorktree,
+    grund: job.factoryWorktree ? 'gebunden' : 'kein_fabrik_arbeitsbaum',
+  })
   // Projekt-Contract aus dem tatsaechlichen Workspace, nicht aus dem
   // Factory-Installationsverzeichnis. Ein ungueltiger Projektvertrag wird
   // als Contract-Fehler sichtbar; er darf nicht still auf den Fallback
