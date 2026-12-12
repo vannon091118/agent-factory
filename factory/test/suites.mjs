@@ -273,6 +273,10 @@ export const EXPECTED = {
   // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
   // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
   smartRouterMetrics: 6,
+  // Der Pre-Commit-Hook schreibt die Metrics-CSV fort. 21 Pruefungen: Erstlauf,
+  // Anhaengen mit fremder Spalte, Auffrischen in derselben Minute,
+  // unveraendert, nicht fortschreibbar. Ohne den Test war der Hook ungeprueft.
+  metricsSync: 21,
   // Frische des Builds: ein frisch gebautes Bundle muss byte-gleich sein.
   uiBundleFresh: 2,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
@@ -457,7 +461,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 51, deep: 88, nativeSum: 2676 }
+// 12.12.2026, registry:record: gate 51 -> 52, nativeSum 2676 -> 2697 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2697 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
@@ -837,6 +842,7 @@ export const NATIVE_SUITES = [
   // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
   // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
   { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', expected: EXPECTED.uiBundleFresh, timeoutMs: 120000, estMs: 1500, gate: true },
+  { key: 'metricsSync', script: 'metrics-sync.mjs', expected: EXPECTED.metricsSync, timeoutMs: 120000, estMs: 3000, gate: true },
   // Der benutzte Browserstand steht im Baum (`factory/test/browser-pin.json`),
   // geschrieben von `npm run browser:pin`. Abweichung oder fehlendes Binary
   // sind benannte FAILs; Gate, weil sonst zwei Rechner zwei Messungen sind.

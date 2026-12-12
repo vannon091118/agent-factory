@@ -99,8 +99,10 @@ export const AREAS = Object.freeze({
     suites: ['catchHygiene', 'catchLogs', 'gateBudgetScope', 'uiBundleFresh'],
   },
   docs: {
-    prefixes: ['docs/', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'MILESTONES.md', 'todo.md'],
-    suites: [],
+    // `factory/metrics/sync.mjs` schreibt `docs/metrics/factory-metrics.csv`;
+    // ein Fehler dort ist ein Doku-Fehler, nicht ein Werkzeug-Fehler.
+    prefixes: ['docs/', 'factory/metrics/', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'MILESTONES.md', 'todo.md'],
+    suites: ['metricsSync'],
   },
 })
 
