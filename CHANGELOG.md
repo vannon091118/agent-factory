@@ -28,6 +28,25 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
+
+**Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
+`0.0.15`). Kein Kit, keine Rebase-Fremdquelle, keine neue Abhaengigkeit.
+
+- **400 Zeilen sind jetzt maschinell.** `factory/test/loc-limit.mjs` zaehlt
+  `factory/lib/**/*.mjs`, `factory/ui/**/*.js` und `factory/web/**/*.jsx`
+  (286 Dateien). Vier Pruefungen: Scan, unbekannte Datei ueber 400, Wachstum
+  gegen die Baseline, Baseline-Pfade loesen auf. `loc-baseline.json` listet den
+  Bestand; er darf nicht wachsen. Gate-Suite `locLimit` (4), negativ belegt:
+  401-Zeilen-Datei rot, eine Zeile Wachstum rot, danach wieder gruen.
+- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388
+  (`llm/{prompt,setup,attempts,key-wait,outcomes,http-error,compression-hooks}.mjs`),
+  `providers.mjs` 438 -> 37 (`provider-{catalog,keys,model}.mjs`),
+  `context-compression.mjs` 565 -> 155 (`compression/{levels,messages,store,report}.mjs`),
+  `atomizer.mjs` 432 -> 25 (`atomizer/{config,mechanical,semantic}.mjs`). Die Fassaden halten nur die
+  Exportliste; `provider-keys.mjs` bleibt bei Schicht, dann Alias, dann Datei.
+- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module und 0 Zyklen ueber 227 Knoten; `REGISTRY_MIN` steht auf dem gemessenen Stand.
+
 ## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
 
 **Zweig `chore/betrieb-belege`**, abgezweigt von `main` @ `27ae916` (#134,
@@ -252,24 +271,6 @@ Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 - **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
   haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
   aus `node factory/tools/cvar-sample-size.mjs --write`.
-## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
-
-**Der Befund:** `factory/lib/roles.mjs` reichte den Skilltext roh aus
-`readFile(..., 'utf8')` weiter. `skill/*.md` liegt in einem Windows-Checkout
-(`core.autocrlf=true`) als CRLF, und jedes CRLF kostet ein Byte im
-Systemprompt. Auf `main` (`40090ae`) in einem frischen Baum auf Windows
-gemessen: 35 von 40 Rollen sind 92 bis 163 Byte zu lang,
-`prompt.baseline_sha256` ist rot, obwohl sich kein Wort geaendert hat. Die
-Rollendatei war nicht betroffen, ihre Zerlegung prueft schon auf CRLF.
-
-**Die Aenderung:** `normalizeEol()` entfernt CR an der einen Lesestelle. Der
-Sollwert `factory/test/prompt-baseline.json` bleibt **unveraendert** — er
-haelt LF und stimmt nach dem Fix wieder: 40 Rollen byte-gleich.
-
-**Die Pruefungen:** `prompt.no_crlf_in_prompt` (kein CR in einem der 40
-Prompts) und `prompt.normalize_eol` (CRLF und CR werden zu LF). Mit dem rohen
-Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
-`EXPECTED.promptPlan` folgt 12 -> 14; `REGISTRY_MIN` ist nicht angefasst.
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

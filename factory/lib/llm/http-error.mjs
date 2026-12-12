@@ -1,0 +1,47 @@
+// Eine Antwort, die kein Erfolg ist: klassifizieren, buchen, entweder wechseln
+// oder begruendet abbrechen. Der Aufrufer wiederholt die Schleife danach.
+import { keyId, observe } from '../router.mjs'
+import { trace } from '../trace.mjs'
+import { badRequest } from './errors.mjs'
+
+export async function handleHttpError({
+  route, status, rawBody, rule, started, limitRpm, jobId, role,
+  routes, state, advance, failedAttempt, noteTransportFailure, sleep, keyIndex,
+}) {
+  // `park: false`: ein 5xx gehoert dem Provider, nicht dem Schluessel. Ohne
+  // das parkte der Key 1500 ms, `pickKey` warf `keys_busy`, und der Job
+  // starb nach einem einzigen Request an einem transienten 503.
+  await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
+  failedAttempt(route, status, started)
+  const body = rawBody.slice(0, 300)
+  await trace('llm.fehler', {
+    jobId,
+    role,
+    key: keyId(route.providerId, keyIndex),
+    provider: route.providerId,
+    status,
+    body,
+  })
+  // 400/404/422: der Request ist falsch, nicht der Provider. Wiederholen
+  // wiederholt nur den Fehler, und ein Cooldown macht daraus ein Limit —
+  // genau die Verwechslung, die fuer 401 behoben wurde, eine Klasse daneben.
+  if (rule.action === 'fail') {
+    // Nicht jede Ablehnung ist ein 4xx: was die Tabelle nicht kennt (3xx, 1xx),
+    // wirft `unexpected` mit Exit 99 — sonst behauptet der Aufruf
+    // `bad_request` (89), waehrend die Tabelle 99 sagt.
+    if (rule.code === 'bad_request') throw badRequest(status, body)
+    throw Object.assign(
+      new Error(`unerwarteter Status ${status}${body ? `: ${body}` : ''}`),
+      { code: rule.code, status, body },
+    )
+  }
+  // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider: mit einer
+  // Alternative wird sofort gewechselt, ohne Alternative bleibt es beim
+  // Retry — der zaehlt als Transportfehler, nicht als Modellschritt, und
+  // nach drei Versuchen ohne Modellantwort bricht der Aufruf mit
+  // `provider_unavailable` ab. Wichtig ist das `continue`: ein Fehlerbody
+  // ist keine Antwort, sonst gilt ein gescheiterter Job als fertig.
+  if (rule.action === 'retry' && state.routeIndex + 1 < routes.length && await advance(route, 'server_error')) return
+  await sleep(rule.backoffMs)
+  await noteTransportFailure(route, `http_${status}`, status, {}, rule)
+}

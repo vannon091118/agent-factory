@@ -1,13 +1,13 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `27ae916` (`0.0.15`), geprüft am 12.12.2026. Dieses Dokument
+Stand: `main` @ `844d7e2` (`0.0.16`), geprüft am 12.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 210 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 227 Module unter `factory/lib/**` (DFS über alle relativen
 
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 210 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 227 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -246,11 +246,11 @@ unten (base → focus → evidence → turn).
 | Delegations-Loop | `lib/loop.mjs` | `createLoopContext` + `decideStep`: reine Decision Table für Wake-Guard, Manager-Wait und Rundenlimit; zwei Entscheidungsstellen lesen sie: `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und `orchestrator/heartbeat-steps.mjs`); Suite `loopDecide` 18/18 |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Team-Meeting/Battle (optional) | `lib/intake/question-catalog.mjs` + `lib/intake/catalog-store.mjs` + `lib/mission/battle.mjs` + `lib/mission/battle-store.mjs` + `lib/mission/stages.mjs` | Katalogentwurf mit Pflichtfragen wird persistiert; `catalogView` liefert nur `id`, `goal`, `missionId`, `status`, `catalog` und Zeitstempel, keinen Session-, Workspace- oder Rohkontext; `POST /api/catalogs/:id/approve` startet erst nach Antworten und Freigabe eine blockierte Mission und den Job `team_meeting`; `runJob` führt das Battle aus und speichert es in `battles`; fünf unabhängige Antworten auf den freigegebenen Fragenkatalog, je eigenes gepinntes Modell mit SHA-256-Fingerprint aus Modell, Provider, deklarierter Capability und gelerntem Vektor; Overlay mit n/5 und Differenzen, fünf Stimmen, Nutzer-Veto und -Freigabe; `approveBattleForMission` ruft `releaseBattleJobs` als einzigen Folgepfad auf und ordnet den Plan-Job ein; Veto/Reopen bleiben vor dem Plan-Job; ein fehlgeschlagenes Team-Meeting ist ueber `POST /api/missions/:id/team-meeting/retry` wiederholbar, ein Claim ohne Mission wird mit derselben Missions-ID fortgesetzt; eigener `job_kind = 'team_meeting'`; die Mission uebernimmt die Abnahme aus der Katalog-Pflichtfrage `acceptance`, ein Battle ohne Abnahme startet nicht; ein Fehler vor oder im Battle-Executor setzt die Stage `failed` und den Job terminal `failed`, statt `blocked` + `running` zu hinterlassen; ein Providerfehler im Battle behaelt seinen Exit (91), eine ungueltige Modellantwort endet als Contract-Fehler 95 |
-| Atomizer-Split | `lib/atomizer.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split |
+| Atomizer-Split | `lib/atomizer.mjs` (Fassade) + `lib/atomizer/{config,mechanical,semantic}.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split. Die Fassade hält nur die Exportliste, `mechanical.mjs` ist rein (kein Modell, keine DB, keine Zeit), `semantic.mjs` prüft Adapter und Budget |
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 395 + 345/174/100/138/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,gh,api,store,service,integration}.mjs` | OAuth-Code-Tausch und lokaler gh-Import, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees, Branch-/Diff-Übersicht, PR-Erzeugung und optionale Git-QA; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:161` |
-| LLM-Aufruf | `lib/llm.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
+| LLM-Aufruf | `lib/llm.mjs` (Schleife) + `lib/llm/{prompt,setup,attempts,key-wait,outcomes,http-error,compression-hooks}.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. `setup.mjs` entscheidet Stufen, Capability, Werkzeuge und Rangfolge, `attempts.mjs` führt Fehlversuche und Ablehnungen je Aufruf, `key-wait.mjs` hält das Warten endlich, `http-error.mjs` klassifiziert eine Fehlerantwort. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError`; die vollständige Belegung steht in 6.1, die HTTP→Code-Tabelle in `llm/status.mjs` |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `job.end`/`manager.wait` sind der einzige Kind-End-Wake, `dispatchOutbox` für Wait und Neustart; `test:events` 29/29 |
@@ -382,8 +382,9 @@ und das Skillset `git-qa`.
 
 ### Kontextkompression
 
-`lib/context-compression.mjs` prüft vor jedem Modellwechsel den
-Session-Schalter `compress_enabled` (0 = aus, 1 = an). Bei 1 verdichtet der
+`lib/context-compression.mjs` (Fassade) prüft vor jedem Modellwechsel den
+Session-Schalter `compress_enabled` (0 = aus, 1 = an); die Teile liegen in
+`lib/compression/{levels,messages,store,report}.mjs`. Bei 1 verdichtet der
 Agenten-Level den Prompt nach einem API-Fehler, der Turn-Level vor einer
 Orchestrationsrunde, der Session-Level erzeugt einen HTML-Bericht. Jede
 Verdichtung schreibt Level, Methode, Grund, Budget, Vorher/Nachher, Ergebnis
