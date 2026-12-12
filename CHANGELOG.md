@@ -167,6 +167,21 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
 
+- **Ereignisse sprechen.** `8edeb44`, 2026-12-12: `shared/ereignis-sprache.mjs`
+  gibt jedem der 199 Ereignistypen aus dem Baum einen Satz — Akteur aus der
+  Besetzung (`ui/cast.js`), Aussage, bei Bedarf Grund und naechster Schritt.
+  Keine Kennung, kein Feldname, kein Exit-Code, keine Aufzaehlung; ein
+  unbekannter Typ wird als Luecke benannt statt leer gerendert.
+  `narrateTraceEvent` in `shared/domain.mjs` ist nur noch Re-Export.
+- **Gemessen, nicht behauptet.** Echter Lauf `node factory/test/demo.mjs` (28
+  Ereignisse, 17 Typen), Messwerkzeug
+  `docs/audits/ereignis-sprache/messung.mjs` gegen Basis `0ddcf95`: vorher 0/28
+  in Sprachform und 7 leere Zeilen, nachher 28/28 und keine leere.
+- **Gate.** Suite `ereignisSprache` (15): Typen aus den Produzenten gelesen,
+  Sprachform je Typ, acht echte Zeilen wortgleich, Namensparitaet zur
+  Besetzung. `npm test`: 981 PASS, 2 FAIL ausschliesslich `browserPin`
+  (Chromium fehlt, offener Punkt in `todo.md`); `npm run test:docs` Exit 0.
+
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
 **Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
@@ -263,19 +278,6 @@ Eigener Arbeitsbaum.
 Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 `npm run test:docs` Exit 0.
 
-## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
-
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
-  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
-  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
-  Fremdlauf ohne Datei im Repo ist verworfen.
-- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
-  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
-  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
-  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
-- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
-  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
-  aus `node factory/tools/cvar-sample-size.mjs --write`.
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

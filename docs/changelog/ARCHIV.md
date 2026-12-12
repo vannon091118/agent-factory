@@ -10,7 +10,7 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-12: `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
+Stand 2026-12-12: `0.0.13x` ist hier, weil der Ereignis-Satz-Eintrag (`0.0.16`) den Changelog ueber 300 Zeilen schob. `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
 in der Registry, drei Catches mit Zeile) den Changelog ueber 300 Zeilen schob.
 Die aeltere `0.0.13t` im Changelog kann nicht wandern: ihre Nummer steht hier
 schon fuer die Rechte-Fassung, und eine dritte Dublette waere ein Gate-Fehler.
@@ -1937,3 +1937,17 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 
 
+
+## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
+  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
