@@ -38,3 +38,56 @@ Abschnitt, nicht die heutige Zeile.
 | `README.md:153` vs. `README.md:163` vs. `docs/DOKU.md:45-47` | Drei Namen für dieselbe Sache: „das Gate meldet“, „der lokale Lauf ist der Nachweis“, „der lokale Gate-Lauf“. | Eine Definition: Gate = Kommando mit Exit-Code; der Hook fährt es. |
 | `todo.md`, P0 Benutzerprofil vs. `0-REVIEW-VECTOR-MATRIX.md:301` | „ausdrücklich akzeptieren“ und „akzeptiertes Restrisiko“ ohne Form und ohne Eigentümer. | `akzeptiert` braucht Datum, Grund, Tragweite und den Betreiber. |
 | `docs/SYSTEMBESCHREIBUNG.md:669` vs. `README.md:153` | „kein Beweis für alle Betriebsarten“ und „Prosa ist kein Beleg“ gebrauchen Beweis und Beleg austauschbar. | `belegt` stützt, `Beweis` ist der reproduzierbare Lauf; beides steht oben. |
+
+## Umgebungen
+
+Zwei Umgebungen, zwei Namen, keine Synonyme. Aufgenommen am 2026-12-12,
+Basis `main` @ `ec14fbf`.
+
+| Name | Festlegung in einem Satz | Schreibweise |
+|---|---|---|
+| **BUFFY B** | Diese Cloud-Umgebung ist `BUFFY B`: Linux, Agent-Workspace, Vorschau auf Port 3003, kein Windows. | immer `BUFFY B`, ohne Suffix |
+| **BUFFY A** | Jede Instanz auf einem Windows-Gerät ist `BUFFY A`, je Gerät durchnummeriert. | `BUFFY A`, `BUFFY A-2`, `BUFFY A-3` |
+
+1. **Jede Doku, die eine Umgebung meint, benutzt genau diesen Namen.** „Werkbank“,
+   „lokal“, „diese Maschine“, „dieser Rechner“ und „hier“ sind keine
+   Umgebungsnamen; sie werden ersetzt, sobald eine Umgebung gemeint ist.
+2. **Betriebsart ist keine Umgebung.** `Werkbank` und `Release`
+   (`AGENTS.md`) meinen Repo und Zielkonto. Beide Betriebsarten laufen in
+   BUFFY A und in BUFFY B; wer ein Gerät meint, schreibt den Umgebungsnamen.
+3. **Keine Synonyme, keine Kürzel.** Kein `WB`, kein `A/B`, keine Umschreibung
+   wie „die Windows-Kiste“. Ein neuer Name ist eine neue Umgebung und braucht
+   einen Eintrag in dieser Tabelle.
+4. **Commit-Bodies nennen die Umgebung**, in der gebaut oder getestet wurde
+   (Beispiel: „gebaut in BUFFY B“). Ein Beleg ohne Umgebung ist halb.
+
+## Doku-Grenzen
+
+1. **10 MiB für `docs/` ohne `docs/archiv/`.** Die Summe wird gemessen, nicht
+   geschätzt; Gate ist `kanon.archivgrenze` in `npm run test:docs`.
+2. **Über der Grenze wandert das Älteste unverändert** nach `docs/archiv/`
+   (Bilder und Belege) oder `docs/changelog/ARCHIV.md`. Das Original bleibt in
+   der Git-Historie; niemand löscht, niemand komprimiert nach.
+3. **Das Archiv ist unveränderlich.** Jede Zahl darin ist eine Momentaufnahme
+   und trägt den Commit, gegen den sie gemessen wurde.
+4. **Doku wird gekürzt statt ergänzt.** Eine neue Aussage ersetzt die alte an
+   ihrer einen Stelle; keine zweite Fassung daneben, keine Zahl in drei Dateien.
+
+## Konfliktarme Form
+
+Die Form, die zwei gleichzeitige Agents nicht in einen Marker laufen lässt:
+
+1. **Feste Abschnittsreihenfolge** je Dokument; die Pflichtreihenfolge steht in
+   `docs/DOKU.md`.
+2. **Anhänge unten an einem definierten Anker.** Neue Abschnitte hängen am Ende
+   ihres Dokuments, nie mitten zwischen bestehende.
+3. **Keine Umnummerierung bestehender Einträge**, keine Umschreibung bereits
+   gemergter Abschnitte.
+4. **Jede Aussage genau eine Heimat.** Besitzliste: `docs/DOKU.md`.
+5. **Tabellen mit stabiler erster Spalte.** Zeilen werden angehängt, nicht
+   umsortiert.
+6. **Versionen nie rückwirkend umbenennen.** Eine Kollision bekommt den
+   nächsten freien Suffix; das ist der einzige erlaubte Eingriff an einer
+   Versionszeile.
+7. **Der PR-Body beschreibt den Konflikt selbst:** Basis-Commit, angefasste
+   Dateien, je Konflikt eine Zeile zur Lösung.

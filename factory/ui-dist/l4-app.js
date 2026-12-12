@@ -13051,6 +13051,13 @@ var W = (e, t = "Die Gilde") => zn(e) || t, Bn = (e) => typeof e == "string" ? e
 		})
 	},
 	{
+		test: (e) => e === "job.worktree",
+		say: (e) => e.grund === "gebunden" ? { was: `${W(e.role)} arbeitet in genau dem Arbeitsbaum, den der Auftrag festlegt.` } : {
+			was: `${W(e.role)} arbeitet nicht im Arbeitsbaum des Auftrags.`,
+			warum: "Der Auftrag hat keinen Arbeitsbaum in der Fabrik; Schreiben bleibt gesperrt."
+		}
+	},
+	{
 		test: (e) => e === "job.release",
 		say: (e) => ({ was: `${W(e.role)} hat die Arbeit zur Freigabe vorgelegt.` })
 	},

@@ -15,6 +15,9 @@ den man nachträglich zurechtlegt, ist keiner.
 3. **Eine neue Version bekommt einen neuen Ordner.** Der alte Ordner bleibt als
    Historie stehen. `v0.0.12` wird nie mit `v0.0.13`-Bildern überschrieben, und
    ein Bild wird nie innerhalb eines Ordners umbenannt oder umnummeriert.
+   Überschreitet `docs/` die 10-MB-Grenze, wandert der älteste Ordner unverändert
+   nach `docs/archiv/screenshots/`; die 0.0.12-Sätze stehen dort. Die Regel
+   steht in [`../DEFINITIONEN.md`](../DEFINITIONEN.md), Abschnitt „Doku-Grenzen".
 
 Sortiert der Dateimanager alphabetisch, liest er damit genau die Reihenfolge,
 in der die Bilder im README erscheinen.

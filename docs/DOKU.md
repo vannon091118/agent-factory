@@ -47,9 +47,9 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
    nächste Version ist die nächste Patchstelle (`0.0.14`), kein Doppelbuchstabe,
    keine dritte Stelle.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
-   CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale
-   Gate-Lauf ist der Nachweis. Das ist **Werkbank-Zustand**, kein Release-Blocker;
-   die zwei Betriebsarten stehen in `AGENTS.md`.
+   CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der Gate-Lauf in
+   BUFFY B oder BUFFY A ist der Nachweis. Das ist **Werkbank-Zustand**, kein
+   Release-Blocker; die zwei Betriebsarten stehen in `AGENTS.md`.
 6. **Die Architektur kommt zuletzt.** Sie beschreibt den Zustand, den alle
    anderen Dokumente zusammen ergeben. Kollidieren zwei Beschreibungen, gewinnt
    nicht die ältere und nicht die lautere, sondern die, die beide Zustände
@@ -72,3 +72,13 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
    Struktur- und Größenzahlen in die CSV, Abnahmeschwellen in
    `factory/test/suites.mjs`. Ein Dokument, das eine dieser Zahlen selbst
    führt, ist die zweite Wahrheit — und wird auf einen Verweis gekürzt.
+11. **Umgebungen haben zwei Namen.** `BUFFY B` ist diese Cloud, `BUFFY A` jede
+   Instanz auf einem Windows-Gerät. „lokal" und Umschreibungen für das Gerät
+   sind keine Umgebungsnamen; gemeint ist immer der Umgebungsname. `Werkbank`
+   und `Release` sind Betriebsarten, keine Umgebungen. Festlegung:
+   `docs/DEFINITIONEN.md`, Abschnitt „Umgebungen".
+12. **Doku wird gekürzt statt ergänzt.** Eine neue Aussage ersetzt die alte an
+   ihrer einen Stelle; neue Abschnitte hängen unten an einem Anker, bestehende
+   werden nicht umnummeriert oder umgeschrieben. Über 10 MiB (ohne
+   `docs/archiv/`) wandert das Älteste unverändert ins Archiv; Gate ist
+   `kanon.archivgrenze`.

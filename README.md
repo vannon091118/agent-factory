@@ -55,21 +55,21 @@ Der Stand `0.0.13` bleibt als Historie stehen:
 
 ![Leitstand im Integrationsstand 0.0.13: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.13/01-leitstand.png)
 
-Der Stand `0.0.12` bleibt als Historie stehen:
+Der Stand `0.0.12` liegt als Historie im Archiv:
 
-![Leitstand mit Bühne, Gilde, laufenden Vorgängen und Aktivität](docs/screenshots/v0.0.12/01-leitstand.png)
+![Leitstand mit Bühne, Gilde, laufenden Vorgängen und Aktivität](docs/archiv/screenshots/v0.0.12/01-leitstand.png)
 *Der Leitstand am Morgen: Bühne, Gilde und was gerade läuft.*
 
-![Vorgangsliste mit Urteilen je Job](docs/screenshots/v0.0.12/02-vorgaenge.png)
+![Vorgangsliste mit Urteilen je Job](docs/archiv/screenshots/v0.0.12/02-vorgaenge.png)
 *Vorgänge mit Urteil — COMPLETE, BLOCKED, INVALID_CONTRACT, PARTIAL.*
 
-![Akte eines Jobs mit Contract, Capabilities und Auftrag](docs/screenshots/v0.0.12/03-akte.png)
+![Akte eines Jobs mit Contract, Capabilities und Auftrag](docs/archiv/screenshots/v0.0.12/03-akte.png)
 *Die Akte eines Jobs: Contract, Capabilities, Auftrag, Kontext.*
 
-![Routing-Ansicht mit Pfad, Reward und Key-Pools](docs/screenshots/v0.0.12/04-routing.png)
+![Routing-Ansicht mit Pfad, Reward und Key-Pools](docs/archiv/screenshots/v0.0.12/04-routing.png)
 *Routing: Pfad, Reward, Endpoint und die Pools der Keys.*
 
-![Ereignisstrom mit Zeitstempeln und Typen](docs/screenshots/v0.0.12/05-strom.png)
+![Ereignisstrom mit Zeitstempeln und Typen](docs/archiv/screenshots/v0.0.12/05-strom.png)
 *Der Strom: jedes Ereignis mit Zeitstempel und Typ.*
 
 ## Sieben Auftritte

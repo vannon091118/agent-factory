@@ -1,3 +1,12 @@
+# Quelltext ist im Repo LF. Ohne diese Zeilen schreibt ein Windows-Checkout
+# (BUFFY A, core.autocrlf=true) CRLF in den Blob und jeder Merge gegen main
+# wird zum Vollkonflikt ohne Inhaltsaenderung. Siehe 0.0.17c.
+factory/**/*.mjs text eol=lf
+factory/**/*.js text eol=lf
+factory/**/*.jsx text eol=lf
+factory/**/*.css text eol=lf
+factory/**/*.json text eol=lf
+*.md text eol=lf
 # Generierte Dateien: eine Zeile pro Stand, damit ein Windows-Checkout keine
 # CRLF-Version erzeugt und jeder Sync nur die echte Aenderung zeigt.
 docs/metrics/factory-metrics.csv text eol=lf

@@ -842,8 +842,9 @@ wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
 Die Zeitgrenze je Suite kommt aus der Messung: `factory/test/budgets.mjs` setzt
 sie auf 3x `estMs` (Untergrenze 60 s, Deckel 300 s, 120 s ohne Messung), das
-Gesamtbudget auf den letzten vollständigen Gate-Lauf dieser Maschine (2x, in
-`factory/test/.tmp/gate-budget.json`), mindestens 240 s. Ein Timeout nennt
+Gesamtbudget auf den letzten vollständigen Gate-Lauf derselben Umgebung (2x, in
+`factory/test/.tmp/gate-budget.json`; BUFFY B und BUFFY A sind schneller oder
+langsamer und haben darum je Umgebung eine eigene Messung), mindestens 240 s. Ein Timeout nennt
 diese Messung und heißt „Grenze falsch bemessen“, nicht „Code kaputt“; ein
 Budgetriss bei fremden Läufen zählt als Last, nicht als Code-Fehler.
 

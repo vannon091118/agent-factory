@@ -16,6 +16,19 @@ Pflichtwahrheit.
 | [`audits-phasen.md`](audits-phasen.md) | `docs/audits/{status,ui,pr,relation,integration,skills}/**` | Phasen-, Status- und UI-Audits 2026-12-08 bis 2026-12-12 |
 | [`audits-fundament.md`](audits-fundament.md) | `docs/audits/routing/**`, `docs/migration/**`, `docs/evidence/ap-*` | Routing-Phasen, Migration, Evidence, Design-Entscheidungen |
 
+## Bildbelege (unverändert verschoben)
+
+Stand des Schnitts: `main` @ `ec14fbf`, gemessen am 2026-12-12. `docs/` lag
+ohne Archiv bei 34,66 MiB; die Grenze von 10 MiB steht in
+[`../DEFINITIONEN.md`](../DEFINITIONEN.md). Verschoben wurde ohne Änderung an
+Inhalt, Name oder Reihenfolge — das Original bleibt in der Git-Historie.
+
+| Pfad hier | Herkunft | Inhalt |
+|---|---|---|
+| [`audits/ui/`](audits/ui/) | `docs/audits/ui/**` | 14 MiB UI-Review-PNG der Phasen 2026-12-10 bis 2026-12-12 |
+| [`audits/status/`](audits/status/) | `docs/audits/status/**` | 9 MiB Status- und Drawer-Aufnahmen derselben Phasen |
+| [`screenshots/v0.0.12/`](screenshots/v0.0.12/) | `docs/screenshots/v0.0.12/**` | fünf Leitstand-Bilder der Version 0.0.12, im README verlinkt |
+
 ## Was bewusst liegen bleibt
 
 | Pfad | Grund |

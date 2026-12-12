@@ -286,6 +286,61 @@ const missingVectors = VECTORS.filter((id) => !new RegExp(`\\|\\s*${id}\\s*\\|`)
 if (missingVectors.length) matrixFaults.push(`0-REVIEW-VECTOR-MATRIX.md: Vektoren fehlen: ${missingVectors.join(', ')}`)
 report('kanon.review_einstieg', matrixFaults, 'Kopf, Einstiegsblock und 10 Vektoren')
 
+// --- 15. Umgebungen haben genau zwei Namen -------------------------------
+// Zwei Agents, die dieselbe Maschine verschieden benennen, schreiben zwei
+// Wahrheiten ueber denselben Lauf. Geprueft wird die Festlegung selbst, nicht
+// die Prosa: beide Namen muessen im Kanon stehen, und die Ersatznamen duerfen
+// im Kanon nicht als Umgebung auftauchen.
+const defs = exists('docs/DEFINITIONEN.md') ? read('docs/DEFINITIONEN.md') : ''
+const agents = exists('AGENTS.md') ? read('AGENTS.md') : ''
+const UMGEBUNGEN = ['BUFFY A', 'BUFFY B']
+const envFaults = []
+for (const name of UMGEBUNGEN) {
+  if (!new RegExp(`\\*\\*${name}\\*\\*`).test(defs)) envFaults.push(`docs/DEFINITIONEN.md: ${name} ist nicht festgelegt`)
+  if (!agents.includes(name)) envFaults.push(`AGENTS.md: ${name} fehlt`)
+}
+// Die zwei Aufzeichnungen bleiben aussen vor: Changelog und Archiv sind Belege
+// eines Tages und werden nicht nachgeschrieben (DEFINITIONEN, Doku-Grenzen 3).
+const ERSATZNAMEN = [/diese Maschine/i, /lokale Maschine/i, /auf diesem Rechner/i, /auf dieser Maschine/i]
+const HISTORIE = new Set(['CHANGELOG.md', 'docs/changelog/ARCHIV.md'])
+for (const rel of KANON) {
+  if (!exists(rel) || HISTORIE.has(rel)) continue
+  lines(rel).forEach((line, index) => {
+    // Die Regel selbst muss die verbotenen Woerter nennen duerfen.
+    if (/keine Umgebungsnamen/.test(line)) return
+    for (const pattern of ERSATZNAMEN) {
+      if (pattern.test(line)) envFaults.push(`${rel}:${index + 1} nennt eine Umgebung als "${line.trim().slice(0, 60)}"`)
+    }
+  })
+}
+report('kanon.umgebungen', envFaults, `${UMGEBUNGEN.join(' und ')} festgelegt, keine Ersatznamen im Kanon`)
+
+// --- 16. Archivgrenze: 10 MiB fuer docs/ ohne docs/archiv ----------------
+// Die Grenze war bisher Prosa und wurde dreimal gerissen. Gemessen wird der
+// Arbeitsbaum ohne den Archivordner: was dort liegt, ist bewusst alt und
+// zaehlt nicht gegen das Budget der gepflegten Doku.
+const ARCHIV_MIB = 10
+const sizeFaults = []
+let docBytes = 0
+let docFiles = 0
+const walkDocs = (rel) => {
+  for (const entry of fs.readdirSync(abs(rel), { withFileTypes: true })) {
+    const child = `${rel}/${entry.name}`
+    if (entry.name === 'archiv' && rel === 'docs') continue
+    if (entry.isDirectory()) walkDocs(child)
+    else if (entry.isFile()) {
+      docBytes += fs.statSync(abs(child)).size
+      docFiles += 1
+    }
+  }
+}
+if (exists('docs')) walkDocs('docs')
+const docMib = docBytes / (1024 * 1024)
+if (docMib > ARCHIV_MIB) {
+  sizeFaults.push(`docs/ hat ${docMib.toFixed(2)} MiB in ${docFiles} Dateien, Grenze ${ARCHIV_MIB} MiB — das Aelteste nach docs/archiv/ verschieben`)
+}
+report('kanon.archivgrenze', sizeFaults, `${docMib.toFixed(2)} MiB in ${docFiles} Dateien (Grenze ${ARCHIV_MIB} MiB, ohne docs/archiv/)`)
+
 if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
   process.exit(1)

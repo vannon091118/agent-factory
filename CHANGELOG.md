@@ -33,8 +33,8 @@ von Hand.
 
 ## 0.0.17c — 2026-12-12 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
 
-Suffix `b`: `0.0.17` traegt parallel der Gate-Schnitt; niemand renumeriert.
-Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
+Suffix `c`: `0.0.17` traegt parallel der Gate-Schnitt, `0.0.17b` vergab #148;
+niemand renumeriert. Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
 
 - **Repo-Auswahl klont in die Fabrik.** `connectRepo` legt den Klon unter
   `<DATA_DIR>/github/repos/<owner__repo>` an (aus der Konfiguration, nicht aus
@@ -60,8 +60,16 @@ Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
   `write_denials`.
 - **Tests.** `factory/test/foreign-repo-order.mjs` (`npm run test:fremd`)
   prueft die acht Betriebsfaelle; bestehende Guard-Suiten geben den Arbeitsbaum
-  explizit mit.
-
+    explizit mit.
+- **Doku-Norm, konfliktarm.** Umgebungen haben genau zwei Namen: `BUFFY B`
+  (diese Cloud) und `BUFFY A` (je Windows-Geraet durchnummeriert); festgelegt in
+  `docs/DEFINITIONEN.md` §Umgebungen und `AGENTS.md` §Umgebungen. Doku wird
+  gekuerzt statt ergaenzt, neue Abschnitte haengen unten an einem Anker,
+  bestehende Eintraege und Versionszeilen werden nicht umnummeriert. Grenze
+  10 MiB fuer `docs/` ohne `docs/archiv/`, geprueft von `kanon.archivgrenze`;
+  27 MiB Bildbelege (`docs/audits/ui`, `docs/audits/status`,
+  `docs/screenshots/v0.0.12`) liegen unveraendert in `docs/archiv/`. Der
+  PR-Body nennt Basis-Commit, Dateien und je Konflikt eine Zeile.
 - **Nachzug auf `main` @ `ec14fbf`.** Merge statt Rebase, kein Force-Push: `main`
   hat `0.0.17b` inzwischen an #148 vergeben, dieser Zweig nimmt `0.0.17c`.
   Konflikt in `theme-base.css` (CRLF im Zweig gegen die Token-Zeilen von `main`):

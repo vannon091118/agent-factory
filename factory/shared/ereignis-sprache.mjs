@@ -206,6 +206,15 @@ const RULES = [
     }),
   },
   {
+    test: (t) => t === 'job.worktree',
+    say: (d) => (d.grund === 'gebunden'
+      ? { was: `${actor(d.role)} arbeitet in genau dem Arbeitsbaum, den der Auftrag festlegt.` }
+      : {
+        was: `${actor(d.role)} arbeitet nicht im Arbeitsbaum des Auftrags.`,
+        warum: 'Der Auftrag hat keinen Arbeitsbaum in der Fabrik; Schreiben bleibt gesperrt.',
+      }),
+  },
+  {
     test: (t) => t === 'job.release',
     say: (d) => ({ was: `${actor(d.role)} hat die Arbeit zur Freigabe vorgelegt.` }),
   },
