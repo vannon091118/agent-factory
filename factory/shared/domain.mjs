@@ -2,6 +2,12 @@
 // keine Datenbank und kein HTTP: hier stehen nur benannte Regeln, die sonst
 // dreimal in server.mjs, app.js und dem Orchestrator liegen.
 
+// Ereignis -> Satz liegt in einer eigenen Datei: 172 Ereignistypen mit einer
+// Regel je Familie passen nicht in diese Fassade. Der Re-Export haelt den
+// bestehenden Import `/ui/domain.js` gueltig.
+import { narrateTraceEvent } from './ereignis-sprache.mjs'
+export { narrateTraceEvent, narrateEventParts, eventLanguageFaults, roleName, EVENT_FALLBACK } from './ereignis-sprache.mjs'
+
 export function clampCount(value, fallback, min, max) {
   const n = Number(value ?? fallback)
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.trunc(n))) : fallback
@@ -240,133 +246,8 @@ export function narrateSkillImpulse({
   return `${skillName} (${action})`
 }
 
-export function narrateTraceEvent(ev = {}) {
-  const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-  const refs = ev.refs && typeof ev.refs === 'object' ? ev.refs : ev
-  const type = String(ev.type || '')
-  const seed = `${ev.id ?? ''}|${ev.t ?? ''}|${type}`
-  const role = refs.role || payload.role || payload.author || ''
-  const name = role ? flairFor(role).title : ''
-  const whoRef = refs.jobId || ev.jobId || refs.threadId || ev.threadId || ''
-  const prefix = whoRef ? `${whoRef}  ` : ''
-
-  if (type === 'skill.activated') {
-    const sk = payload.skillName || 'Skill'
-    const reason = payload.matchReason ? ` (${payload.matchReason})` : ''
-    return prefix + `⚡ Fähigkeit aktiviert: ${sk}${reason}`
-  }
-  if (type.startsWith('skill.outjob.')) {
-    if (payload.summary) return prefix + payload.summary
-    const target = payload.skillName || payload.sourceJobId || role
-    return prefix + pickVariant([
-      `⚒ Skill-Schmiede Outjob für ${target}`,
-      `⚒ Talentschmiede prüft Praxisfunde (${target})`,
-      `⚒ Outjob feilt an der Fähigkeit (${target})`,
-    ], seed)
-  }
-  if (type.startsWith('skill.')) {
-    if (payload.summary) return prefix + payload.summary
-    return prefix + pickVariant([
-      `${role || 'Agent'} veredelt ‚${payload.skillName || 'Talent'}‘${payload.level ? ` · Lv.${payload.level}` : ''}`,
-      `Talentbewegung bei ${role || 'Gilde'}: ‚${payload.skillName || 'Talent'}‘`,
-    ], seed)
-  }
-  if (type.startsWith('progression.')) {
-    if (payload.dialogue || payload.summary) return prefix + (payload.dialogue || payload.summary)
-    return prefix + pickVariant([
-      `Erfahrungs-Update für ${payload.agentName || role || 'Gefährte'} (${payload.xpDelta > 0 ? '+' : ''}${payload.xpDelta || 0} XP)`,
-      `Fortschritts-Eintrag: ${payload.agentName || role || 'Gefährte'}`,
-    ], seed)
-  }
-  if (type.startsWith('routing.')) {
-    const route = payload.von && payload.nach ? `${payload.von} → ${payload.nach}` : (payload.provider || 'Pfad')
-    const base = [route, payload.modell, payload.grund || payload.hinweis, payload.status].filter(Boolean).join(' · ')
-    return prefix + pickVariant([
-      `Pfad-Wechsel: ${base}`,
-      `Schlüssel-/Modellrouting: ${base}`,
-      `Verbindungs-Signal: ${base}`,
-    ], seed)
-  }
-  if (type.startsWith('mission.')) {
-    const msg = [payload.stage, payload.bericht, payload.hinweis, ev.source || payload.source].filter(Boolean).join(' · ')
-    return prefix + pickVariant([
-      `Missions-Takt: ${msg || type}`,
-      `Etappe gemeldet: ${msg || type}`,
-      `Fortschritt im Auftrag: ${msg || type}`,
-    ], seed)
-  }
-  if (type === 'llm.request') {
-    const m = payload.modell || payload.model || ''
-    return prefix + pickVariant([
-      `${name || 'Gefährte'} befragt Modell${m ? ` (${m})` : ''}`,
-      `Denkanstoß an ${m || 'Modell'} durch ${role || 'Agent'}`,
-      `Modellanfrage läuft${m ? ` · ${m}` : ''}`,
-    ], seed)
-  }
-  if (type === 'llm.response' || type === 'llm.done') {
-    return prefix + pickVariant([
-      `Antwort eingetroffen für ${role || 'Agent'}`,
-      `Modell liefert Resultat an ${name || role || 'Werkbank'}`,
-    ], seed)
-  }
-  if (type.startsWith('tool.')) {
-    const tool = payload.werkzeug || payload.tool || payload.art || 'Werkzeug'
-    return prefix + pickVariant([
-      `${role || 'Agent'} greift zu ${tool}`,
-      `Werkzeug-Einsatz: ${tool}${role ? ` (${role})` : ''}`,
-      `Klingenschlag mit ${tool}`,
-    ], seed)
-  }
-  if (type === 'job.queued' || type === 'job.added') {
-    return prefix + pickVariant([
-      `Neuer Auftrag für ${role || 'Gilde'} eingereiht`,
-      `Arbeitsauftrag an ${name || role || 'Werkbank'} übergeben`,
-      `Aufnahme in die Schmiede (${role || 'offen'})`,
-    ], seed)
-  }
-  if (type === 'job.end' || type === 'job.finished') {
-    const ex = payload.exit
-    if (ex === 0) {
-      return prefix + pickVariant([
-        `${name || role || 'Gefährte'} meldet sauberen Abschluss (Exit 0)`,
-        `Werkstück fertiggestellt durch ${role || 'Agent'} (Exit 0)`,
-        `Auftrag rund abgeschlossen (${role || 'Agent'} · Exit 0)`,
-      ], seed)
-    }
-    return prefix + pickVariant([
-      `${name || role || 'Agent'} bricht mit Exit ${ex ?? '?'} ab`,
-      `Lauf beendet: ${payload.status || 'Fehler'} (Exit ${ex ?? '?'})`,
-    ], seed)
-  }
-  if (type.startsWith('board.')) {
-    const actor = payload.author || payload.role || refs.role || 'Team'
-    if (type === 'board.post') return prefix + pickVariant([`${actor} eröffnet eine Frage im Forum`, `Neuer Forums-Faden von ${actor}`], seed)
-    if (type === 'board.seen' || type === 'board.fetch') return prefix + pickVariant([`${actor} liest den Forums-Ping`, `${actor} holt Rückfrage ab`], seed)
-    if (type === 'board.answered' || type === 'board.comment') return prefix + pickVariant([`${actor} antwortet im Forum`, `Rückmeldung von ${actor} eingegangen`], seed)
-  }
-  if (type === 'daemon.recover' || type === 'daemon.start' || type === 'http.listen') {
-    return prefix + pickVariant([
-      'Schmiede-Daemon synchronisiert und einsatzbereit',
-      'Leitstand lauscht am Takt — Werkbänke bereit',
-      'Daemon-Wache hochgefahren',
-    ], seed)
-  }
-  if (type === 'capabilities.sync') {
-    return prefix + pickVariant([
-      'Fähigkeits- & Modellregister abgeglichen',
-      'Werkzeug- und Rollenprofil synchronisiert',
-    ], seed)
-  }
-  if (type === 'job.start' || type === 'job.claim') {
-    return prefix + pickVariant([
-      `${name || role || 'Gefährte'} nimmt Arbeit am ${flairFor(role).toolNoun} auf`,
-      `Lauf gestartet für ${role || 'Agent'}`,
-    ], seed)
-  }
-
-  const fallback = payload.werkzeug || payload.art || payload.status || refs.role || payload.role || payload.author || payload.hinweis || ''
-  return prefix + fallback
-}
+// Ereignisse bekommen ihren Satz in `shared/ereignis-sprache.mjs`. Hier steht
+// keine zweite Fassung: Ansicht und Server lesen denselben Text.
 
 export function narrateActivityPulse({
   activeJob = null,
