@@ -13621,6 +13621,13 @@ var W = (e, t = "Die Gilde") => rr(e) || t, ir = (e) => typeof e == "string" ? e
 		})
 	},
 	{
+		test: (e) => e === "mission.plan_derived",
+		say: (e) => ({
+			was: `Die Etappe ${dr(e.stage)} hat die Runtime getragen. Der Plan kam aus Kind-Ergebnis, Mechanik oder fester Folge.`,
+			warum: "Delegiert wurde zuerst; den Rest liest die Runtime danach, statt ihn vom Modell im selben Zug zu verlangen."
+		})
+	},
+	{
 		test: (e) => e === "mission.plan_missing",
 		say: (e) => ({
 			was: `Der Auftrag ist ohne lesbaren Plan in die Etappe ${dr(e.stage)} gegangen.`,
