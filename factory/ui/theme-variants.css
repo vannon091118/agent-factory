@@ -305,3 +305,4 @@ html[data-variante="signal"] {
   --shadow-card: 0 0 0 1px color-mix(in srgb, var(--signal) 14%, transparent);
   --shadow-tab-on: inset 0 -2px 0 var(--signal);
 }
+

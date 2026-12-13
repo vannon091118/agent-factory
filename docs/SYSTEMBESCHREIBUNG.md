@@ -493,7 +493,7 @@ API: `GET /api/identities`, `GET /api/identities/:role/pool`,
 - **GitHub-Integration:** Repository-bezogene Abläufe über Connector- und
   Release-Pfade.
 
-## Starten und Docker
+## Starten
 
 Voraussetzung ist Node.js 24.15 oder neuer; die Runtime verwendet die
 eingebaute `node:sqlite`-API.
@@ -524,9 +524,11 @@ fremder Listener auf dem Port bleibt unangetastet (Ausnahme: `--force`).
 ### Von null bis laufender Leitstand
 
 Eine neue Datenbank startet leer: kein Modell im Pool, keine Gilde, kein Team,
-keine Persona. `npm run bootstrap` legt idempotent an, was der Leitstand
-braucht: Katalog aus `factory/providers/index.json`, Personas und Cast, Gilde
-und Team. Forum, Missionen und Jobs bleiben leer; es gibt keinen Backfill.
+keine Persona. Der Daemon legt den Startbestand beim ersten Start selbst
+idempotent an — Katalog aus `factory/providers/index.json`, Personas und
+Cast, Gilde und Team; nur Fehlendes wird ergänzt, vorhandene Zeilen fasst
+er nicht an. `npm run bootstrap` macht dieselbe Arbeit ausdrücklich von
+Hand. Forum, Missionen und Jobs bleiben leer; es gibt keinen Backfill.
 
 ```bash
 npm install
@@ -576,24 +578,21 @@ Skips (`responsive`, `releaseLock`, `poolUi`, `releaseApi`) sind geschlossen,
 Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in
 Git.
 
-Docker:
+Die kanonische Arbeitsumgebung ist das Workspace-System der Factory:
+jeder Workspace läuft in einem eigenen Baum (Git-Worktree) mit eigener
+Datenbank (`factory/data/stores/<id>/factory.db`); der Originalcode wird
+nie direkt angefasst. Änderungen entstehen als Patches und werden nur mit
+Freigabe übernommen — automatisch bei definiertem Schreibrecht im
+Workspace oder per expliziter Freigabe des Nutzers (Opt-in).
 
-```bash
-cp factory/.env.docker.example factory/.env.docker
-npm run pipeline:docker
-```
-
-Der Pipeline-Runner baut und startet den Compose-Stack, wartet auf Health und
-fährt die Pipeline. Das Projekt wird read-only nach `/project` gemountet;
-Workspace `W` bleibt read-only, für echte Änderungen ist Workspace `E`
-vorgesehen. Die Datenbank liegt in einem eigenen Volume. Das
-Container-Root-Dateisystem ist read-only, Linux-Capabilities sind entfernt,
-`no-new-privileges` ist aktiv, temporäre Dateien landen in tmpfs. Testläufe
-erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Historie,
-Datenbank oder `node_modules`; Provider-Keys werden nicht an den Testprozess
+Verpackung (optional): `docker-compose.yml` legt denselben Daemon in
+einen Container (`npm run pipeline:docker`); der Container ist
+Auslieferungsform, nicht der Arbeitsweg. Testläufe erhalten eine
+bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Historie, Datenbank
+oder `node_modules`; Provider-Keys werden nicht an den Testprozess
 vererbt.
 
-Docker begrenzt den Containerprozess, nicht den Host vor Prozessen, denen der
+Die Sandbox begrenzt den Arbeitsbaum, nicht den Host vor Prozessen, denen der
 Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
 Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen. Jede
 `/api`-Route prüft zusätzlich den `Host`-Header gegen die gebundene Adresse,
@@ -696,7 +695,7 @@ Grund.
 ## Tests und Nachweise
 
 Die Testkette trennt schnelle deterministische Gates, ausführliche native
-Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
+Prüfungen, Browser-E2E, Container-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten; welche
 Betriebsart gilt, steht in [`AGENTS.md`](../AGENTS.md#zwei-betriebsarten).
 
@@ -714,7 +713,7 @@ Abhakliste steht in
 an sind; es ist keine feste Zahl aus einem alten Lauf. Die Grenze je Teil ist
 2x die gemessene Dauer — ohne feste Untergrenze und ohne Deckel; ein Teil ohne
 eigene Messung bekommt den Median der gemessenen Teile. Ein gerissenes Budget
-endet als namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit
+endet als namentlicher Fehlschlag der Testzeit und wird nicht mit
 `--no-verify` umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern
 eine Ausrede.
 
@@ -726,7 +725,7 @@ den Browser, `process.platform` fuer POSIX-Signale. Jede Sonde liefert `ok`,
 `command` und `detail`. Fehlt das Werkzeug, wird die Suite nicht gestartet und
 zaehlt als `skip` mit Grund und Sonde; ist es da und die Suite scheitert, ist
 das ein `fail` ohne Ausrede. Die fruehere Zeile
-`GATE pass_with_environment_gaps` ist entfallen: sie machte aus vier nie
+die frühere Sammelzeile für Läufe mit Umgebungslücken ist entfallen: sie machte aus vier nie
 gelaufenen Teilen einen gruenen Lauf.
 
 **Der Vertrag wird gegen den Pruefer gehalten, nicht gegen die Doku.**
@@ -883,8 +882,8 @@ npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
 npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
 npm run test:e2e:live                 # echter Job gegen den echten Provider (eigene Abnahme)
-npm run test:docker                   # rotierender Docker-Fall
-npm run test:docker:all               # alle Docker-Fälle
+npm run test:docker                   # rotierender Container-Fall
+npm run test:docker:all               # alle Container-Fälle
 npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
 npm run hooks:install                 # lokale Hooks aktivieren
 ```
@@ -936,7 +935,7 @@ registrierten nativen Suiten, also die Standardlinie plus die langsameren
 Teile (Mission, Release, Progression, Delegation, Rotation, Browser-Suiten,
 Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
 im Pool; das Zeitfenster der Standardlinie gilt nicht. Browser-E2E läuft nur
-mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
+mit `--e2e` mit (`npm run test:deep:e2e`), Container nie.
 
 Der echte Provider-Lauf ist eine eigene Abnahme: `npm run test:e2e:live` startet
 einen echten Daemon, seeded den Modell-Pool und fährt einen echten Job gegen den
@@ -979,11 +978,11 @@ Eine Suite mit eigenem Fixture nimmt nur einen eigenen Testdaemon
 (`ownOnly`): `test:release:api` seedet eine Release-Zeile in ihre DB und lehnt
 `FACTORY_URL` ab, weil sie sonst eine andere DB prüfte als ihr Fixture.
 
-### Docker ist optional
+### Container ist optional
 
-Docker-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.
+Container-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.
 `--docker`), kein Bestandteil von `npm test` oder `test:deep`. Ohne
-Docker-Daemon meldet der Lauf `SKIP docker_e2e`; das ist kein Fehlschlag und
+Container-Laufzeit (Docker) meldet der Lauf `SKIP docker_e2e`; das ist kein Fehlschlag und
 kein offener Punkt. Wer Container prüfen will, startet sie bewusst; wer sie
 nicht braucht, lässt sie aus. Der Gewichts-Benchmark ist ebenfalls eine echte,
 optionale Probe.

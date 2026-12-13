@@ -40,7 +40,11 @@ eingefügten Zahlen — versioniert unter
 [docs/screenshots](docs/screenshots/README.md).
 
 ![Leitstand 0.0.15: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.15/01-leitstand.png)
-![Leitstand 0.0.18: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.18/01-leitstand.png)
+![Leitstand 0.0.19: Bühne mit Cast, Gilde gefüllt, Büro mit Composer rechts](docs/screenshots/v0.0.19/01-leitstand.png)
+
+![Telefon 0.0.19: mobile Navigation am Fuß](docs/screenshots/v0.0.19/02-telefon-navigation.png)
+
+![Palette Moor 0.0.19: dunkles Grün als Farbvariante](docs/screenshots/v0.0.19/03-palette-moor.png)
 *Der Stand `0.0.18`: Bühne, Cast und Büro in einer Aufnahme aus einem echten Lauf. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Gegenüber `0.0.17` ist der Leitstand im Betrieb unverändert; der Schnitt liegt in Missionskette, Terminal ohne HOME und der Doku.*
 
 Der Stand `0.0.17` bleibt als Historie stehen:

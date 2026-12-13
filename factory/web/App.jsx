@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createUi } from './ui/panels.jsx'
-import { DockComposer } from './DockComposer.jsx'
 import { StageIsland } from './StageIsland.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
 
@@ -15,10 +14,6 @@ export function App({ store, stageBridge }) {
   const [focus, setFocus] = useState(false)
   const toggleFocus = useCallback(() => setFocus((on) => !on), [])
   const { activeRailTab, activeMonitorTab } = useStoreSelector(store, store.selectors.layout)
-  // Ein Sessionbeginn setzt die Panels mit eigenem Formularzustand neu auf.
-  // Der Schluessel ist der ehrliche Reset: die halb getippte Aufgabe der
-  // vorigen Session kann so nicht in die naechste wandern.
-  const sessionId = useStoreSelector(store, (s) => s.selectedSessionId || '')
   const counts = useStoreSelector(store, (s) => ({
     openPings: s.status?.board?.pings || 0,
     jobsTotal: (s.status?.jobs || []).length,
@@ -30,15 +25,6 @@ export function App({ store, stageBridge }) {
   const stages = ui.list('stage')
   const topbar = ui.first('topbar')
   const sidebar = ui.first('sidebar')
-
-  const syncDockHeight = useCallback((dockEl) => {
-    const dock = dockEl || document.querySelector('.dock')
-    const root = document.documentElement
-    if (!dock || !root?.style?.setProperty) return
-    const rect = dock.getBoundingClientRect ? dock.getBoundingClientRect() : null
-    const h = Math.round(Number(dock.offsetHeight) || Number(rect?.height) || 0)
-    if (h > 0) root.style.setProperty('--dock-h', `${h}px`)
-  }, [])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -82,15 +68,11 @@ export function App({ store, stageBridge }) {
         requestAnimationFrame(() => document.getElementById('p-net')?.scrollIntoView({ block: 'start' }))
       }
     }
-    const onResize = () => syncDockHeight()
     document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('resize', onResize)
-    syncDockHeight()
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('resize', onResize)
     }
-  }, [store, syncDockHeight, toggleFocus])
+  }, [store, toggleFocus])
 
   const tabLabel = (tab) => {
     const count = tab.badge ? tab.badge(counts) : 0
@@ -152,7 +134,14 @@ export function App({ store, stageBridge }) {
           ))}
         </div>
       </main>
-      <DockComposer key={sessionId} store={store} onDockMeasure={syncDockHeight} />
+      <nav className="tabs" aria-label="Bereiche" style={{ position: 'sticky', bottom: 0, background: 'var(--bg-dock)', zIndex: 30 }}>
+        <a href="#p-net" onClick={() => store.setStageView?.('swarm')}>Schwarm</a>
+        <a href="#p-orch-chat" onClick={() => store.setRailTab('chat')}>Büro</a>
+        <a href="#p-ledger" onClick={() => store.setMonitorTab('ledger')}>Vorgänge</a>
+        <a href="#p-board" onClick={() => store.setRailTab('mission')}>Forum</a>
+        <a href="#p-trace" onClick={() => store.setMonitorTab('trace')}>Strom</a>
+        <a href="#p-net" onClick={() => store.setStageView?.('router')}>Routing</a>
+      </nav>
       {ui.list('overlay').map((overlay) => (
         <React.Fragment key={overlay.id}>
           {overlay.mount({ store, stageBridge })}

@@ -26,6 +26,7 @@ import {
 // zusaetzlich stehen. Ohne diesen Import wirft createStore() beim Aufruf
 // `ReferenceError: resolveUiMode is not defined` und der L4-Boot stirbt.
 import { resolveUiMode, visibleEvent, domainsForEvent as baseDomainsForEvent } from '/ui/store-mode.js'
+import { createBoardActions } from '/ui/store-board.js'
 
 export { resolveUiMode, canBootReactL4, visibleEvent } from '/ui/store-mode.js'
 
@@ -974,40 +975,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     }
   }
 
-  const postBoard = async ({ body, mentions = '' }) => {
-    await apiFn('/api/board', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        author: 'main',
-        sessionId: state.selectedSessionId || null,
-        body: String(body || ''),
-        mentions: String(mentions || '').split(',').map((s) => s.trim()).filter(Boolean),
-      }),
-    })
-    showToast('ins Forum geschrieben')
-    await refreshAll()
-  }
-
-  const replyThread = async (threadId, body) => {
-    await apiFn('/api/board/' + encodeURIComponent(threadId) + '/comments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ author: 'main', body }),
-    })
-    showToast('Antwort geschrieben')
-    closeDrawer()
-    await refreshAll()
-  }
-
-  const closeThread = async (threadId) => {
-    await apiFn('/api/board/' + encodeURIComponent(threadId) + '/close', {
-      method: 'POST',
-    })
-    showToast('Thread als Ergebnis geschlossen')
-    closeDrawer()
-    await refreshAll()
-  }
+  // Die Board-Aktionen entstehen weiter unten (nach `closeDrawer`), weil
+  // die Fabrik ihre Drawer-Abhaengigkeit sofort aufloest — ein Aufruf an
+  // dieser Stelle liefe in einen TDZ-Fehler beim Store-Boot.
 
   const sendMissionMessage = async (jobId, body) => {
     if (!jobId) { showToast('Kein aktiver Orchestrator'); return null }
@@ -1215,6 +1185,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       focusKey: null,
     })
   }
+
+  const { postBoard, replyThread, closeThread, openThreadDossier } = createBoardActions({
+    apiFn, getState: () => state, setState, showToast, refreshAll, closeDrawer,
+  })
 
   const openJobDossier = async (id, returnToId = null) => {
     const job = await apiFn('/api/jobs/' + encodeURIComponent(id))
@@ -1496,15 +1470,6 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       idleDialogHistory: res.key ? [...(prev.idleDialogHistory || []), res.key].slice(-200) : (prev.idleDialogHistory || []),
     }))
     if (res.outjobFlag) showToast('Pause-Gespräch geplant')
-  }
-
-  const openThreadDossier = async (id, returnToId = null) => {
-    const board = await apiFn('/api/board')
-    const thread = (board.threads || []).find((t) => t.id === id)
-    if (!thread) { showToast('Thread unbekannt'); return }
-    setState({
-      drawer: { open: true, kind: 'thread', title: 'Gespräch', payload: thread, returnToId },
-    })
   }
 
   const openConfigDossier = async (focusProvider = null, returnToId = 'config') => {

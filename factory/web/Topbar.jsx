@@ -4,6 +4,23 @@ import { nameFor } from '/ui/cast.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { connectionLabel } from './panel-logic.js'
 
+const PALETTES = [
+  { id: 'warm', label: 'Warm' },
+  { id: 'kante', label: 'Kante' },
+  { id: 'flach', label: 'Flach' },
+  { id: 'signal', label: 'Signal' },
+  { id: 'tinte', label: 'Tinte' },
+  { id: 'moor', label: 'Moor' },
+  { id: 'nacht', label: 'Nacht' },
+]
+
+function applyPalette(id) {
+  document.documentElement.dataset.variante = id
+  try { localStorage.setItem('factory-palette', id) } catch {
+    // Lagerung nicht verfügbar: die Palette gilt dann nur für diese Sitzung.
+  }
+}
+
 function activeJobsFrom(status = {}) {
   const running = (status.runningJobs || (status.running ? [{ id: status.running, role: status.runningRole }] : []))
     .map((job) => ({ ...job, role: job.role || 'gefährte', waiting: false }))
@@ -21,6 +38,7 @@ function Value({ booted, children }) {
 export function Topbar({ store }) {
   const { status, routing, rpmHist, connection, booted } = useStoreSelector(store, store.selectors.topbar)
   const [nowText, setNowText] = useState(() => clock())
+  const [palette, setPalette] = useState(() => document.documentElement.dataset.variante || 'warm')
 
   useEffect(() => {
     const t = setInterval(() => setNowText(clock()), 1000)
@@ -114,6 +132,16 @@ export function Topbar({ store }) {
         </span>
         <span id="clock">{nowText}</span>
       </div>
+      <select
+        id="palette-select"
+        className="ghost"
+        aria-label="Farbpalette"
+        title="Farbpalette wechseln"
+        value={palette}
+        onChange={(e) => { setPalette(e.target.value); applyPalette(e.target.value) }}
+      >
+        {PALETTES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
       <button
         className="ghost rel"
         id="release-open"

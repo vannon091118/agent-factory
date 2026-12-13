@@ -5,7 +5,9 @@ import { phaseOfJob } from '/ui/l4-phases.js'
 import { Avatar } from './Avatar.jsx'
 import { ReportShelf } from './ReportShelf.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
-import { bumpUnread, composeIntakeText, isNearBottom } from './panel-logic.js'
+import { bumpUnread, isNearBottom } from './panel-logic.js'
+import { ChatComposer } from './ChatComposer.jsx'
+import { ApprovalsPanel } from './ApprovalsPanel.jsx'
 import { nameFor } from '/ui/cast.js'
 
 const ORCHESTRATOR_NAME = nameFor('orchestrator')
@@ -34,13 +36,20 @@ export function OrchestratorChatPanel({ store }) {
     progression,
   } = useStoreSelector(store, store.selectors.orchestratorChat)
   const { activeRailTab } = useStoreSelector(store, store.selectors.layout)
+  const {
+    entryMode,
+    roles,
+    workspaces,
+    selectedWorkspace,
+    projectLabel,
+    intakePreview,
+  } = useStoreSelector(store, store.selectors.composer)
 
   const [sending, setSending] = useState(false)
   const [scopeAll, setScopeAll] = useState(false)
   const [globalJobs, setGlobalJobs] = useState(null)
   const [globalError, setGlobalError] = useState(false)
   const [unread, setUnread] = useState(0)
-  const [approvals, setApprovals] = useState({ pending: [], grants: [], contracts: [] })
   const feedRef = useRef(null)
   const stickRef = useRef(true)
   const prevFeedLenRef = useRef(0)
@@ -49,53 +58,6 @@ export function OrchestratorChatPanel({ store }) {
   // darf während des ersten Snapshots nicht wie ein stiller Direktkanal
   // aussehen; genau diese Täuschung war der Fehler.
   const globalLoading = scopeAll && globalJobs === null && !globalError
-
-  const loadApprovals = async () => {
-    if (!selectedSessionId || scopeAll) { setApprovals({ pending: [], grants: [], contracts: [] }); return }
-    try {
-      const query = '?sessionId=' + encodeURIComponent(selectedSessionId)
-      const [perm, contract] = await Promise.all([
-        store.api('/api/permissions' + query).catch(() => ({ pending: [], grants: [] })),
-        store.api('/api/contract-requests' + query).catch(() => ({ requests: [] })),
-      ])
-      setApprovals({
-        pending: perm.pending || [],
-        grants: perm.grants || [],
-        contracts: (contract.requests || []).filter((entry) => entry.status === 'pending'),
-      })
-    // Bestand: eine unbrauchbare Antwort faellt auf die leere Liste; das Panel bleibt bedienbar.
-    } catch {}
-  }
-
-  useEffect(() => {
-    void loadApprovals()
-    if (!selectedSessionId) return undefined
-    const timer = setInterval(() => { void loadApprovals() }, 6000)
-    return () => clearInterval(timer)
-  }, [selectedSessionId, scopeAll])
-
-  const decide = async (id, decision, scope = 'once') => {
-    try {
-      await store.api('/api/permissions/' + encodeURIComponent(id) + '/decision', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, scope }),
-      })
-      store.showToast(decision === 'allow' ? (scope === 'always' ? 'dauerhaft erlaubt' : 'einmal erlaubt') : 'abgelehnt')
-      await loadApprovals()
-    } catch (error) { store.showToast('Freigabe fehlgeschlagen: ' + error.message) }
-  }
-
-  const decideContract = async (id, decision) => {
-    try {
-      await store.api('/api/contract-requests/' + encodeURIComponent(id) + '/decision', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision }),
-      })
-      store.showToast(decision === 'allow' ? 'Arbeitsregel angepasst' : 'Anpassung abgelehnt')
-      await store.refreshAll()
-      await loadApprovals()
-    } catch (error) { store.showToast('Entscheidung fehlgeschlagen: ' + error.message) }
-  }
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId) || null
   // Die Session-ID bestimmt die Datenbasis. Die Gesamtansicht ist ein
@@ -587,6 +549,23 @@ export function OrchestratorChatPanel({ store }) {
     }
   }
 
+  // Der Composer (Frage/Auftrag/Mission) lebt als eigenes Modul im Chat
+  // (ChatComposer.jsx); hier bleibt nur das Forum-Feld darunter.
+  const [boardBody, setBoardBody] = useState('')
+  useEffect(() => { setBoardBody('') }, [selectedSessionId])
+  const isOrch = entryMode === 'orchestrator'
+
+  const handleBoardSubmit = async (e) => {
+    e.preventDefault()
+    try {
+      const mentions = [...new Set((boardBody.match(/@([a-z][a-z0-9_-]*)/gi) || []).map((m) => m.slice(1).toLowerCase()))].join(', ')
+      await store.postBoard({ body: boardBody, mentions })
+      setBoardBody('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
   return (
     <section className="panel orch-chat" id="p-orch-chat" aria-label="Direkt-Chat mit dem Orchestrator">
       <div className="orch-mission-pin">
@@ -780,33 +759,33 @@ export function OrchestratorChatPanel({ store }) {
         </button>
       ) : null}
 
-      {!scopeAll && (approvals.pending.length || approvals.contracts.length) ? (
-        <div className="orch-approvals">
-            {approvals.pending.map((entry) => (
-              <div key={entry.id} className="orch-approval">
-                <div className="orch-approval-head">
-                  <b>Zugriff nötig</b>
-                  <span>{entry.workspace || '/project'} · {entry.commandKey}</span>
-                </div>
-                <p>{entry.reason || 'Ich brauche diesen Befehl, um den nächsten Schritt auszuführen.'}</p>
-                <details><summary>Befehl anzeigen</summary><code>{entry.command}</code></details>
-                <div className="orch-approval-actions">
-                  <button type="button" className="primary" onClick={() => decide(entry.id, 'allow', 'once')}>Einmal erlauben</button>
-                  <button type="button" onClick={() => decide(entry.id, 'allow', 'always')}>Dauerhaft für {entry.commandKey}</button>
-                  <button type="button" className="danger" onClick={() => decide(entry.id, 'deny')}>Ablehnen</button>
-                </div>
-              </div>
-            ))}
-            {approvals.contracts.map((entry) => (
-              <div key={entry.id} className="orch-approval is-contract">
-                <div className="orch-approval-head"><b>Arbeitsregel anpassen?</b><span>{entry.impact?.workShape || 'Mission'}</span></div>
-                <p>{entry.reason}</p>
-                <div className="orch-approval-actions">
-                  <button type="button" className="primary" onClick={() => decideContract(entry.id, 'allow')}>Anpassung erlauben</button>
-                  <button type="button" className="danger" onClick={() => decideContract(entry.id, 'deny')}>Ablehnen</button>
-                </div>
-              </div>
-            ))}
+      <ApprovalsPanel store={store} selectedSessionId={selectedSessionId} scopeAll={scopeAll} />
+
+      {!scopeAll ? (
+        <div className="orch-composer">
+          <ChatComposer
+            store={store}
+            isOrch={isOrch}
+            roles={roles}
+            jobs={jobs}
+            sessions={sessions}
+            selectedSessionId={selectedSessionId}
+            selectedWorkspace={selectedWorkspace}
+            projectLabel={projectLabel}
+            workspaces={workspaces}
+            intakePreview={intakePreview}
+          />
+          <form id="boardform" onSubmit={handleBoardSubmit}>
+            <input
+              id="body"
+              placeholder="Offener Punkt ins Forum"
+              autoComplete="off"
+              required
+              value={boardBody}
+              onChange={(e) => setBoardBody(e.target.value)}
+            />
+            <button type="submit">Posten</button>
+          </form>
         </div>
       ) : null}
     </section>

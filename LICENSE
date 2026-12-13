@@ -1,9 +1,4 @@
-FACTORY — Copyright (C) 2026 Vannon091118
-Lizenz: GNU Affero General Public License v3.0 oder spaeter (AGPL-3.0-or-later).
-Zusaetzliche Bedingungen nach Abschnitt 7 der Lizenz stehen im README, Abschnitt "Lizenz".
-Der Lizenztext folgt unveraendert ab der naechsten Zeile.
-
-                    GNU AFFERO GENERAL PUBLIC LICENSE
+GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 
  Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
@@ -664,3 +659,13 @@ specific requirements.
 if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
+
+Projektvermerk
+--------------
+
+Copyright (C) 2026 Vannon091118. Dieses Programm steht unter der
+GNU Affero General Public License in der Fassung 3 oder einer späteren —
+der vollstaendige Lizenztext folgt oben unveraendert. Zusaetzliche
+Bedingungen nach Abschnitt 7 der Lizenz stehen im README-Abschnitt
+„Lizenz". Fuer die maschinenlesbare Zuordnung: SPDX-Kennung
+AGPL-3.0-or-later (siehe auch `license` in package.json).

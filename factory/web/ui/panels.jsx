@@ -9,7 +9,6 @@ import { MissionPanel } from '../MissionPanel.jsx'
 import { BoardPanel } from '../BoardPanel.jsx'
 import { LedgerPanel } from '../LedgerPanel.jsx'
 import { TracePanel } from '../TracePanel.jsx'
-import { DockComposer } from '../DockComposer.jsx'
 import { DrawerHost } from '../DrawerHost.jsx'
 import { ReleaseModal } from '../ReleaseModal.jsx'
 import { LevelPopup } from '../LevelPopup.jsx'
@@ -132,4 +131,3 @@ export function createUi() {
   return ui
 }
 
-export { DockComposer }
