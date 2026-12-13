@@ -122,7 +122,7 @@ Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-pol
                     env,config-view,keycheck,metrics,hooks,dispatch,loop,records,roles,
                     inbox,escalations} · lib/domain/{transitions,inbox,escalation}
                  │
-Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · db/migrations/* · lib/store.mjs · lib/trace.mjs · lib/events/{emit,dispatcher,handlers}.mjs
+Persistenz      lib/db.mjs ─ db/{connection,stores,schema,migrate}.mjs · db/migrations/* · je Workspace stores/<id>/factory.db · lib/store.mjs · lib/trace.mjs · lib/events/{emit,dispatcher,handlers}.mjs
 ```
 
 Statische Kanten laufen nach unten — mit einer bewussten Ausnahme: der

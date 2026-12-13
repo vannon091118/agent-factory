@@ -180,6 +180,21 @@ ok('dialog.idle_sentence_preserved',
 const empty = deriveDialogues({ board: { threads: [{ id: 'leer', comments: [] }] }, recentEvents: [], now })
 ok('dialog.no_source_no_turn', empty.length === 0, 'leere Quellen erfinden keinen Satz')
 
+// Technischer Schutt aus der Quelle wird zur ruhigen Zeile verdichtet und
+// nie roh auf der Buehne gespielt.
+const dirtyTurns = deriveDialogues({
+  board: {
+    threads: [{
+      id: 't-9', role: 'crosscheck',
+      comments: [{ author: 'editor', body: 'Plan sb-01..sb-06 in 3 Teamaufträge zerlegt; out/x.json fehlt (ENOENT), 5/6 Steps offen.', at: '2026-12-10T11:59:50.000Z' }],
+    }],
+  },
+  now,
+})
+ok('dialog.debris_becomes_cozy',
+  dirtyTurns.length === 1 && !dirtyTurns[0].text.includes('ENOENT') && !dirtyTurns[0].text.includes('/') && dirtyTurns[0].text.includes('drei'),
+  dirtyTurns[0]?.text)
+
 if (failed) {
   console.log(`Buehnen-Dialog rot: ${failed} FAIL`)
   process.exitCode = 1

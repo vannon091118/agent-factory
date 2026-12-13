@@ -4,7 +4,7 @@
 //
 // Keine zweite Queue: Kandidaten sind `jobs.state = 'queued'`. Batches sind
 // eine Adresse (`jobs.batch_id`), kein eigener Zustand.
-import { all, get, run } from '../db.mjs'
+import { all, get, mapStores, run } from '../db.mjs'
 import { WRITE_ROLES, isTerminalState } from '../domain/hierarchy.mjs'
 
 const SUCCESS_STATES = new Set(['complete', 'complete_with_warnings'])
@@ -17,7 +17,11 @@ const SUCCESS_STATES = new Set(['complete', 'complete_with_warnings'])
 export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
   const roles = Array.isArray(whitelist) && whitelist.length ? whitelist : null
   const max = Math.max(1, Number(limit) || 50)
-  return roles
+  // Kandidaten aus allen Stores: Jobs liegen in ihrem Workspace-Store, die
+  // Welle ist global. Je Store dieselbe begrenzte Auswahl, dann gemischt in
+  // derselben Ordnung wie bisher (Prioritaet, Anlagezeit, Einfuegereihenfolge).
+  const rows = []
+  for (const { value } of mapStores(() => (roles
     ? all(
         `SELECT * FROM jobs_active WHERE state = 'queued' AND role IN (${roles.map(() => '?').join(',')})
           ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
@@ -28,7 +32,12 @@ export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
         `SELECT * FROM jobs_active WHERE state = 'queued'
           ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
         max,
-      )
+      )))) rows.push(...value)
+  rows.sort((a, b) =>
+    (Number(b.priority || 0) - Number(a.priority || 0))
+    || String(a.created_at).localeCompare(String(b.created_at))
+    || (Number(a.row_id || 0) - Number(b.row_id || 0)))
+  return rows.slice(0, max)
 }
 
 function dependencies(job) {

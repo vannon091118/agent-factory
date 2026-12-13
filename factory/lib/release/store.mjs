@@ -1,12 +1,16 @@
 // Persistenz des Release-Gates: Konfiguration, Zeilen-Mapping und die
 // Zustandswechsel in `releases`. Kein git, kein Prozess, keine Stufen.
-import { all, get, run } from '../db.mjs'
+import { all, get, run, withGlobal } from '../db.mjs'
 import { config, nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { DEFAULT_RELEASE_CONFIG, normalizeTone } from '../domain/release.mjs'
 import { CONFIG_KEY, SNAPSHOT_BUDGET_MS, jsonArray, jsonObject } from './common.mjs'
 
 export function releaseConfig() {
+  return withGlobal(() => releaseConfigInStore())
+}
+
+function releaseConfigInStore() {
   let saved = {}
   // Bestand: eine kaputte Meta-Zeile faellt auf die Datei-Defaults.
   try { saved = JSON.parse(get(`SELECT value FROM meta WHERE key = ?`, CONFIG_KEY)?.value || '{}') } catch {}
@@ -25,6 +29,10 @@ export function releaseConfig() {
 }
 
 export async function saveReleaseConfig(input = {}) {
+  return withGlobal(() => saveReleaseConfigInStore(input))
+}
+
+async function saveReleaseConfigInStore(input = {}) {
   const current = releaseConfig()
   const next = {
     ...current,
@@ -100,12 +108,20 @@ function insertRelease(payload) {
 }
 
 export function claimRelease(payload) {
+  return withGlobal(() => claimReleaseInStore(payload))
+}
+
+function claimReleaseInStore(payload) {
   const inserted = insertRelease(payload)
   const release = inserted ? getRelease(payload.id) : releaseForScope(payload.scope_type, payload.scope_id)
   return { inserted, release }
 }
 
 export function refreshRelease(existing, payload) {
+  return withGlobal(() => refreshReleaseInStore(existing, payload))
+}
+
+function refreshReleaseInStore(existing, payload) {
   setRelease(existing.id, {
     state: payload.state,
     mode: payload.mode,
@@ -133,20 +149,36 @@ export function refreshRelease(existing, payload) {
 }
 
 export function setRelease(id, fields) {
+  return withGlobal(() => setReleaseInStore(id, fields))
+}
+
+function setReleaseInStore(id, fields) {
   const keys = Object.keys(fields)
   if (!keys.length) return
   run(`UPDATE releases SET ${keys.map((key) => `${key} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((key) => fields[key]), nowIso(), id)
 }
 
 export function getRelease(id) {
+  return withGlobal(() => getReleaseInStore(id))
+}
+
+function getReleaseInStore(id) {
   return releaseFromRow(get('SELECT * FROM releases WHERE id = ?', id))
 }
 
 export function releaseForScope(scopeType, scopeId) {
+  return withGlobal(() => releaseForScopeInStore(scopeType, scopeId))
+}
+
+function releaseForScopeInStore(scopeType, scopeId) {
   return releaseFromRow(get('SELECT * FROM releases WHERE scope_type = ? AND scope_id = ?', scopeType, scopeId))
 }
 
 export function listReleases(limit = 20, state = '') {
+  return withGlobal(() => listReleasesInStore(limit, state))
+}
+
+function listReleasesInStore(limit = 20, state = '') {
   const n = Math.max(1, Math.min(100, Number(limit) || 20))
   const rows = state
     ? all('SELECT * FROM releases WHERE state = ? ORDER BY created_at DESC LIMIT ?', state, n)
@@ -156,6 +188,10 @@ export function listReleases(limit = 20, state = '') {
 }
 
 export function releaseSummary() {
+  return withGlobal(() => releaseSummaryInStore())
+}
+
+function releaseSummaryInStore() {
   const row = get(
     `SELECT id, scope_type, scope_id, session_id, mission_id, state, mode, tone, evidence, diff_stat,
        job_count, file_count, branch, remote, base, head_sha, snapshot_hash, diff_truncated, commit_message, commit_sha, pr_url,
@@ -169,6 +205,12 @@ export function releaseSummary() {
 }
 
 export function armSessionRelease(sessionId) {
+  // Releases sind globaler Bestand: die Freigabe gehoert nicht in den
+  // Workspace-Store der Session, auch wenn der Aufrufer dort laeuft.
+  return withGlobal(() => armSessionReleaseInStore(sessionId))
+}
+
+function armSessionReleaseInStore(sessionId) {
   if (!sessionId) return
   run('UPDATE sessions SET release_armed = 1, updated_at = ? WHERE id = ?', nowIso(), sessionId)
 }

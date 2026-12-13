@@ -183,6 +183,89 @@ run("UPDATE jobs SET state = 'complete' WHERE id = ?", 'job-workspace-guard')
 ok('remove_after_job_terminal', removeWorkspace('Reg').removed === true)
 run('DELETE FROM jobs WHERE id = ?', 'job-workspace-guard')
 
+// Baum-Loeschen ist eine ausdrueckliche Wahl: ohne Flag bleibt der Ordner,
+// mit Flag faellt er — aber nie ein Profil-, Wurzel- oder Factory-Baum. Die
+// Listen-API zeigt nur den Ordnernamen, nie den absoluten Pfad.
+const treeDir = path.join(work, 'tree-projekt')
+fs.mkdirSync(path.join(treeDir, 'src'), { recursive: true })
+fs.writeFileSync(path.join(treeDir, 'src', 'datei.txt'), 'baum\n')
+const treeReg = registerWorkspace({ name: 'TreeProj', path: treeDir, readOnly: true, confirm: true })
+ok('folder_name_exposed_no_path',
+  treeReg.folder === 'tree-projekt' && !('root' in treeReg) && !('path' in treeReg),
+  JSON.stringify(treeReg))
+ok('tree_deleted_with_entry',
+  removeWorkspace('TreeProj', { deleteTree: true }).treeDeleted === true && !fs.existsSync(treeDir))
+
+const shellDir = path.join(work, 'Desktop')
+fs.mkdirSync(shellDir, { recursive: true })
+registerWorkspace({ name: 'ShellFold', path: shellDir, confirm: true })
+let shellBlocked = null
+try { removeWorkspace('ShellFold', { deleteTree: true }) } catch (error) { shellBlocked = error }
+ok('tree_delete_refuses_shell_folder',
+  shellBlocked?.code === 'conflict' && fs.existsSync(shellDir) && listWorkspaces().some((e) => e.id === 'ShellFold'),
+  shellBlocked?.message || 'kein Fehler')
+ok('shell_folder_registry_only_removable',
+  removeWorkspace('ShellFold').treeDeleted === false && fs.existsSync(shellDir))
+
+const treeParentDir = path.join(work, 'elternbaum')
+const treeChildDir = path.join(treeParentDir, 'kindbaum')
+fs.mkdirSync(treeChildDir, { recursive: true })
+registerWorkspace({ name: 'KindBaum', path: treeChildDir, confirm: true })
+registerWorkspace({ name: 'ElternBaum', path: treeParentDir, confirm: true })
+let ancestorBlocked = null
+try { removeWorkspace('ElternBaum', { deleteTree: true }) } catch (error) { ancestorBlocked = error }
+ok('tree_delete_refuses_ancestor',
+  ancestorBlocked?.code === 'conflict' && fs.existsSync(treeChildDir) && listWorkspaces().some((e) => e.id === 'ElternBaum'),
+  ancestorBlocked?.message || 'kein Fehler')
+ok('child_tree_deleted_first',
+  removeWorkspace('KindBaum', { deleteTree: true }).treeDeleted === true && !fs.existsSync(treeChildDir))
+ok('parent_tree_deleted_after_child',
+  removeWorkspace('ElternBaum', { deleteTree: true }).treeDeleted === true && !fs.existsSync(treeParentDir))
+
+ok('env_tree_delete_refused',
+  throws(() => removeWorkspace('Env', { deleteTree: true }), /Env-Workspaces/))
+
+// Store je Workspace: eine gebundene Session lebt nur in stores/<id>/, eine
+// ungebundene nur global — beide Zustaende und das Loeschen werden geprueft.
+const {
+  createSession: createStoreSession,
+  deleteSession: deleteStoreSession,
+  listSessions: listStoreSessions,
+} = await import('../lib/session/lifecycle.mjs')
+const { get: dbGet, withGlobal: dbWithGlobal, withWorkspace: dbWithWorkspace } = await import('../lib/db.mjs')
+const boundSession = createStoreSession({ name: 'Store-Probe', workspace: 'Write' })
+const plainSession = createStoreSession({ name: 'Global-Probe' })
+const inWs = dbWithWorkspace('Write', () => dbGet('SELECT id FROM sessions WHERE id = ?', boundSession.id))
+const inGlobalBound = dbWithGlobal(() => dbGet('SELECT id FROM sessions WHERE id = ?', boundSession.id))
+const inWsPlain = dbWithWorkspace('Write', () => dbGet('SELECT id FROM sessions WHERE id = ?', plainSession.id))
+const inGlobalPlain = dbWithGlobal(() => dbGet('SELECT id FROM sessions WHERE id = ?', plainSession.id))
+ok('store_bound_session_in_ws_only',
+  Boolean(inWs) && !inGlobalBound && !inWsPlain && Boolean(inGlobalPlain),
+  JSON.stringify({ inWs: Boolean(inWs), inGlobalBound: Boolean(inGlobalBound), inWsPlain: Boolean(inWsPlain), inGlobalPlain: Boolean(inGlobalPlain) }))
+ok('store_list_merges_stores',
+  listStoreSessions().some((s) => s.id === boundSession.id) && listStoreSessions().some((s) => s.id === plainSession.id))
+let writeBlocked = null
+try { removeWorkspace('Write') } catch (error) { writeBlocked = error }
+ok('store_bound_session_blocks_remove',
+  writeBlocked?.code === 'conflict' && /Session/.test(writeBlocked.message),
+  writeBlocked?.message || 'kein Fehler')
+deleteStoreSession(boundSession.id)
+deleteStoreSession(plainSession.id)
+ok('store_sessions_deleted_in_place',
+  !dbWithWorkspace('Write', () => dbGet('SELECT id FROM sessions WHERE id = ?', boundSession.id)) &&
+  !dbWithGlobal(() => dbGet('SELECT id FROM sessions WHERE id = ?', plainSession.id)))
+
+const storeTreeDir = path.join(work, 'store-baum')
+fs.mkdirSync(storeTreeDir, { recursive: true })
+registerWorkspace({ name: 'StoreTreeDel', path: storeTreeDir, confirm: true })
+const treeSession = createStoreSession({ name: 'Baum-Probe', workspace: 'StoreTreeDel' })
+const treeStoreDir = path.join(path.dirname(process.env.FACTORY_DB), 'stores', 'StoreTreeDel')
+ok('store_file_created_for_workspace', fs.existsSync(path.join(treeStoreDir, 'factory.db')), treeStoreDir)
+deleteStoreSession(treeSession.id)
+const treeResult = removeWorkspace('StoreTreeDel', { deleteTree: true })
+ok('tree_delete_removes_store_too',
+  treeResult.treeDeleted === true && !fs.existsSync(storeTreeDir) && !fs.existsSync(treeStoreDir))
+
 // Die Suite oeffnet die gemeinsame DB fuer die Registry. Erst schliessen, dann
 // Temp-Baum entfernen; unter Windows wuerde die offene SQLite-Datei sonst den
 // Ordner sperren.

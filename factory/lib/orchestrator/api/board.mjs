@@ -31,7 +31,14 @@ export const runsList = (limit = 20) =>
 // Die Akte braucht Beziehungen und Auftragsdaten, nicht nur die Jobzeile.
 // Additiv: die alten Felder bleiben, alles Neue ist aus vorhandenen Tabellen
 // gelesen (jobs, missions, escalations) — keine zweite Wahrheit.
+import { findRowStoreId as findJobStoreId, withWorkspace as withJobStore } from '../../db.mjs'
+
 export function jobDetail(id) {
+  const ws = findJobStoreId('jobs', 'id', id)
+  return ws === null ? jobDetailInStore(id) : withJobStore(ws, () => jobDetailInStore(id))
+}
+
+function jobDetailInStore(id) {
   const row = get('SELECT * FROM jobs WHERE id = ?', id)
   if (!row) return null
   const base = jobFromRow(row)

@@ -312,7 +312,7 @@ Rollen-Registry:
 - Forum-Kanten zeigen den Nachrichtenstatus: zugestellt, abgerufen, gelesen oder
   beantwortet. Sprechblasen sind Dialoge: `deriveDialogues` ordnet echte
   Board-Kommentare, `board.*`-/`job.delegated`-Ereignisse, Gilden-Status oder den
-  Idle-Dialog nach Zeitfenstern; bei zwei Stimmen antwortet die eine der anderen.
+  Idle-Dialog nach Zeitfenstern; Rohtext verdichtet die Sprachstelle zu Fakten.
   Die Blase trägt zwei Namensebenen (Gilden-Identität und Cast-Figur), ihre Farbe
   kommt aus einem stabilen Hash des Gilden-Keys. Die Einblenddauer ist
   `2000 ms + 60 ms * Zeichen` und auf 4–12 s geklemmt; danach fliegt die Blase als

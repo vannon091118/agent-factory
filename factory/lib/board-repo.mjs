@@ -1,12 +1,18 @@
 // Board-Persistenz: Threads, Kommentare und Belege. Der Orchestrator bleibt Queue.
-import { all, get, run, tx } from './db.mjs'
+import { all, get, run, tx, withGlobal } from './db.mjs'
 import { nowIso, newId, config } from './store.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { threadFromRow } from './records.mjs'
 import { parseJson } from './records.mjs'
 
-export async function boardPostIn({ author = 'agent', role = null, title, body, mentions = [] }, enqueue) {
+export async function boardPostIn(input, enqueue) {
+  // Das Forum ist globaler Bestand (Threads tragen keine Session): gelesen
+  // und geschrieben wird immer im globalen Store, auch aus einem Job heraus.
+  return withGlobal(() => boardPostInStore(input, enqueue))
+}
+
+async function boardPostInStore({ author = 'agent', role = null, title, body, mentions = [] }, enqueue) {
   if (!body) throw Object.assign(new Error('body ist Pflicht'), { code: 'bad_request' })
   const wanted = [...new Set(Array.isArray(mentions) ? mentions : [])]
   let thread = null
@@ -70,6 +76,10 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
 }
 
 export async function commentOnThread(threadId, author, body) {
+  return withGlobal(() => commentOnThreadStore(threadId, author, body))
+}
+
+async function commentOnThreadStore(threadId, author, body) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const hadReceipt = Boolean(thread.receipts[author])
@@ -100,6 +110,10 @@ export async function commentOnThread(threadId, author, body) {
 }
 
 export async function fetchThread(threadId, role) {
+  return withGlobal(() => fetchThreadStore(threadId, role))
+}
+
+async function fetchThreadStore(threadId, role) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const receipt = thread.receipts[role]
@@ -115,6 +129,10 @@ export async function fetchThread(threadId, role) {
 }
 
 export async function readThread(threadId, role) {
+  return withGlobal(() => readThreadStore(threadId, role))
+}
+
+async function readThreadStore(threadId, role) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const receipt = thread.receipts[role]
@@ -132,6 +150,10 @@ export async function readThread(threadId, role) {
 }
 
 export async function closeThread(threadId) {
+  return withGlobal(() => closeThreadStore(threadId))
+}
+
+async function closeThreadStore(threadId) {
   const row = get('SELECT * FROM threads WHERE id = ?', threadId)
   if (!row) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   run('UPDATE threads SET status = ?, closed_at = ? WHERE id = ?', 'closed', nowIso(), threadId)
@@ -140,5 +162,9 @@ export async function closeThread(threadId) {
 }
 
 export function threads() {
+  return withGlobal(() => threadsStore())
+}
+
+function threadsStore() {
   return all('SELECT * FROM threads ORDER BY created_at ASC, rowid ASC').map(threadFromRow)
 }

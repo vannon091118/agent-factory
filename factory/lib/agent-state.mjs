@@ -1,10 +1,10 @@
 // Agentenstatus ist eine eigene Persistenzschicht, kein Nebenprodukt der Queue.
-import { all, get, run } from './db.mjs'
+import { all, get, run, withGlobal } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { agentStatusFromRow } from './records.mjs'
 
 export function agentStatuses() {
-  return all('SELECT * FROM agent_status ORDER BY updated_at DESC, rowid DESC').map(agentStatusFromRow)
+  return withGlobal(() => all('SELECT * FROM agent_status ORDER BY updated_at DESC, rowid DESC').map(agentStatusFromRow))
 }
 
 export function statusForContract(contract, fallbackState, fallbackSummary) {
@@ -20,6 +20,12 @@ export function statusForContract(contract, fallbackState, fallbackSummary) {
 }
 
 export function saveAgentStatus(agent, status, jobId = null) {
+  // Agenten und ihr Status sind globaler Bestand — nie im Workspace-Store
+  // des gerade laufenden Jobs.
+  return withGlobal(() => saveAgentStatusInStore(agent, status, jobId))
+}
+
+function saveAgentStatusInStore(agent, status, jobId = null) {
   if (!agent?.id) return null
   // Ein laufender Job darf eine bereits pensionierte Instanz nicht wieder
   // auf idle/working zurueckschreiben. Sonst steht der Orchestrator doppelt
@@ -53,7 +59,7 @@ export function saveAgentStatus(agent, status, jobId = null) {
 
 export function statusForJobError(job, error) {
   const row = get('SELECT * FROM jobs WHERE id = ?', job.id)
-  const agent = row?.agent_id ? get('SELECT * FROM agents WHERE id = ?', row.agent_id) : null
+  const agent = row?.agent_id ? withGlobal(() => get('SELECT * FROM agents WHERE id = ?', row.agent_id)) : null
   if (!agent) return null
   return saveAgentStatus(agent, {
     state: 'blocked',

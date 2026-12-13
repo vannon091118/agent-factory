@@ -13,7 +13,8 @@
 //   mission/markers.mjs   CAS-Marker (complete, blocked)
 //   mission/advance.mjs   Heartbeat, Neuplanung, Release-Intents
 //   mission/lock.mjs      das gemeinsame Lock-Singleton
-import { get, run, tx } from './db.mjs'
+import { findRowStoreId, get, mapStores, run, storeIdList, tx, withWorkspace } from './db.mjs'
+import { workspaceOfSession } from './session/store-resolve.mjs'
 import { config, nowIso, newId } from './store.mjs'
 import { assertSessionActive } from './session-repo.mjs'
 import { trace } from './trace.mjs'
@@ -42,22 +43,96 @@ import { applyMissionBaseline, boundRepoId } from './mission/baseline.mjs'
 
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
-export {
-  missionFromRows,
-  missionsList,
-  getMission,
-  missionContextForJob,
-  reportStage,
-  reportProgress,
-  reportStall,
-  missionSummary,
+export { missionFromRows, missionContextForJob } from './mission/report.mjs'
+import {
+  getMission as getMissionInStore, missionsList as missionsListInStore, missionSummary as missionSummaryInStore,
+  reportStage as reportStageInStore, reportProgress as reportProgressInStore, reportStall as reportStallInStore,
 } from './mission/report.mjs'
-export { completeMission, blockMission } from './mission/markers.mjs'
-export { advanceMissions } from './mission/advance.mjs'
+import { completeMission as completeMissionInStore, blockMission as blockMissionInStore } from './mission/markers.mjs'
+import { advanceMissions as advanceMissionsInStore } from './mission/advance.mjs'
+
+// Jede Mission lebt im Store ihrer Session. Die Fassade loest den Store ueber
+// die Mission selbst auf und laeuft dann in dessen Kontext weiter —
+// Aufrufer (Routen, Heartbeat, Turn) bleiben unveraendert, und Forum,
+// Jobs und Arbeitsbaum einer Mission bleiben in einer Datei beisammen.
+function withMissionStore(ref, fn) {
+  const id = typeof ref === 'string' ? ref : ref?.id
+  const ws = id ? findRowStoreId('missions', 'id', id) : null
+  return ws === null ? fn() : withWorkspace(ws, fn)
+}
+
+function withBattleStore(battleId, fn) {
+  const ws = findRowStoreId('battles', 'id', battleId)
+  return ws === null ? fn() : withWorkspace(ws, fn)
+}
+
+function wrappedGetMission(id) {
+  return withMissionStore(id, () => getMissionInStore(id))
+}
+
+export { wrappedGetMission as getMission }
+
+export function missionsList(limit = 30) {
+  const merged = []
+  for (const { value } of mapStores(() => missionsListInStore(limit))) merged.push(...value)
+  merged.sort((a, b) => String(b.createdAt || b.updatedAt || '').localeCompare(String(a.createdAt || a.updatedAt || '')))
+  return merged.slice(0, Math.max(1, Math.min(100, Number(limit) || 30)))
+}
+
+export function missionSummary(sessionId = '') {
+  const scope = String(sessionId || '').trim()
+  if (scope) {
+    const ws = workspaceOfSession(scope)
+    return withWorkspace(ws === null ? '' : ws, () => missionSummaryInStore(scope))
+  }
+  const parts = mapStores(() => missionSummaryInStore('')).map((hit) => hit.value)
+  const sum = (key) => parts.reduce((acc, part) => acc + Number(part?.[key] || 0), 0)
+  const current = parts.map((part) => part?.current).filter(Boolean)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null
+  return { running: sum('running'), blocked: sum('blocked'), complete: sum('complete'), current }
+}
+
+function wrappedReportStage(...args) {
+  return withMissionStore(args[0], () => reportStageInStore(...args))
+}
+
+export { wrappedReportStage as reportStage }
+
+export function reportProgress(...args) {
+  return withMissionStore(args[0], () => reportProgressInStore(...args))
+}
+
+export function reportStall(...args) {
+  return withMissionStore(args[0], () => reportStallInStore(...args))
+}
+
+export function completeMission(...args) {
+  return withMissionStore(args[0], () => completeMissionInStore(...args))
+}
+
+function wrappedBlockMission(...args) {
+  return withMissionStore(args[0], () => blockMissionInStore(...args))
+}
+
+export { wrappedBlockMission as blockMission }
+
+export async function advanceMissions(...args) {
+  const results = []
+  for (const storeId of storeIdList()) {
+    results.push(await withWorkspace(storeId, () => advanceMissionsInStore(...args)))
+  }
+  if (results.length && results.every((r) => Array.isArray(r))) return results.flat()
+  if (results.length && results.every((r) => typeof r === 'number')) return results.reduce((a, b) => a + b, 0)
+  return results.filter((r) => r !== undefined && r !== null).at(-1) ?? null
+}
 
 // Scope-Neuausrichtung: Revision erhoehen, Arbeit unter der alten Revision
 // verwerfen, Stufe unter der neuen Revision neu einordnen — keine Nachricht.
 export function updateMissionScope(id, input = {}) {
+  return withMissionStore(id, () => updateMissionScopeInStore(id, input))
+}
+
+function updateMissionScopeInStore(id, input = {}) {
   return withMissionLock(() => updateMissionScopeInner(id, input))
 }
 async function updateMissionScopeInner(id, input = {}) {
@@ -159,7 +234,12 @@ export function acceptanceFromCatalog(catalog) {
     .filter(Boolean)
   return labels.length ? `Abnahme: ${labels.join('; ')}.` : ''
 }
-export async function startMission({
+export async function startMission(input = {}) {
+  const ws = workspaceOfSession(input?.sessionId)
+  return withWorkspace(ws === null ? '' : ws, () => startMissionInStore(input))
+}
+
+async function startMissionInStore({
   goal, sessionId, catalog = null, battle = false, pins = null, missionId = null, acceptance = '', deps = {},
 } = {}) {
   const text = String(goal || '').trim()
@@ -295,7 +375,10 @@ export async function startMission({
     // Der Prompt liest den Preflight aus der Zeile; der In-Memory-Datensatz von
     // eben kennt ihn noch nicht.
     const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
-    return await enqueueStage(fresh, MISSION_STAGES[0].id)
+    // Der Lock haelt den Heartbeat-Advance aus der Luecke zwischen
+    // Stufenzeile (job_id gesetzt) und Job-Insert: sonst sieht der Advance
+    // einen verlorenen Job und ordnet die Stufe doppelt ein.
+    return await withMissionLock(() => enqueueStage(fresh, MISSION_STAGES[0].id))
   } catch (error) {
     // enqueueStage bumpt den Stand, bevor es einreiht. Der Marker braucht den
     // aktuellen Stand, sonst greift sein CAS nicht und die Mission bleibt
@@ -370,6 +453,10 @@ async function startMissionFromCatalogInner(catalogId, { deps }) {
 // Freigabe eines gespeicherten Battles. Erst `releaseBattleJobs` darf den
 // Plan-Job einordnen; ein Veto oder eine fehlende Freigabe ruft die Queue nie.
 export async function approveBattleForMission(battleId, options = {}, deps = {}) {
+  return withBattleStore(battleId, () => approveBattleForMissionInStore(battleId, options, deps))
+}
+
+async function approveBattleForMissionInStore(battleId, options = {}, deps = {}) {
   return withMissionLock(() => approveBattleForMissionInner(battleId, options, deps))
 }
 
@@ -415,6 +502,10 @@ async function approveBattleForMissionInner(battleId, options, deps) {
 // Ein Veto bleibt ein Veto: kein Plan-Job, keine stille Freigabe. Die Mission
 // bleibt blockiert, bis der Nutzer sie neu oeffnet und erneut entscheidet.
 export async function vetoBattleForMission(battleId, options = {}) {
+  return withBattleStore(battleId, () => vetoBattleForMissionInStore(battleId, options))
+}
+
+async function vetoBattleForMissionInStore(battleId, options = {}) {
   return withMissionLock(() => vetoBattleForMissionInner(battleId, options))
 }
 
@@ -447,6 +538,10 @@ async function vetoBattleForMissionInner(battleId, options) {
 
 // Eine Entscheidung zuruecknehmen: der Job bleibt zu, die Mission wartet.
 export async function reopenBattleForMission(battleId) {
+  return withBattleStore(battleId, () => reopenBattleForMissionInStore(battleId))
+}
+
+async function reopenBattleForMissionInStore(battleId) {
   return withMissionLock(() => reopenBattleForMissionInner(battleId))
 }
 
@@ -480,7 +575,11 @@ async function reopenBattleForMissionInner(battleId) {
 // Ein fehlgeschlagenes Team-Meeting ist kein Endzustand. Der Kontext des
 // letzten Jobs traegt Katalog und Pins; ein neuer Job laeuft durch denselben
 // Worker-Pfad. Die Mission bleibt blockiert, bis das Battle freigegeben ist.
-export async function retryTeamMeeting(missionId, { deps = {} } = {}) {
+export async function retryTeamMeeting(missionId, options = {}) {
+  return withMissionStore(missionId, () => retryTeamMeetingInStore(missionId, options))
+}
+
+async function retryTeamMeetingInStore(missionId, { deps = {} } = {}) {
   return withMissionLock(() => retryTeamMeetingInner(missionId, deps))
 }
 
@@ -547,6 +646,10 @@ async function retryTeamMeetingInner(missionId, deps) {
 // Ein blockierter Lauf ist kein Endzustand. Resume reiht dieselbe Stufe mit
 // dem aktuell gueltigen Scope erneut ein, statt eine neue Mission zu verlangen.
 export function resumeMission(id, input = {}) {
+  return withMissionStore(id, () => resumeMissionInStore(id, input))
+}
+
+function resumeMissionInStore(id, input = {}) {
   return withMissionLock(() => resumeMissionInner(id, input))
 }
 

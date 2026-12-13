@@ -3,8 +3,13 @@
 // und Usage als JSON.
 import { all, get, run } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
+import { withSessionStore } from './store-resolve.mjs'
 
-export function appendSessionMessage({ sessionId, role, body, meta = {} } = {}) {
+export function appendSessionMessage(input = {}) {
+  return withSessionStore(input?.sessionId, () => appendSessionMessageInStore(input))
+}
+
+function appendSessionMessageInStore({ sessionId, role, body, meta = {} } = {}) {
   if (!sessionId || !get('SELECT 1 AS x FROM sessions WHERE id = ?', sessionId)) return null
   const text = String(body || '')
   if (!text) return null
@@ -18,6 +23,10 @@ export function appendSessionMessage({ sessionId, role, body, meta = {} } = {}) 
 }
 
 export function listSessionMessages(sessionId, limit = 200) {
+  return withSessionStore(sessionId, () => listSessionMessagesInStore(sessionId, limit))
+}
+
+function listSessionMessagesInStore(sessionId, limit = 200) {
   return all(
     'SELECT * FROM session_messages WHERE session_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
     sessionId, Math.max(1, Math.min(1000, Number(limit) || 200)),

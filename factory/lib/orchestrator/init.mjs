@@ -10,6 +10,7 @@ import { listRoles } from '../roles.mjs'
 import { ensureIdentity, syncCastIdentities } from '../identities.mjs'
 import { ensureAgent, ensureLegacyTeam, ensureGitQaTeam, LEGACY_TEAM } from '../agent-repo.mjs'
 import { loadContractCatalog } from '../domain/project-contract.mjs'
+import { discoverStoreIds, migrateWorkspaceStores } from '../workspaces.mjs'
 import { resumeAfterRestart } from './restart.mjs'
 import { dispatchOutbox } from './heartbeat.mjs'
 import { recoverInterruptedReleases, resumeReleaseBackground } from '../release-service.mjs'
@@ -19,6 +20,11 @@ import { startHeartbeat } from './tick.mjs'
 
 export async function init() {
   assertIntegrity()
+  // Workspace-Stores entdecken und Altbestand aus der zentralen DB in die
+  // eigenen Stores ueberfuehren, bevor Pump und Wiederaufnahme Jobzeilen
+  // in mehreren Dateien erwarten.
+  discoverStoreIds()
+  migrateWorkspaceStores()
   // Der Factory-Katalog ist der Fallback des Adapters, kein eigener zweiter
   // Ladepfad. Projekt-Contracts werden pro Workspace erkannt und validiert.
   state.contractSchema = loadContractCatalog(ROOT).catalog

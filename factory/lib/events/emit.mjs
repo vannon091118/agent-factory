@@ -6,7 +6,7 @@
 // verschiedene Schluessel. Der Zeitstempel `at` ist bewusst NICHT Teil des
 // Schluessels — sonst waere jeder Replay ein neues Event.
 import { createHash } from 'node:crypto'
-import { run } from '../db.mjs'
+import { run, withGlobal } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { bus, eventEnvelope } from './bus.mjs'
 
@@ -97,6 +97,12 @@ export function correlationFor(data = {}) {
 // Quelltext-Scan in `test/outbox.mjs` verhindert, dass ein Producer die Naht
 // umgeht.
 export function emitEvent(type, data = {}, options = {}) {
+  // Events sind der globale Strom: geschrieben wird immer im globalen
+  // Store, auch wenn der Aufrufer in einem Workspace-Kontext laeuft.
+  return withGlobal(() => emitEventInStore(type, data, options))
+}
+
+function emitEventInStore(type, data = {}, options = {}) {
   const at = options.at || nowIso()
   let dedupeKey = options.dedupeKey || null
   if (!dedupeKey) {
@@ -137,6 +143,10 @@ export function emitEvent(type, data = {}, options = {}) {
 // `new`-Zeile ist eine offene Zustellung; sie zu loeschen waere genau der
 // stille Verlust, den die Outbox verhindern soll.
 export function pruneEvents(upToSeq) {
+  return withGlobal(() => pruneEventsInStore(upToSeq))
+}
+
+function pruneEventsInStore(upToSeq) {
   const cutoff = Number(upToSeq)
   if (!Number.isFinite(cutoff)) return 0
   const info = run(

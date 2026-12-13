@@ -149,7 +149,7 @@ export function syncGuild() {
       let nextStage = current.stage_text || composeStage({
         name,
         tone,
-        summary: `${profileFor(role).label} ist für ${provider.id}/${model.id} bereit.`,
+        summary: `${profileFor(role).label} ist bereit.`,
       })
       if (roleChanged) {
         // Seed-Zeilen duerfen nicht die alte Rolle weitererzaehlen. Autoren-
@@ -159,7 +159,7 @@ export function syncGuild() {
         nextStage = composeStage({
           name,
           tone,
-          summary: `${profileFor(role).label} ist für ${provider.id}/${model.id} bereit.`,
+          summary: `${profileFor(role).label} ist bereit.`,
         })
         insertGuildLine({ identityId: current.id, kind: 'idle', text: nextIdle, source: 'seed' })
         const authoredStage = get(
@@ -175,7 +175,7 @@ export function syncGuild() {
       const expectedStage = composeStage({
         name,
         tone,
-        summary: `${profileFor(role).label} ist für ${provider.id}/${model.id} bereit.`,
+        summary: `${profileFor(role).label} ist bereit.`,
       })
       const latestSeedIdle = get(
         "SELECT text FROM guild_lines WHERE identity_id = ? AND kind = 'idle' AND source = 'seed' ORDER BY created_at DESC, rowid DESC LIMIT 1",

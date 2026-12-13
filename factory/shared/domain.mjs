@@ -5,8 +5,8 @@
 // Ereignis -> Satz liegt in einer eigenen Datei: 172 Ereignistypen mit einer
 // Regel je Familie passen nicht in diese Fassade. Der Re-Export haelt den
 // bestehenden Import `/ui/domain.js` gueltig.
-import { narrateTraceEvent } from './ereignis-sprache.mjs'
-export { narrateTraceEvent, narrateEventParts, eventLanguageFaults, roleName, EVENT_FALLBACK } from './ereignis-sprache.mjs'
+import { narrateTraceEvent, spokenSentence } from './ereignis-sprache.mjs'
+export { narrateTraceEvent, narrateEventParts, eventLanguageFaults, hasTextDebris, spokenClause, spokenSentence, roleName, EVENT_FALLBACK } from './ereignis-sprache.mjs'
 
 export function clampCount(value, fallback, min, max) {
   const n = Number(value ?? fallback)
@@ -120,12 +120,14 @@ export function narrateActivityPulse({
     const role = activeJob.role || ''
     const flair = flairFor(role)
     const name = actorName || role
-    const task = taskShort || activeJob.state
+    // Die Aufgabe wird gesprochen, nicht zitiert: technischer Schutt faellt
+    // auf einen ruhigen Satz aus den Fakten zurueck (ereignis-sprache).
+    const task = spokenSentence(taskShort || activeJob.state, '')
     const tagText = phaseLabel || pickVariant(['Im Takt', 'Am Werk', 'Wacht'], `${activeJob.id}|tag`)
     const summary = pickVariant([
-      `${name} ${flair.roomVerb}: ${task}`,
-      `${name} am ${flair.toolNoun} — ${task}`,
-      `${tagText}: ${name} · ${task}`,
+      task ? `${name} ${flair.roomVerb}. ${task}` : `${name} ${flair.roomVerb}.`,
+      task ? `${name} am ${flair.toolNoun}. ${task}` : `${name} am ${flair.toolNoun}.`,
+      task ? `${tagText}. ${name}. ${task}` : `${tagText}. ${name} ist am Werk.`,
     ], `${activeJob.id}|${activeJob.state}|${task}`)
     return { tagText, summary }
   }
@@ -136,9 +138,9 @@ export function narrateActivityPulse({
     const alreadyStartsWithActor = cleanActor && rawSummary.toLowerCase().startsWith(cleanActor.toLowerCase())
     const summary = rawSummary
       ? (cleanActor && !alreadyStartsWithActor && rawSummary.toLowerCase() !== cleanActor.toLowerCase()
-          ? `${cleanActor} · ${rawSummary}`
+          ? `${cleanActor}. ${rawSummary}`
           : rawSummary)
-      : `${cleanActor ? `${cleanActor} · ` : ''}${evType}`
+      : `${cleanActor ? `${cleanActor}. ` : ''}Ein neuer Vorgang ist eingetroffen.`
     const tagText = evType.startsWith('llm.') ? 'Stimme'
       : evType.startsWith('tool.') ? (latestEvent.werkzeug || latestEvent.payload?.werkzeug || 'Klinge')
       : evType.startsWith('routing.') ? 'Pfad'
@@ -149,21 +151,22 @@ export function narrateActivityPulse({
   }
   if (recentCompleted) {
     const name = actorName || recentCompleted.role || 'Gilde'
+    const doneTask = spokenSentence(taskShort, '')
     return {
       tagText: recentCompleted.exit === 0 ? 'Vollendet' : 'Geprüft',
       summary: pickVariant([
-        `${name} legte ab: ${taskShort || 'Auftrag'}`,
-        `Zuletzt am Amboss (${name}): ${taskShort || 'Auftrag'}`,
+        doneTask ? `${name} legte die Arbeit ab. ${doneTask}` : `${name} legte die Arbeit ab.`,
+        doneTask ? `Zuletzt am Amboss. ${name}. ${doneTask}` : `Zuletzt am Amboss. ${name} hat abgelegt.`,
       ], `${recentCompleted.id}|done`),
     }
   }
   return {
     tagText: pickVariant(['Wacht', 'Ruht', 'Bereit'], `idle-tag|${minuteSeed}`),
     summary: pickVariant([
-      'Gilde bereit — Wache am Feuer',
-      'Werkbänke geordnet — wartet auf den nächsten Funken',
-      'Ruhige Halle — die Schmiede hält den Takt bereit',
-      'Alle Plätze aufmerksam — bereit für neue Aufträge',
+      'Die Gilde ist bereit. Wache am Feuer.',
+      'Die Werkbänke sind geordnet. Sie warten auf den nächsten Funken.',
+      'Ruhige Halle. Die Schmiede hält den Takt bereit.',
+      'Alle Plätze sind aufmerksam. Bereit für neue Aufträge.',
     ], `idle-sum|${minuteSeed}`),
   }
 }

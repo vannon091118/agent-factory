@@ -31,14 +31,25 @@ mkdirSync(path.dirname(DB_FILE), { recursive: true })
 // Vor dem Oeffnen festhalten, ob die Datei schon existierte. Jede Bestands-DB
 // bekommt die einmalige Template-Startauswahl; eine frische DB startet frei.
 export const dbExisted = existsSync(DB_FILE)
-export const db = new DatabaseSync(DB_FILE)
 
-// FULL statt NORMAL: ein Commit ist erst durable, wenn er auf der Platte liegt.
-// WAL haelt Leser und Schreiber auseinander, busy_timeout verhindert harte Fehler.
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = FULL;
-  PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
-  PRAGMA wal_autocheckpoint = 512;
-`)
+// Eine Verbindung je Datei; die PRAGMAs gehoeren zur Verbindung, nicht zum
+// Schema. FULL statt NORMAL: ein Commit ist erst durable, wenn er auf der
+// Platte liegt. WAL haelt Leser und Schreiber auseinander, busy_timeout
+// verhindert harte Fehler. Workspace-Stores (db/stores.mjs) oeffnen ihre
+// Dateien ueber dieselbe Fabrik — mit FK aus, weil ihre Zeilen bewusst auf
+// globale runs/repos zeigen und kein Fremdschluessel ueber Dateigrenzen
+// hinweg tragen darf.
+export function openDatabase(file, { foreignKeys = true } = {}) {
+  mkdirSync(path.dirname(file), { recursive: true })
+  const handle = new DatabaseSync(file)
+  handle.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = FULL;
+    PRAGMA foreign_keys = ${foreignKeys ? 'ON' : 'OFF'};
+    PRAGMA busy_timeout = 5000;
+    PRAGMA wal_autocheckpoint = 512;
+  `)
+  return handle
+}
+
+export const db = openDatabase(DB_FILE)

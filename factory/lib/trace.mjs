@@ -8,7 +8,7 @@
 // Producer schreibt die Felder, der Client liest sie. Replay ist Teil des
 // Vertrags (`sinceId`/`since`); Replay und Live duerfen sich ueberschneiden,
 // deshalb dedupliziert der Client ueber `id`.
-import { all } from './db.mjs'
+import { all, withGlobal } from './db.mjs'
 import { emitEvent, pruneEvents } from './events/emit.mjs'
 import { bus, eventEnvelope } from './events/bus.mjs'
 
@@ -60,6 +60,10 @@ const eventFromRow = (row) => eventEnvelope({ id: row.seq, t: row.at, type: row.
 // Eine Stelle fuer "Zeilen lesen": `tail` (Abfrage) und `stream` (Replay)
 // teilen Query und Mapping. Zwei Kopien waeren zwei Formen, die auseinanderlaufen.
 function readEvents(limit, sinceId = 0) {
+  return withGlobal(() => readEventsInStore(limit, sinceId))
+}
+
+function readEventsInStore(limit, sinceId = 0) {
   const n = Math.max(1, Math.min(Number(limit) || 100, 2000))
   const since = Math.max(0, Number(sinceId) || 0)
   const rows = since > 0

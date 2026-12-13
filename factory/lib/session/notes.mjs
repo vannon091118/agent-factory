@@ -6,8 +6,13 @@ import { all, get, run, tx } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { noteScore } from '../weighting.mjs'
 import { DEFAULT_BUDGET, MAX_NOTE_BYTES, statusWeight } from './model.mjs'
+import { withSessionStore } from './store-resolve.mjs'
 
 export function pruneSession(id) {
+  return withSessionStore(id, () => pruneSessionInStore(id))
+}
+
+function pruneSessionInStore(id) {
   const row = get('SELECT budget_bytes FROM sessions WHERE id = ?', id)
   if (!row) return { archived: 0 }
   const budget = Number(row.budget_bytes) || DEFAULT_BUDGET
@@ -42,7 +47,11 @@ export function pruneSession(id) {
   return { archived }
 }
 
-export function recordSessionNote({
+export function recordSessionNote(input = {}) {
+  return withSessionStore(input?.sessionId, () => recordSessionNoteInStore(input))
+}
+
+function recordSessionNoteInStore({
   sessionId,
   jobId = null,
   role,
@@ -107,7 +116,11 @@ export function recordSessionNote({
 // Lesen nach dem Drop: die Notiz bleibt in SQLite, auch wenn sie aus dem
 // Digest verdraengt wurde. Die Session-Pruefung ist Pflicht, sonst waere die
 // ID ein Zugang zu fremdem Kontext.
-export function readSessionNote(id, { sessionId = null } = {}) {
+export function readSessionNote(id, options = {}) {
+  return withSessionStore(options?.sessionId, () => readSessionNoteInStore(id, options))
+}
+
+function readSessionNoteInStore(id, { sessionId = null } = {}) {
   const noteId = String(id || '')
   const row = noteId ? get('SELECT * FROM session_notes WHERE id = ?', noteId) : null
   if (!row || !sessionId || row.session_id !== String(sessionId)) {

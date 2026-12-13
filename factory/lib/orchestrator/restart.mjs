@@ -3,7 +3,7 @@
 // Zustand blockt) und durch eine Sperre in der Datenbank gegen zwei startende
 // Daemons geschuetzt. Jobs laufen durch den Guard, Missionen durch
 // `blockMission`; jede Aktion bekommt eine Zeile in `recoveries`.
-import { all, get, run, tx } from '../db.mjs'
+import { all, get, mapStores, run, tx, withWorkspace } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { emitEvent } from '../events/emit.mjs'
@@ -161,48 +161,58 @@ function blockJob(row, plan) {
   return true
 }
 
+function rowsInStores(sql, limit) {
+  const rows = []
+  for (const { storeId, value } of mapStores(() => all(sql, limit))) {
+    for (const row of value) rows.push({ ...row, _store: storeId })
+  }
+  rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+  return rows.slice(0, limit)
+}
+
 function resumeRunningJobs(out, maxAttempts, limit) {
-  const rows = all(
-    `SELECT * FROM jobs_active WHERE state = 'running' ORDER BY created_at ASC LIMIT ?`,
-    limit,
-  )
+  const rows = rowsInStores(`SELECT * FROM jobs_active WHERE state = 'running' ORDER BY created_at ASC LIMIT ?`, limit)
   for (const row of rows) {
-    const plan = planJobResume(row, { maxAttempts })
-    if (!plan.resume) {
-      if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
-      continue
-    }
-    if (requeueJob(row, plan)) {
-      out.resumed.push({ jobId: row.id, phase: plan.phase, attempt: plan.attempts + 1 })
-    }
+    // Jede Zeile wird in ihrem eigenen Store wieder aufgenommen.
+    withWorkspace(row._store || '', () => {
+      const plan = planJobResume(row, { maxAttempts })
+      if (!plan.resume) {
+        if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
+        return
+      }
+      if (requeueJob(row, plan)) {
+        out.resumed.push({ jobId: row.id, phase: plan.phase, attempt: plan.attempts + 1 })
+      }
+    })
   }
 }
 
 function resumeWaitingJobs(out, maxAttempts, limit) {
-  const rows = all(
-    `SELECT * FROM jobs_active WHERE state = 'waiting' ORDER BY created_at ASC LIMIT ?`,
-    limit,
-  )
+  const rows = rowsInStores(`SELECT * FROM jobs_active WHERE state = 'waiting' ORDER BY created_at ASC LIMIT ?`, limit)
   for (const row of rows) {
-    if (!get('SELECT job_id FROM job_waits WHERE job_id = ?', row.id)) {
-      const plan = { attempts: resumeAttempts(row.id), phase: jobPhase(row), block: 'waiting_without_wait_row' }
-      if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
-      continue
-    }
-    // Lebende Kinder sind kein Befund: der Wake-Pfad gehoert ihnen, nicht dem
-    // Neustart. Nur ein Warten ohne Kind ist ein haengender Manager.
-    if (activeChildren(row.id).length) continue
-    const attempts = resumeAttempts(row.id)
-    if (attempts >= maxAttempts) {
-      const plan = { attempts, phase: jobPhase(row), block: 'resume_limit_reached' }
-      if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
-      continue
-    }
-    const moved = transition(row.id, 'resume', {}, { expectState: 'waiting' })
-    if (!moved.changed) continue
-    recordResume(row.id, 'resume:waiting', 'Neustart: Warten ohne aktives Kind', `Versuch ${attempts + 1}`)
-    out.resumed.push({ jobId: row.id, phase: 'waiting', attempt: attempts + 1 })
+    withWorkspace(row._store || '', () => resumeWaitingRow(out, row, maxAttempts))
   }
+}
+
+function resumeWaitingRow(out, row, maxAttempts) {
+  if (!get('SELECT job_id FROM job_waits WHERE job_id = ?', row.id)) {
+    const plan = { attempts: resumeAttempts(row.id), phase: jobPhase(row), block: 'waiting_without_wait_row' }
+    if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
+    return
+  }
+  // Lebende Kinder sind kein Befund: der Wake-Pfad gehoert ihnen, nicht dem
+  // Neustart. Nur ein Warten ohne Kind ist ein haengender Manager.
+  if (activeChildren(row.id).length) return
+  const attempts = resumeAttempts(row.id)
+  if (attempts >= maxAttempts) {
+    const plan = { attempts, phase: jobPhase(row), block: 'resume_limit_reached' }
+    if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
+    return
+  }
+  const moved = transition(row.id, 'resume', {}, { expectState: 'waiting' })
+  if (!moved.changed) return
+  recordResume(row.id, 'resume:waiting', 'Neustart: Warten ohne aktives Kind', `Versuch ${attempts + 1}`)
+  out.resumed.push({ jobId: row.id, phase: 'waiting', attempt: attempts + 1 })
 }
 
 // Eine Mission wird nur fortgesetzt, wenn ihre Stufe einen deutbaren Job hat.
@@ -222,12 +232,18 @@ function missionProblemOf(mission) {
 }
 
 async function resumeMissions(out) {
-  for (const mission of all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`)) {
-    const problem = missionProblemOf(mission)
-    if (!problem) continue
-    const applied = await blockMission(mission, mission.stage, `Wiederaufnahme verweigert: ${problem}`)
-    recordResume(mission.id, 'mission_block', problem, applied ? 'Mission blockiert' : 'Marker abgelehnt')
-    if (applied) out.missions.push({ missionId: mission.id, reason: problem })
+  // Missionen liegen in ihren Workspace-Stores: je Store lesen und jede
+  // betroffene Mission in ihrem eigenen Store blocken.
+  for (const { storeId, value } of mapStores(() => all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`))) {
+    for (const mission of value) {
+      await withWorkspace(storeId, async () => {
+        const problem = missionProblemOf(mission)
+        if (!problem) return
+        const applied = await blockMission(mission, mission.stage, `Wiederaufnahme verweigert: ${problem}`)
+        recordResume(mission.id, 'mission_block', problem, applied ? 'Mission blockiert' : 'Marker abgelehnt')
+        if (applied) out.missions.push({ missionId: mission.id, reason: problem })
+      })
+    }
   }
 }
 

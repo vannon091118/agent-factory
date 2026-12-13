@@ -2,7 +2,7 @@
 // Provider-Versuche. Ein 429 auf Route A ist kein Job von Modell A; ein Job,
 // der auf Route B fertig wurde, ist genau ein Ergebnis fuer Modell B - auch
 // wenn er intern drei Routen probiert hat.
-import { all } from './db.mjs'
+import { all, mapStores } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
 import { TERMINAL_STATES } from './domain/hierarchy.mjs'
 import { JOB_EXIT } from './job-exit.mjs'
@@ -92,13 +92,16 @@ export function jobOutcomeFromRow(row = {}) {
 
 export function jobOutcomes({ provider = '', model = '', scope = '' } = {}) {
   const marks = [...TERMINAL].map(() => '?').join(', ')
-  const rows = all(
+  // Jobs leben in ihren Workspace-Stores; das Ledger ist die Summe aller
+  // Stores in derselben Ordnung wie bisher (fertiggestellt, dann Kennung).
+  const rows = []
+  for (const { value } of mapStores(() => all(
     `SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage, replaces_job_id
        FROM jobs
-      WHERE state IN (${marks}) AND provider IS NOT NULL AND provider <> '' AND model IS NOT NULL AND model <> ''
-      ORDER BY finished_at ASC, id ASC`,
+      WHERE state IN (${marks}) AND provider IS NOT NULL AND provider <> '' AND model IS NOT NULL AND model <> ''`,
     ...TERMINAL,
-  )
+  ))) rows.push(...value)
+  rows.sort((a, b) => String(a.finished_at).localeCompare(String(b.finished_at)) || String(a.id).localeCompare(String(b.id)))
   // Eine Reparatur ersetzt ihren Vorgaenger: derselbe Vorgang ist EIN Ergebnis,
   // nicht zwei Versuche und ein Fehlschlag. Nur ein erfolgreicher Nachfolger
   // (complete, Exit 0) darf den alten Fehlversuch aus dem Score nehmen; ein

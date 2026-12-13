@@ -300,8 +300,12 @@ export async function systemRoutes({ req, res, url, route }) {
     if (url.searchParams.get('confirm') !== '1') {
       throw badRequest('Loeschen braucht eine Bestaetigung im Request (confirm=1)')
     }
-    const removed = removeWorkspace(decodeURIComponent(workspaceDrop[1]))
-    await trace('workspace.remove', { id: removed.id })
+    // `tree=delete` loescht auf ausdrueckliche Wahl im Dialog auch den
+    // Ordner. Ohne den Parameter bleibt der Ordner unberuehrt (Bestand).
+    const removed = removeWorkspace(decodeURIComponent(workspaceDrop[1]), {
+      deleteTree: url.searchParams.get('tree') === 'delete',
+    })
+    await trace('workspace.remove', { id: removed.id, treeDeleted: removed.treeDeleted === true })
     json(res, 200, removed)
     return true
   }

@@ -1,6 +1,7 @@
 // Reine Ableitungen fuer die Buehne: Briefe aus Board/Delegationen und echte
 // Level-Aufstiege. Kein DOM, kein React, kein Timer — damit testbar.
 import { identity } from './characters.js'
+import { spokenSentence } from '/ui/domain.js'
 
 export function nameFor(role) {
   if (!role) return 'Bühne'
@@ -26,7 +27,8 @@ export function shortText(value, max = 110) {
 // --------------------------------------------------------------------------
 // Buehnen-Dialog. Die Saetze kommen aus echten Quellen (Board-Kommentare,
 // Board-/Delegations-Events, Gilden-Status, Idle-Dialog). Es wird kein Satz
-// erfunden: jeder Turn traegt den Text, der in der Quelle steht.
+// erfunden: jeder Turn traegt den Text der Quelle — technischer Schutt
+// darin wird in der gemeinsamen Sprachstelle auf seine Fakten verdichtet.
 // --------------------------------------------------------------------------
 
 // Ein Zeitfenster ist die Grenze, ab der zwei Saetze kein Wechsel mehr sind,
@@ -95,7 +97,11 @@ const DIALOGUE_EVENT_TYPES = new Set([
 function dialogueText(source) {
   for (const field of ['body', 'text', 'content', 'summary', 'stage', 'task', 'status']) {
     const value = source?.[field]
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value !== 'string' || !value.trim()) continue
+    // Saubere Saetze bleiben woertlich; Schutt wird zur ruhigen Zeile aus
+    // den Fakten verdichtet oder faellt ehrlich weg (kein erfundener Satz).
+    const spoken = spokenSentence(value.trim(), '')
+    if (spoken) return spoken
   }
   return ''
 }
@@ -299,7 +305,7 @@ export function deriveLetters(board, recentEvents = []) {
       key: 'delegated:' + (event.id || hashOf(event.role + (event.task || ''))),
       from: 'Orchestrator',
       to: nameFor(event.role),
-      text: shortText('Delegation: ' + (event.task || event.summary || 'Auftrag'), 90),
+      text: shortText(spokenSentence(event.task || event.summary || '', 'Ein neuer Auftrag liegt bereit.'), 90),
       kind: 'order',
     })
   }

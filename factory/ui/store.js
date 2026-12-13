@@ -278,6 +278,12 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         // Nicht mit einer toten ID weiterarbeiten; der naechste Auftrag legt
         // eine neue Session an.
         setState({ selectedSessionId: '', optimisticChat: [] })
+      } else if ((selected.workspace || '') !== (state.selectedWorkspace || '')) {
+        // Der Workspace hat gewechselt, die gewaehlte Session gehoert zum
+        // alten Rahmen. Sie nicht wiederverwenden: die Bindung wuerde den
+        // Auftrag ablehnen oder den alten Chat als neuen ausgeben. Fallen
+        // lassen; unten entsteht eine frische Session im neuen Workspace.
+        setState({ selectedSessionId: '', optimisticChat: [] })
       } else {
         if (selected.state !== 'active') throw new Error('Session ist archiviert')
         return selected.id
@@ -865,6 +871,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     // Die Mutation ist bereits erfolgreich. Ein fehlgeschlagener Refresh darf
     // daraus keinen falschen "nicht registriert"-Fehler machen.
     setState({ selectedWorkspace: workspace.id, projectLabel: workspace.label })
+    // Frischer Workspace = frischer Chat: eine Session aus dem alten Rahmen
+    // darf nicht als gewaehlte Session stehen bleiben, sonst erbt der neue
+    // Workspace den alten Chat-Status (ensureSession wuerde sie wiederverwenden).
+    const staleSession = state.sessions.find((s) => s.id === state.selectedSessionId)
+    if (staleSession && (staleSession.workspace || '') !== workspace.id) {
+      setState({ selectedSessionId: '', optimisticChat: [] })
+    }
     showToast(`Workspace ${workspace.label} registriert · ${workspace.readOnly ? 'read-only' : 'schreibbar'}`)
     try { await refreshAll() } catch (error) {
       showToast('Workspace registriert, Ansicht nicht aktualisiert: ' + error.message)
@@ -872,14 +885,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return workspace
   }
   // `confirm: true`: der Dialog hat zugestimmt. Der Server prueft trotzdem.
-  const removeWorkspace = async (id, { confirm = false } = {}) => {
+  const removeWorkspace = async (id, { confirm = false, deleteTree = false } = {}) => {
     const workspace = state.workspaces.find((item) => item.id === id)
     if (!workspace?.removable) { showToast('Env-Workspaces lassen sich hier nicht entfernen'); return false }
     if (!confirm && !globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
     try {
-      await apiFn('/api/workspaces/' + encodeURIComponent(id) + '?confirm=1', { method: 'DELETE' })
+      const suffix = deleteTree ? '?confirm=1&tree=delete' : '?confirm=1'
+      const result = await apiFn('/api/workspaces/' + encodeURIComponent(id) + suffix, { method: 'DELETE' })
       if (state.selectedWorkspace === id) setState({ selectedWorkspace: '', projectLabel: '' })
-      showToast('Workspace entfernt · Ordner bleibt unberuehrt')
+      showToast(result?.treeDeleted ? 'Workspace und Ordner entfernt' : 'Workspace entfernt · Ordner bleibt unberuehrt')
       try { await refreshAll() } catch (error) {
         showToast('Workspace entfernt, Ansicht nicht aktualisiert: ' + error.message)
       }

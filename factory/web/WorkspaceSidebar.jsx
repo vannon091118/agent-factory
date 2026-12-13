@@ -86,6 +86,7 @@ export function WorkspaceSidebar({ store }) {
         kind: 'workspace',
         id: ws.id,
         label: ws.label || ws.id,
+        folder: ws.folder || '',
         meta: ws.available ? (ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv',
         active: selectedWorkspace === ws.id,
         source: ws.source || 'env',
@@ -247,7 +248,7 @@ export function WorkspaceSidebar({ store }) {
               <div
                 key={entry.key}
                 className={'sb-item' + (entry.active ? ' is-active' : '') + (entry.disabled ? ' is-disabled' : '')}
-                title={`${entry.label} (${entry.meta}${entry.reason ? ' · ' + entry.reason : ''})`}
+                title={`${entry.label}${entry.folder ? ' · ' + entry.folder : ''} (${entry.meta}${entry.reason ? ' · ' + entry.reason : ''})`}
               >
                 <button
                   type="button"
@@ -259,6 +260,7 @@ export function WorkspaceSidebar({ store }) {
                   <span className="sb-icon"><FolderIcon /></span>
                   <span className="sb-text">
                     <span className="sb-title">{entry.label}</span>
+                    {entry.folder ? <span className="sb-sub">{entry.folder} · {entry.meta}</span> : null}
                   </span>
                   {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
                 </button>
@@ -267,7 +269,7 @@ export function WorkspaceSidebar({ store }) {
                     <button
                       type="button"
                       className="sb-act is-danger"
-                      title="Workspace aus der Registry entfernen (Ordner bleibt)"
+                      title="Workspace entfernen — Ordnerwahl im Dialog"
                       aria-label={`${entry.label} aus der Registry entfernen`}
                       onClick={(e) => { e.stopPropagation(); pendingDelete.askWorkspace(entry) }}
                     >

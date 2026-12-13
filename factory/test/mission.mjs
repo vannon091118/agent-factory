@@ -41,7 +41,7 @@ const releaseExpectation = !gitWorkspace
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES, resumeMission, updateMissionScope } = await import('../lib/mission.mjs')
-const { all, get, run } = await import('../lib/db.mjs')
+const { all, enterWorkspaceStore, get, run, withGlobal } = await import('../lib/db.mjs')
 const { statusFor } = await import('../lib/http.mjs')
 const { escalate } = await import('../lib/escalations.mjs')
 const { escalationProblem } = await import('../lib/domain/escalation.mjs')
@@ -70,6 +70,11 @@ const ok = (name, condition, detail = '') => {
 
 try {
   await init()
+  // Erst nach dem Boot: die Mission lebt im Workspace-Store `missiontest` —
+  // alle Fixture-Zugriffe (Jobs, Missionen, Eskalationen) laufen ab hier in
+  // diesem Kontext. Globale Bestaende (Releases, Forum, Events) werden unten
+  // explizit global gelesen.
+  enterWorkspaceStore('missiontest')
   const sessionFor = (name) => createSession({ name, project: 'factory', workspace: 'missiontest' })
   const session = sessionFor('Missionstest')
   const started = await startMission({ goal: 'Baue eine kleine, getestete Funktion.', sessionId: session.id })
@@ -152,7 +157,7 @@ try {
   await advanceMissions()
   const awaiting = getMission(started.mission.id)
   const push = awaiting.stages.find((stage) => stage.stage === 'push')
-  const release = get('SELECT * FROM releases WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1', started.mission.id)
+  const release = withGlobal(() => get('SELECT * FROM releases WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1', started.mission.id))
   ok('mission.release_ready',
     awaiting.state === releaseExpectation.mission && push?.state === releaseExpectation.push && release?.state === releaseExpectation.release,
     `${awaiting.state}/${push?.state}/${release?.state} (${gitLabel})`)
@@ -197,6 +202,9 @@ try {
   const wrongMission = getMission(wrong.mission.id)
   ok('mission.role_gate', wrongMission.state === 'blocked' && /Contract-Rolle/.test(wrongMission.stages[0].error || ''), `${wrongMission.state}/${wrongMission.stages[0].error}`)
 
+  // Ab hier ungebundene Sessions: ihr Store ist der globale. Fixture-SQL
+  // folgt dem Kontext, also ehrlich zurueckschalten.
+  enterWorkspaceStore('')
   const blockedSession = createSession({ name: 'Mission blockiertes Kind', project: 'factory' })
   const sixth = await startMission({ goal: 'Sechste Mission.', sessionId: blockedSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), sixth.job.id)
@@ -245,12 +253,12 @@ try {
     String(esc?.evidence || '').slice(0, 80))
   // Mehrere Missionen blocken in derselben Stufe — der Titel allein ist kein
   // Beleg. Der Thread muss zu **dieser** Mission gehoeren.
-  const boardCount = Number(get(
+  const boardCount = Number(withGlobal(() => get(
     `SELECT COUNT(*) AS n FROM comments c JOIN threads t ON t.id = c.thread_id
       WHERE t.title = ? AND c.body LIKE '%' || ? || '%'`,
     `Mission blockiert: ${blockedStage}`,
     sixth.mission.id,
-  )?.n || 0)
+  ))?.n || 0)
   ok('escalation.board_entry', boardCount === 1, `Threads=${boardCount}`)
   ok('escalation.cause_stage',
     String(esc?.cause || '') === `mission_blocked:${blockedStage}`,
@@ -366,6 +374,7 @@ try {
   ok('handoff.empty', renderHandoff(buildHandoff('leer', [])) === '- keine terminalen Kind-Jobs', 'leer')
   // Phase 3: Falsifizierung vor der Abnahme. Ein blockierender Plan-Review
   // haelt den Plan auf und schickt die offenen Punkte in eine neue Planrunde.
+  enterWorkspaceStore('missiontest')
   const falsSession = sessionFor('Falsifizierung')
   const fals = await startMission({ goal: 'Mission mit blockiertem Plan.', sessionId: falsSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), fals.job.id)
@@ -392,7 +401,7 @@ try {
   await advanceMissions()
   falsNow = getMission(fals.mission.id)
   const falsRow = get('SELECT replan_pending FROM missions WHERE id = ?', fals.mission.id)
-  const falsTrace = get("SELECT COUNT(*) AS n FROM events WHERE type = 'mission.falsification_block'")
+  const falsTrace = withGlobal(() => get("SELECT COUNT(*) AS n FROM events WHERE type = 'mission.falsification_block'"))
   const planRow = get("SELECT state FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", fals.mission.id)
   // Der Plan wurde nicht angenommen (keine mission_steps) und die Mission steht
   // wieder in der Planung: genau eine Runde, kein Dispatch gegen den Plan.
@@ -455,10 +464,10 @@ try {
   const afterTree = getMission(treeStart.mission.id)
   const treeFlag = get('SELECT replan_pending, state FROM missions WHERE id = ?', treeStart.mission.id)
   const treeSteps = get('SELECT COUNT(*) AS n FROM mission_steps WHERE mission_id = ?', treeStart.mission.id)
-  const treeBlocked = get(
+  const treeBlocked = withGlobal(() => get(
     "SELECT COUNT(*) AS n FROM events WHERE type = 'mission.blocked' AND json_extract(data, '$.missionId') = ?",
     treeStart.mission.id,
-  )
+  ))
   ok('falsification.child_tree_replans',
     afterTree.stage === 'plan' && afterTree.state === 'running' && Number(treeFlag?.replan_pending) === 1 &&
       Number(treeSteps?.n) === 0 && Number(treeBlocked?.n) === 0,
