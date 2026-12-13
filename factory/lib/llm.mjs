@@ -19,6 +19,7 @@ import { createAttemptBook } from './llm/attempts.mjs'
 import { createKeyWaiter } from './llm/key-wait.mjs'
 import { createOutcomeLog } from './llm/outcomes.mjs'
 import { handleHttpError } from './llm/http-error.mjs'
+import { noteModelCall } from './routing/model-health.mjs'
 import { compressBeforeSwitch, compressTurn } from './llm/compression-hooks.mjs'
 
 // Die oeffentliche Prompt-Groesse bleibt hier erreichbar: `chat` und die
@@ -196,6 +197,8 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       // keinen Schluessel statt einen zweiten Request.
       const netzRule = classifyStatus(0)
       await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm, park: netzRule.park })
+      // Kein Byte angekommen: ein Urteil ueber die Route, nicht ueber den Key.
+      noteModelCall({ provider: route.providerId, model: route.model.id, status: 0, error: error.message })
       failedAttempt(route, 0, started)
       await trace('llm.fehler', {
         jobId,
@@ -322,6 +325,8 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     const used = usageTokens(usage)
     lastSuccess = { route, ms: Date.now() - started, tokens: used }
     await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, tokens: used })
+    // Ein Erfolg setzt den Fehlschlag-Zaehler dieses Modells zurueck.
+    noteModelCall({ provider: route.providerId, model: route.model.id, status })
     await trace('routing.done', {
       jobId,
       role,

@@ -28,6 +28,22 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.19b — 2026-12-13 — Modell-Gesundheit aus echten Aufrufen
+
+- **Der Router lernt jetzt aus Aufrufen, nicht nur aus Jobs.** Der Score-Ledger
+  kannte nur terminale Jobs; ein Modell, das jeden Aufruf mit HTTP 500
+  beantwortete, stand weiter ganz oben, weil es keinen Job beendet hatte. Am
+  13.12.2026 live so gesehen (`agnes-2.0-flash`, `500 get_channel_failed`).
+  Neu: `model_health` zählt echte Aufrufe, parkt ein Modell nach zwei
+  Fehlschlägen in Folge (30 s, verdoppelnd bis 300 s) und `rankCandidates` zieht
+  es dann unter jedes gesunde. Ein Erfolg setzt zurück. Ein geparktes Modell
+  bleibt wählbar, wenn sonst nichts da ist — kein Job ohne Route.
+- **Was kein Urteil ist, wird nicht gezählt:** 4xx ist ein Fehler des Requests,
+  nicht des Modells, und setzt den Zähler nicht zurück.
+- **Messwerkzeug:** `npm run bench:harness` misst beide Wege (echter Job gegen
+  einen einzelnen Modellaufruf) mit festem Prüfer auf Aufgaben, deren Antwort
+  nur im Baum steht.
+
 ## 0.0.19 — 2026-12-13 — Audit-Schluss, modulare Bühne, Palette
 
 - **Audit Hoch:** Queue-Priorität einstellbar (Einreihen + PATCH, Trace
