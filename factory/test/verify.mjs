@@ -2,10 +2,9 @@
 // faehrt sie mit einem begrenzten Worker-Pool. Jeder Teil behaelt seine eigene
 // Erwartung; eine globale Summe besitzt die Teile nicht.
 //
-// Testzeit-Regel: `npm test` ist das **Gate**. Der schnelle Pool mit
-// `gate: true` bleibt im Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`
-// in `suites.mjs`); das Budget ist gemessen, nicht geraten — 240 s gegen 81 s
-// schlechtesten Messwert auf dieser Maschine. Reisst es, ist das ein Befund
+// Testzeit-Regel: `npm test` ist das **Gate**. Der schnelle Pool bleibt im
+// Gesamtbudget aus den Messungen (`totalBudget` in `budgets.mjs`); jede Suite
+// wird aus ihrer eigenen gemessenen Dauer getaktet, ohne festes Fenster. Reisst es, ist das ein Befund
 // und kein Grund fuer `--no-verify`. Ein gerissenes Budget ist ein namentlicher FAIL
 // (`GATE fail: testzeit`), kein stilles Kuerzen. Danach laufen die als
 // `separated` markierten Kerntests **seriell und ohne Wanduhr** (Mission,
@@ -30,12 +29,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkNames, decideGate, isCleanUnit, registryFaults, skipVerdict } from './runner-gate.mjs'
-import { budgetNote, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
+import { checkNames, decideGate, isCleanUnit, registryFaults, shouldRetrySpawn, skipVerdict } from './runner-gate.mjs'
+import { budgetNote, measuredFallbackMs, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
 import { AREAS, planScope } from './scope.mjs'
 import {
-  acquireScopeLock, foreignNodeRuns, liveRuns, registerRun, releaseScopeLock, timeoutIsLoad, unregisterRun,
+  acquireScopeLock, clearResumeState, foreignNodeRuns, liveRuns, readResumeState, registerRun, releaseScopeLock, resumeStatePath, timeoutIsLoad, unregisterRun, writeResumeState,
 } from './run-load.mjs'
+import { pendingAfterResume } from './runner-gate.mjs'
 import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
@@ -52,10 +52,17 @@ import {
   SELF_SUITES,
   SEPARATED_KEYS,
   SEPARATED_SUITES,
-  GATE_BUDGET_MS,
-  GATE_SUITE_LIMIT_MS,
   selectSuites,
 } from './suites.mjs'
+
+// Fallback fuer Teile ohne eigene Messung: der Median der gemessenen `estMs`
+// aller registrierten Teile. Gemessen an diesem Bestand, nicht geraten.
+const FALLBACK_EST_MS = measuredFallbackMs([
+  ...NATIVE_SUITES.map((suite) => suite.estMs),
+  ...SELF_SUITES.map((suite) => suite.estMs),
+  ...Object.values(ROTATION_EST_MS),
+])
+const budgetFor = (suite) => suiteBudget(suite.estMs, FALLBACK_EST_MS)
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -170,6 +177,21 @@ process.on('exit', releaseRunMarker)
 // Ressourcenkonkurrenz benennen statt als Code-Fehler.
 const runFile = registerRun({ mode: runMode })
 process.on('exit', () => unregisterRun(runFile))
+// Wiederaufnahme: jeder sauber beendete Teil meldet sich in der Resume-Datei.
+// Stirbt dieser Prozess, bleibt sie liegen; `--resume` faehrt nur den Rest.
+const resumeFlag = argv.includes('--resume')
+const resumeFile = resumeStatePath(runMode)
+const resumeDone = {}
+function recordResume(unit, result) {
+  if (result.status !== 0 || result.timedOut) return
+  if (/^FAIL  /m.test(`${result.stdout}\n${result.stderr}`)) return
+  resumeDone[unit.label] = {
+    key: unit.key,
+    pass: (result.stdout.match(/^PASS  /gm) || []).length,
+    at: new Date().toISOString(),
+  }
+  writeResumeState(resumeFile, { mode: runMode, startedAt: new Date().toISOString(), done: resumeDone })
+}
 const loadTimeouts = []
 const loadKeys = new Set()
 // E2E ist eigene Abnahme: kontrollierter Benchmark (`npm run test:e2e`) oder
@@ -371,14 +393,14 @@ function spawnOnce(unit) {
 // Ein Prozessstart ist kein Testergebnis. Windows bricht unter Ressourcenlast
 // mit 0xC0000142 (STATUS_DLL_INIT_FAILED) ab, bevor das Kind eine Zeile Code
 // sieht. Genau dieser Fall — und nur er, mit leerer Ausgabe — bekommt einen
-// zweiten Versuch; ein roter Test oder ein Timeout wird nie wiederholt.
-// Windows liefert den Code je nach Node-Version vorzeichenbehaftet oder als
-// unsigned DWORD; beide Formen sind derselbe Prozessstart-Fehler.
-const RETRYABLE_SPAWN_STATUSES = new Set([3221225794, -1073741502])
-
+// zweiten Versuch, aber nur auf freiem Rechner: unter Last (`liveRuns` oder
+// fremde Node-Testprozesse) gibt es keinen Retry, weil er dieselbe Konkurrenz
+// erzeugt, die den Fehlstart verursacht hat (`shouldRetrySpawn`). Ein roter
+// Test oder ein Timeout wird nie wiederholt.
 async function runOne(unit) {
   const first = await spawnOnce(unit)
-  if (RETRYABLE_SPAWN_STATUSES.has(first.status) && !first.error && !first.stdout && !first.stderr) {
+  const foreign = Math.max(liveRuns().length, foreignNodeRuns())
+  if (shouldRetrySpawn(first, foreign)) {
     console.error(`Prozessstart ${unit.label} fehlgeschlagen (0xC0000142 STATUS_DLL_INIT_FAILED) — zweiter Versuch seriell`)
     await new Promise((resolve) => setTimeout(resolve, 1000))
     return { ...(await spawnOnce(unit)), retried: true }
@@ -430,7 +452,7 @@ function account(unit, result) {
       counts[unit.key] = pass
       return
     }
-    console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten — Grenze falsch bemessen (${budgetNote(unit.estMs)})`)
+    console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten — Grenze falsch bemessen (${budgetNote(unit.estMs, FALLBACK_EST_MS)})`)
   }
   // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
   // PASS/FAIL-Zeile ist trotzdem ein Fehler, keine stille Null.
@@ -574,6 +596,7 @@ function runPool(units, limit) {
         if (unit.lock) locks.delete(unit.lock)
         emit(unit, result)
         account(unit, result)
+        recordResume(unit, result)
         pump()
       })
     }
@@ -597,7 +620,7 @@ function schedule(units, limit) {
 function nativeUnits() {
   if (separatedOnly) {
     return SEPARATED_SUITES.map((suite, index) => ({
-      ...suite, kind: 'suite', index, label: suite.key,
+      ...suite, timeoutMs: budgetFor(suite), kind: 'suite', index, label: suite.key,
     }))
   }
   if (scopeMode) {
@@ -606,16 +629,17 @@ function nativeUnits() {
     const picked = NATIVE_SUITES.filter((suite) => scopePlan.suites.includes(suite.key))
     return picked.map((suite, index) => ({
       ...suite,
-      timeoutMs: suiteBudget(suite.estMs),
+      timeoutMs: budgetFor(suite),
       kind: 'suite', index, label: suite.key,
     }))
   }
   const picked = selectSuites({ deep, e2e: e2eIncluded })
   const suites = picked.map((suite, index) => ({
     ...suite,
-    // Die Grenze kommt aus der gemessenen Dauer, nicht aus einer Konstante.
-    // Ein Timeout heisst damit "Grenze falsch bemessen", nicht "Code kaputt".
-    timeoutMs: deep ? suite.timeoutMs : suiteBudget(suite.estMs),
+    // Die Grenze kommt aus der gemessenen Dauer, in jeder Linie gleich: auch
+    // der Tiefenlauf taktet jede Suite aus ihrer Messung, nicht aus einem
+    // festen Fenster je Zeile. Ein Timeout heisst "Grenze falsch bemessen".
+    timeoutMs: budgetFor(suite),
     kind: 'suite', index, label: suite.key,
   }))
   const rotation = (deep ? ROTATION_CASES : []).map((caseId, index) => {
@@ -624,24 +648,43 @@ function nativeUnits() {
     return {
       key: 'rotation', kind: 'rotation', caseId, label: `rotation ${caseId}`,
       script: ROTATION_SUITE.script,
-      timeoutMs: ROTATION_SUITE.timeoutMs, lock: ROTATION_SUITE.lock,
-      estMs: ROTATION_EST_MS[caseId] || 5000, env,
+      timeoutMs: suiteBudget(ROTATION_EST_MS[caseId], FALLBACK_EST_MS), lock: ROTATION_SUITE.lock,
+      estMs: ROTATION_EST_MS[caseId] || 0, env,
       index: suites.length + index,
     }
   })
   const self = (deep ? SELF_SUITES : SELF_SUITES.filter((suite) => suite.fast)).map((suite, index) => ({
     ...suite,
-    timeoutMs: deep ? suite.timeoutMs : suiteBudget(suite.estMs),
+    timeoutMs: budgetFor(suite),
     kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
   }))
   return [...suites, ...rotation, ...self]
 }
 
-const units = dockerOnly ? [] : nativeUnits()
+let units = dockerOnly ? [] : nativeUnits()
+// `--resume`: sauber beendete Teile eines abgebrochenen Laufs stehen in der
+// Resume-Datei. Sie laufen nicht erneut; ihre Zahlen werden unten aus dem
+// Stand des abgestuerzten Laufs wiederhergestellt und als solche benannt.
+let restoredUnits = []
+let restoredDone = {}
+if (resumeFlag && !dockerOnly) {
+  const state = readResumeState(resumeFile)
+  if (state && state.mode === runMode && Object.keys(state.done || {}).length) {
+    restoredDone = state.done
+    Object.assign(resumeDone, restoredDone)
+    restoredUnits = units.filter((unit) => restoredDone[unit.label])
+    const pending = new Set(pendingAfterResume(units.map((unit) => unit.label), Object.keys(restoredDone)))
+    const skipped = units.length - pending.size
+    units = units.filter((unit) => pending.has(unit.label))
+    console.log(`RESUME  ${skipped} Teil(e) aus abgebrochenem Lauf wiederhergestellt, ${units.length} Teil(e) offen`)
+  } else {
+    console.log('RESUME  kein abgebrochener Lauf gefunden — voller Lauf')
+  }
+}
 // Gesamtbudget aus den Messwerten der Teile, die wirklich dran sind, und aus
 // dem letzten vollstaendigen Gate-Lauf dieser Maschine.
 const lastGateMs = readGateMs()
-const gateBudgetMs = totalBudget(units.map((unit) => unit.estMs), jobs, lastGateMs)
+const gateBudgetMs = totalBudget(units.map((unit) => unit.estMs), jobs, lastGateMs, FALLBACK_EST_MS)
 if (separatedOnly && units.length === 0) {
   console.error('Keine separierten Suiten markiert — `--separated` haette nichts zu fahren.')
   process.exit(1)
@@ -658,7 +701,7 @@ if (!dockerOnly) {
     console.log(`SCOPE  ${units.length} Suiten, Grenze je Suite aus Messung (${units.map((unit) => `${unit.label}:${unit.timeoutMs}`).join(', ')})`)
     await runPool(schedule(units, jobs), jobs)
   } else if (separatedOnly) {
-    console.log(`SEPARAT  ${SEPARATED_KEYS.join(', ')} — seriell, ohne 60-s-Budget`)
+    console.log(`SEPARAT  ${SEPARATED_KEYS.join(', ')} — seriell, Grenze je Teil aus seiner Messung`)
     await runPool(units, 1)
   } else {
     await runPool(schedule(units, jobs), jobs)
@@ -668,10 +711,10 @@ if (!dockerOnly) {
     // Der Riss ist keine Aussage ueber Code, sondern ueber Zeit. Laufen
     // fremde Gates, ist die Ursache Ressourcenkonkurrenz, nicht die Suite.
     const gateLoad = Math.max(liveRuns().length, foreignNodeRuns())
-    if (!deep && gateMs > gateBudgetMs && gateLoad > 0) {
+    if (!deep && gateBudgetMs > 0 && gateMs > gateBudgetMs && gateLoad > 0) {
       loadTimeouts.push({ label: 'gate-zeit', timeoutMs: gateBudgetMs, foreign: gateLoad })
       console.error(`Gate-Zeit ${(gateMs / 1000).toFixed(1)} s ueber ${Math.round(gateBudgetMs / 1000)} s unter Last (${gateLoad} fremde Laeufe) — kein Code-Fehler`)
-    } else if (!deep && gateMs > gateBudgetMs) {
+    } else if (!deep && gateBudgetMs > 0 && gateMs > gateBudgetMs) {
       // Kein Testfehler und keine Umgebungsluecke: der schnelle Pool ist zu
       // langsam. Genau dieser Riss soll sichtbar werden, statt sich in
       // Timeouts zu verstecken, die niemand mehr liest.
@@ -719,6 +762,17 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker === 0) failed = true
 }
 
+// Wiederhergestellte Teile: ihre PASS-Zahlen kommen aus der Resume-Datei des
+// abgebrochenen Laufs und stehen als solche im Log. Kein stilles Mitzaehlen.
+for (const unit of restoredUnits) {
+  const record = restoredDone[unit.label]
+  if (!record) continue
+  counts.pass += Number(record.pass) || 0
+  if (unit.key in counts) counts[unit.key] = Number(record.pass) || 0
+  if (unit.kind === 'suite') unitClean.set(unit.key, true)
+  console.log(`RESUME  ${unit.label} — ${record.pass} PASS aus abgebrochenem Lauf (${record.at || '?'})`)
+}
+
 // Spaltenlabels bleiben wie im alten Runner; nur die Werte wissen jetzt, ob ein
 // Teil in diesem Modus ueberhaupt laufen sollte (dann `skip` statt `0`).
 const SUMMARY_COLUMNS = [
@@ -750,7 +804,7 @@ if (!deep && !dockerOnly) {
     console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein Pool-Deckel`)
   } else {
     const deepOnly = NATIVE_SUITES.filter((suite) => !suite.fast).length
-    console.log(`SUMMARY  deep=skip (${deepOnly} Teile nur mit \`npm run test:deep\`) · Standardlinie ${NATIVE_SUITES.filter((suite) => suite.fast).length} Teile · Grenze je Suite 2x Messung (mind. ${Math.round(GATE_SUITE_LIMIT_MS / 1000)}s), gesamt ${Math.round(gateBudgetMs / 1000)}s`)
+    console.log(`SUMMARY  deep=skip (${deepOnly} Teile nur mit \`npm run test:deep\`) · Standardlinie ${NATIVE_SUITES.filter((suite) => suite.fast).length} Teile · Grenze je Suite 2x Messung, gesamt ${Math.round(gateBudgetMs / 1000)}s`)
     console.log(`SUMMARY  separated=skip (${SEPARATED_KEYS.join(', ')}) — eigener Block: \`npm run test:separated\``)
   }
 }
@@ -764,7 +818,7 @@ console.log(`SUMMARY  docker=${ranDocker ? counts.docker : 'skip'} empty=${ranDo
 // nichts bei, und ein fehlender Name wird als `not_run` gezaehlt.
 const skippedKeys = new Set(skips.map((entry) => entry.key))
 const declaredNotRun = new Set(notRuns.keys())
-const ranUnits = dockerOnly ? [] : [...units, ...separatedUnits]
+const ranUnits = dockerOnly ? [] : [...units, ...separatedUnits, ...restoredUnits]
   .filter((unit) => !skippedKeys.has(unit.key) && !declaredNotRun.has(unit.key))
 const requiredTotal = ranUnits.reduce((sum, unit) => {
   const key = unit.kind === 'rotation' ? `rotation.${unit.caseId}`
@@ -829,6 +883,9 @@ if (freshNames.length) {
   const unique = [...new Set(freshNames)]
   console.log(`WARN  checks.new — ${unique.length} Prüfung(en) ohne Manifesteintrag: ${unique.slice(0, 10).join(', ')}${unique.length > 10 ? ` … +${unique.length - 10}` : ''} — \`npm run checks:record\``)
 }
+// Normaler Laufende erreicht diese Stelle: die Resume-Datei ist verbraucht.
+// Ein naechster Lauf startet frisch, statt alte Staende wiederzubeleben.
+clearResumeState(resumeFile)
 const decision = decideGate({
   failed, skipCount: skips.length, notRun, skips,
   notRuns: [...notRuns].map(([key, reason]) => ({ key, reason })),

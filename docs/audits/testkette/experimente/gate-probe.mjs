@@ -8,7 +8,8 @@
 // Teilen einen gruenen Lauf. Jetzt ist die Antwort `incomplete`.
 import assert from 'node:assert/strict'
 import * as suites from '../../../../factory/test/suites.mjs'
-import { checkNames, decideGate, describeSkips, isCleanUnit, registryFaults } from '../../../../factory/test/runner-gate.mjs'
+import { checkNames, decideGate, describeSkips, isCleanUnit, registryFaults, shouldRetrySpawn } from '../../../../factory/test/runner-gate.mjs'
+import { measuredFallbackMs, suiteBudget } from '../../../../factory/test/budgets.mjs'
 import { classifyRun } from '../../../../factory/lib/run-summary.mjs'
 import { REQUIRED } from '../../../../factory/test/checks.mjs'
 
@@ -135,6 +136,17 @@ check('skip_description', () => {
 
 // m) E2E ist eigene Abnahme: die Tiefenabnahme laesst ihn weg, bis jemand ihn
 //    ausdruecklich anfordert; das Gate faehrt ihn nie.
+// Kein Retry unter Last: ein Fehlstart auf freiem Rechner darf es, unter
+// fremder Last nicht — er wuerde genau die Konkurrenz wiederholen, die ihn
+// ausgeloest hat.
+check('no_retry_under_load', () => {
+  const failedStart = { status: 3221225794, stdout: '', stderr: '', error: null, timedOut: false }
+  assert.equal(shouldRetrySpawn(failedStart, 0), true)
+  assert.equal(shouldRetrySpawn(failedStart, 1), false)
+  assert.equal(shouldRetrySpawn({ ...failedStart, stdout: 'PASS  x' }, 0), false)
+  assert.equal(shouldRetrySpawn({ ...failedStart, status: 1 }, 0), false)
+})
+
 check('deep_without_e2e', () => {
   const keys = selectSuites({ deep: true }).map((suite) => suite.key)
   assert.equal(keys.includes('e2e'), false)
@@ -152,7 +164,9 @@ check('separated_marked_not_gate', () => {
   for (const suite of SEPARATED_SUITES) {
     assert.equal(gateKeys.includes(suite.key), false, `${suite.key} darf nicht im 60-s-Pool liegen`)
     assert.equal(deepKeys.includes(suite.key), true, `${suite.key} muss im Tiefenlauf liegen`)
-    assert.equal(suite.timeoutMs >= 120000, true, `${suite.key} braucht ein eigenes, grosszuegiges Timeout`)
+    const fallback = measuredFallbackMs(NATIVE_SUITES.map((item) => item.estMs))
+    assert.equal(suiteBudget(suite.estMs, fallback) > suite.estMs, true, `${suite.key} braucht eine Grenze ueber seiner Messung`)
+    assert.equal(suiteBudget(suite.estMs, fallback), suite.estMs * 2, `${suite.key} wird aus seiner Messung getaktet`)
   }
 })
 

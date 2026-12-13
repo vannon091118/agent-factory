@@ -28,6 +28,43 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17q — 2026-12-13 — Testlinie ohne feste Fenster, Doku aus Quellen, Harness mit Nachweis
+
+- **Testlinie fertig (Inventar `docs/audits/testlinie-inventar-2026-12-13.md`, zweiter Messstand):** feste Zeitfenster abgeschafft (`timeoutMs` aus der Registry entfernt, kein 60-s-/120-s-Fenster, kein 300-s-Deckel, kein 3x-Faktor). Jede Suite wird in jeder Linie aus ihrer Messung getaktet: `suiteBudget` in `factory/test/budgets.mjs` nimmt das Maximum aus eigener `estMs` und dem Median der gemessenen Teile, mal Faktor 2. Kein Retry unter Last (`shouldRetrySpawn`: Prozessstart-Retry nur ohne fremde Laeufe). Sperren warten nicht (`tryAcquireFileLock`: ein Versuch, Warteschlange 0, toter Halter wird uebernommen; Scope-Sperre war schon fail-fast). Beleg: zwei aufeinanderfolgende `npm test` am 13.12.2026, beide `GATE pass`, `PASS=530 FAIL=0`, 65,8 s und 70,1 s Gate-Zeit; Log im Baum unter `docs/metrics/testrun-2026-12-13.log`. Geprueft wird Verhalten ueber Pflichtnamen (`checks.mjs`, aus dem Lauf geschrieben), nicht ueber Zaehlung.
+- **Doku-Konsistenz aus Quellen:** `artifacts/dice-mission/README.md` nennt den Lauf-16-Satz nicht mehr von Hand; `artifacts/dice-mission/journal-auswertung.mjs` erzeugt den Block aus den Journalen (`protokoll-*.json`, `mission-lauf7.log`) und `npm run test:docs` prueft ihn (`--check`). Ergebnis: Lauf 7 und Lauf 12 erreichten `plan-review`, Lauf 13 nicht, Lauf 16 hat kein Journal im Protokoll. Absolute Sandbox-Pfade in `shots.json` entfernt (relative Pfade). `context-gamma` zaehlt ueber den gemeinsamen Harness 29 Pruefungen (Bilanzzeile zaehlt nicht mehr mit) — eine Zahl statt 29 gegen 30.
+- **Harness mit vier Nachweisen:** (1) Taktung je Funktion: jede geplante und gestartete Suite bekommt dieselbe gemessene Grenze, auch Tiefe/separiert/Rotation. (2) Tempo nach Schwierigkeit: die Grenze waechst mit der gemessenen Dauer, ohne Deckel. (3) Freigaben: Auto-Freigabe `edit` nur in einem als schreibbar registrierten Workspace (Betreiberentscheidung `|rw`/`confirmWritable`, nie fuer Standardbaum oder read-only); Agenten-Freigabe bleibt an Managerrollen (`release_job`) gebunden. (4) Wiederaufnahme: `verify.mjs --resume` setzt sauber beendete Teile eines abgebrochenen Laufs aus der Resume-Datei (System-Temp) fort und benennt sie. E2E: `factory/test/harness-e2e.mjs` (echte Prozesse fuer Sperre und Absturz+Resume) und `factory/test/edit-approval.mjs` (echter Daemon ueber HTTP, 13 Faelle inkl. Workspace-Auto-Freigabe und Agenten-Release-Kette).
+- **Planvertrag:** Abhaengigkeiten auf eine spaetere Stufe werden abgelehnt (Stufenrang aus der Aufrufer-Liste; praefixlos zaehlt als `implement`), mit Faellen in `contract-fields.mjs`; tote `missionStartStage`-Funktion in `stages.mjs` entfernt; LOC-Baseline auf den gemessenen Stand nachgezogen.
+- **Offen bleibt:** `delegation` ist weiter Tiefenlinie (Daemon stirbt im Supersede-Fall, `todo.md`); ein voller `npm run test:deep` mit `checks:record` steht aus. Der Standardlauf beweist Tiefe nicht mit.
+
+## 0.0.17p — 2026-12-13 — Katalog-Bearbeitung hat Routen, tote Redner sind entfernt
+
+- **Katalog ohne API erledigt** (todo-Punkt vom 12.12., Audit A1–A5):
+  `POST /api/catalogs/:id/questions` legt eine Frage an,
+  `PATCH .../questions/:questionId` editiert sie, `POST .../status` setzt
+  `rejected`/`proposed`, `POST .../propose` haengt `proposeMissingQuestions`
+  ein und speichert die Thinker-Antwort in den Entwurf. Die Store-Funktionen
+  (`addCatalogQuestion`, `editCatalogQuestion`, `setCatalogQuestionStatus`,
+  `proposeCatalogQuestions`) liegen in `factory/lib/intake/catalog-store.mjs`;
+  `serializeCatalog` schreibt dort jetzt die Zeile statt `JSON.stringify`.
+  Tests in `factory/test/intake.mjs`: `route.catalog_add_question`,
+  `route.catalog_edit_question`, `route.catalog_edit_unknown_rejected`,
+  `route.catalog_reject_question`, `route.catalog_propose_questions`.
+- **Befund 5 geschlossen** (Audit A6–A10): `narrateXpEvent`,
+  `narrateJobSuccessReason`, `narrateSkillImpulse`, `narrateAgentStateWord`,
+  `narrateHandoffBanner` (`factory/shared/domain.mjs`) sowie
+  `renderCustomSkillFxMarkup`, `renderProgressionAkteMarkup` und mit ihnen
+  `renderSkillPoolAkteMarkup` (`factory/ui/progression.js`) sind entfernt —
+  null Aufrufer im Baum, weder produktiv noch in Tests. Die React-Fassung
+  (`web/ui/stage/SkillFx.jsx`) nutzt `customFxShapePath` und
+  `normalizeAnimSpec` weiter; die zwei Markup-Checks in
+  `factory/test/progression.mjs` entfallen mit den Funktionen.
+- **Abgleich:** `todo.md` ohne den Katalog-Punkt (59 Punkte), Audit
+  `statik-2026-12-12.md` A1–A10 als behoben markiert, Nachtrag korrigiert.
+
+Nachweis: `node factory/test/intake.mjs` (neue Routen-Checks PASS),
+`node factory/test/progression.mjs` gruen, `node factory/test/ui-modules.mjs`
+gruen, `node factory/test/docs-kanon.mjs` gruen, `node factory/test/loc-limit.mjs` gruen.
+
 ## 0.0.17o — 2026-12-13 — Pflichtfaelle statt Sollzahlen
 
 Die Testlinie hat sich selbst gemessen. `testrun_pass` und
@@ -211,87 +248,3 @@ Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit
   `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
   Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
   `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.
-
-## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
-
-**Zweig `fix/waechter-ratchet-und-hook`**, von `origin/main` @ `dae5a0d` (#162),
-Commit `ccc462d`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
-
-- **Der Zeilen-Ratchet zieht nach.** `factory/test/loc-limit.mjs` pruefte nur
-  `lines > baseline`. Eine gelistete Datei durfte damit zurueck auf ihre alte
-  Groesse wachsen, und niemand sah es: elf Eintraege standen ueber dem echten
-  Wert, der Lauf war trotzdem gruen. Neu ist `loc.baseline_ratchet`: eine
-  gelistete Datei, die **kleiner** ist als ihre Baseline, ist rot und nennt den
-  Befehl zum Nachziehen.
-- **Der Rueckfall faellt auf.** `loc.ratchet_selftest` faehrt dieselbe
-  Regelfunktion mit erfundenen Zahlen: gleiche Zahl gruen, Baseline um eins zu
-  hoch rot, um eins zu niedrig rot, Datei ueber der Grenze ohne Eintrag rot.
-  Vier Faelle in einer PASS-Zeile; Sollwert `locLimit` 4 -> 6. Am echten Bestand
-  geprueft: ein Eintrag um eins erhoeht ist rot, zurueck ist gruen.
-- **Die Liste schrumpft nur.** `--write` verweigert einen Zuwachs; ein neuer
-  Eintrag waere ein nachgetragener Monolith. Bestand 22 -> 18, alle 18 auf dem
-  gemessenen Stand. Davon sind drei Fassaden aus dem Schnitt vom 12.12.2026:
-  `factory/lib/session-repo.mjs` (623 -> 39, Koerper in `lib/session/*`),
-  `factory/lib/progression.mjs` (510 -> 16, `lib/progression/*`) und
-  `factory/lib/db/migrate.mjs` (436 -> 43, `lib/db/migrations/*`). Kein
-  geloeschter Code, keine stille Zahlenkorrektur. Die uebrigen acht Eintraege
-  waren nur zu hoch gezaehlt und sind nachgezogen.
-- **Das Pflichtgate installiert sich selbst.** Der Installer hing an
-  `postinstall`; vorgesehen war `prepare`. Beides laeuft bei `npm ci`, aber nur
-  `prepare` deckt auch `npm install` ohne Argumente. `install-hooks.mjs` ist
-  jetzt robust: kein Git-Binary, kein `.git`, fremder `core.hooksPath` — je eine
-  Zeile Grund und Exit 0, `npm ci` bricht nicht ab. Ein fremder Wert wird
-  benannt, nicht ueberschrieben; `--global` wird nie angefasst.
-- **`todo.md` bleibt unveraendert.** Kein offener Punkt beschreibt diesen
-  Defekt; der naechste dort (`Zeilengrenze hat einen blinden Fleck`) meint den
-  Scanumfang (`server/**`, `mcp.mjs`), nicht den Ratchet, und ist nicht erledigt.
-- **Belege.** `npm ci` Exit 0, Hook danach aktiv (`core.hooksPath = .githooks`),
-  `npm run test:docs` Exit 0, `npm test` mit `GATE pass` und `not_run=0`,
-  `loc-limit` 6 Pruefungen ohne Fehler, `registry:record` nativeSum 2725.
-
-## 0.0.17i — 2026-12-12 — Sieben Fehlerklassen ausserhalb der Missionskette
-
-**Zweig `fix/fehlerklassen-flaeche`**, gestapelt auf `fix/mission-replan` (#160,
-`643fa18`); Basis `main` @ `7f11947`. Kein Force, kein Merge, keine neue
-Abhaengigkeit. Jeder Fund wurde vor der Reparatur am Code nachgestellt; was
-sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
-
-- **Der Vorlauf ist eine bekannte Stufe, keine Pflichtstufe.**
-  `stageDefinition` ist die eine Antwort auf "kennt die Runtime diese Stufe":
-  die sieben Pflichtstufen behalten ihre Indizes, `team-meeting` meldet
-  `prelude: true` und `index: -1`. Vorher schrieb `startMission({ battle: true })`
-  die Stufe, `MISSION_STAGES` kannte die ID nicht, und `resumeMission`,
-  `enqueueStage` sowie der Replan-Pfad warfen "Stufe unbekannt" — 400 fuer einen
-  Zustand, den die Runtime selbst erzeugt.
-- **Erst pruefen, dann schreiben.** `assertStageOrderable` prueft Session und
-  Stufe vor dem ersten Schreibvorgang; der Scope-PATCH ruft dieselbe Pruefung.
-  Vorher stand nach einem 400 eine erhoehte Revision, ein neuer Preflight und
-  ein Stufenbericht in der Datenbank.
-- **Eine Regel "Warnung".** `pass_with_notes` und `complete_with_warnings` sind
-  ab `harden` dieselbe Aussage; Zaehler und Gate lesen dieselbe Funktion. Der
-  Test `stage.harden_without_findings_passes` hielt die Luecke als Erwartung
-  fest und ist durch `stage.harden_notes_without_findings_rejected` ersetzt.
-- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `job-ledger.mjs` ist
-  die eine Regel und wird von Forum, Ledger, Risiko und Rollenmodus benutzt.
-  Ein `verdict: block` bei Exit 0 verdient keinen Erfolgs-XP, keinen
-  `erledigt`-Post, keine `completed`-Zaehlung und keine Rollen-Verstaerkung.
-- **Die Gate-Marke entscheidet.** `advance.mjs` liest `stage.gate`, nicht den
-  Namen `push`.
-- **Tote Regel und tote Exporte entfernt.** `managerWithoutChild` in
-  `queue-guard.mjs` hatte keinen Aufrufer; die Regel steht im Gate. Neun Exporte
-  ohne Leser sind weg (`inputKind`, `resetForumHandlerFlag`, `POST_KINDS`,
-  `personasForRole`, `unbindPersonaAgent`, `CATALOG_SCHEMA`, `validateProtocol`,
-  `hasAnyChild`, `compressionHasSubstance`). Die Katalog-Bearbeitung bleibt als
-  offene Faehigkeit in `todo.md` stehen.
-- **Anker sind Belege.** Dreizehn falsche Anker in `docs/ARCHITEKTUR.md` (neun
-  in der Routen-Tabelle, vier im Rest) und 27 in den sieben Stufen-Contracts
-  nachgezogen (Stufen-Definition, `stageGate`, `startMission`, `evidenceProblem`,
-  README-/todo-Verweis); vier Pfadangaben in `todo.md` tragen jetzt den Ordner.
-  `factory/test/docs-kanon.mjs` prueft jeden Anker auf existierende Datei und
-  Zeile (97 Anker in `kanon.anker`). Changelog und Archiv sind ausgenommen: sie
-  beschreiben einen Stand von damals, ihre Zeilenzahlen sind nicht mehr pruefbar.
-- **todo.md:** die getippte Zahl im Prosasatz ist weg (jetzt "jeden Punkt"),
-  Zaehlung 58 offene Punkte (`P2` 43).
-- **Belege.** `contract-gate` 58/58, `mission` 63/63, `npm run test:docs` Exit 0,
-  `kanon.anker` gruen, `docs.sizes` nachgezogen (`ledger.mjs` 261,
-  `queue-guard.mjs` 99, `turn/finish.mjs` 234).

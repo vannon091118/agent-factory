@@ -14,7 +14,7 @@
     "factory/lib/mission.mjs": 608,
     "factory/ui/github.js": 551,
     "factory/lib/github/integration.mjs": 524,
-    "factory/lib/domain/contract.mjs": 459,
+    "factory/lib/domain/contract.mjs": 478,
     "factory/web/WorkspaceSidebar.jsx": 452,
     "factory/lib/tools.mjs": 442,
     "factory/ui/cast.js": 439,

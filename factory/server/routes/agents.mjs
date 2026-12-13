@@ -8,7 +8,10 @@ import {
 import { trace } from '../../lib/trace.mjs'
 import { assertSessionActive } from '../../lib/session-repo.mjs'
 import { classifyLane, runIntake } from '../../lib/intake.mjs'
-import { answerCatalogQuestion, approveCatalogById, catalogView, loadCatalog } from '../../lib/intake/catalog-store.mjs'
+import {
+  addCatalogQuestion, answerCatalogQuestion, approveCatalogById, catalogView,
+  editCatalogQuestion, loadCatalog, proposeCatalogQuestions, setCatalogQuestionStatus,
+} from '../../lib/intake/catalog-store.mjs'
 import { startMissionFromCatalog } from '../../lib/mission.mjs'
 import { agentProgression } from '../../lib/progression.mjs'
 import { fuseAgentSkills, setAgentAutoFuse } from '../../lib/skills.mjs'
@@ -246,6 +249,60 @@ export async function agentRoutes({ req, res, url, route }) {
     const approved = approveCatalogById(id, body)
     const started = await startMissionFromCatalog(id)
     json(res, 201, { ...started, catalog: catalogView(approved) })
+    return true
+  }
+
+  // Katalog-Bearbeitung: Frage hinzufuegen, editieren, ablehnen/wieder oeffnen.
+  // Jeder Schritt ist ein eigener Eingriff in den Entwurf und wird im
+  // Katalog selbst vermerkt (`edits`).
+  const catalogAddQuestion = route.match(/^\/api\/catalogs\/([^/]+)\/questions$/)
+  if (catalogAddQuestion && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const saved = addCatalogQuestion(decodeURIComponent(catalogAddQuestion[1]), body)
+    json(res, 201, catalogView(saved))
+    return true
+  }
+
+  const catalogEditQuestion = route.match(/^\/api\/catalogs\/([^/]+)\/questions\/([^/]+)$/)
+  if (catalogEditQuestion && req.method === 'PATCH') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const saved = editCatalogQuestion(
+      decodeURIComponent(catalogEditQuestion[1]),
+      decodeURIComponent(catalogEditQuestion[2]),
+      body,
+    )
+    json(res, 200, catalogView(saved))
+    return true
+  }
+
+  const catalogQuestionStatus = route.match(/^\/api\/catalogs\/([^/]+)\/questions\/([^/]+)\/status$/)
+  if (catalogQuestionStatus && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const status = body.status ?? (body.rejected === true ? 'rejected' : undefined)
+    const saved = setCatalogQuestionStatus(
+      decodeURIComponent(catalogQuestionStatus[1]),
+      decodeURIComponent(catalogQuestionStatus[2]),
+      status,
+    )
+    json(res, 200, catalogView(saved))
+    return true
+  }
+
+  const catalogPropose = route.match(/^\/api\/catalogs\/([^/]+)\/propose$/)
+  if (catalogPropose && req.method === 'POST') {
+    requireSameOrigin(req)
+    const result = await proposeCatalogQuestions(decodeURIComponent(catalogPropose[1]))
+    json(res, 200, {
+      ...catalogView(result.stored),
+      added: result.added,
+      merged: result.merged,
+      rejected: result.rejected,
+      model: result.model,
+      provider: result.provider,
+    })
     return true
   }
 

@@ -7,7 +7,9 @@ import { newId, nowIso } from '../store.mjs'
 import { badRequest } from '../domain/errors.mjs'
 import { matchIntent } from '../chat/intent.mjs'
 import {
-  answerQuestion, approveCatalog, parseCatalog, reopenCatalog, validateCatalog,
+  addQuestion, answerQuestion, approveCatalog, editQuestion, parseCatalog,
+  proposeMissingQuestions, reopenCatalog, serializeCatalog, setQuestionStatus,
+  validateCatalog,
 } from './question-catalog.mjs'
 
 function missing(id) {
@@ -41,7 +43,7 @@ function saveRow(row, catalog) {
     row.goal,
     row.context || '',
     row.workspace || '',
-    JSON.stringify(catalog),
+    serializeCatalog(catalog),
     catalog.status,
     row.missionId || null,
     row.createdAt || at,
@@ -86,6 +88,47 @@ export function loadCatalog(id) {
     catalog: parseCatalog(row.catalog_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+export function editCatalogQuestion(id, questionId, patch) {
+  const stored = loadCatalog(id)
+  if (!stored) throw missing(id)
+  const next = editQuestion(stored.catalog, questionId, patch)
+  return saveRow(stored, next)
+}
+
+export function addCatalogQuestion(id, input) {
+  const stored = loadCatalog(id)
+  if (!stored) throw missing(id)
+  const next = addQuestion(stored.catalog, input)
+  return saveRow(stored, next)
+}
+
+export function setCatalogQuestionStatus(id, questionId, status) {
+  const stored = loadCatalog(id)
+  if (!stored) throw missing(id)
+  const next = setQuestionStatus(stored.catalog, questionId, status)
+  return saveRow(stored, next)
+}
+
+/**
+ * Den Thinker fehlende Fragen vorschlagen lassen und die Antwort in den
+ * Entwurf uebernehmen. `deps` traegt im Test Chat und Router; produktiv
+ * laedt `proposeMissingQuestions` sie selbst.
+ */
+export async function proposeCatalogQuestions(id, { deps = {} } = {}) {
+  const stored = loadCatalog(id)
+  if (!stored) throw missing(id)
+  const applied = await proposeMissingQuestions({ catalog: stored.catalog, deps })
+  const saved = saveRow(stored, applied.catalog)
+  return {
+    stored: saved,
+    added: applied.added,
+    merged: applied.merged,
+    rejected: applied.rejected,
+    model: applied.model,
+    provider: applied.provider,
   }
 }
 

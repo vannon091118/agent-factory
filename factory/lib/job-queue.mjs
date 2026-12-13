@@ -71,6 +71,20 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     .filter((scope) => scope === 'test'
       || (scope === 'test-exec' && cleanRole.toLowerCase() === 'test-agent')
       || (scope === 'edit' && WRITE_ROLES.has(cleanRole.toLowerCase())))
+  // Auto-Freigabe im Workspace: ein ausdruecklich als schreibbar registrierter
+  // Workspace (Env `|rw` oder Registry mit `confirmWritable`) ist die
+  // Freigabe des Betreibers, nicht des Modells. Ein Editor-Job in genau diesem
+  // Workspace bekommt `edit` daher automatisch; ein read-only Workspace oder
+  // der Standardbaum nie. Rolle und Pfadgrenze bleiben unberuehrt.
+  if (!freigaben.includes('edit') && cleanWorkspace && WRITE_ROLES.has(cleanRole.toLowerCase())) {
+    try {
+      const workspace = getWorkspace(cleanWorkspace)
+      if (workspace && workspace.readOnly === false) freigaben.push('edit')
+    // Kein Fehler verschlucken: ist der Workspace-Eintrag nicht lesbar, gibt es keine Auto-Freigabe
+    } catch {
+      // Workspace-Eintrag unlesbar: keine Auto-Freigabe, der Job laeuft ohne `edit`
+    }
+  }
   const job = {
     // Eine vom Aufrufer erzeugte ID ist keine zweite Wahrheit: der Missions-
     // Pfad schreibt sie vorab in mission_stages.job_id, damit ein Crash

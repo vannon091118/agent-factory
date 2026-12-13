@@ -98,7 +98,7 @@ export const AREAS = Object.freeze({
     // `uiBundleFresh` steht hier, weil `.gitattributes` und der Build die Bytes
     // der UI pruefen; die uebrigen UI-Suiten brauchen diesen Anlass nicht.
     prefixes: ['factory/test/', 'factory/tools/', 'package.json', 'package-lock.json', '.gitattributes', '.githooks/'],
-    suites: ['catchHygiene', 'catchLogs', 'gateBudgetScope', 'uiBundleFresh'],
+    suites: ['catchHygiene', 'catchLogs', 'gateBudgetScope', 'harnessE2e', 'uiBundleFresh'],
   },
   docs: {
     // `factory/metrics/sync.mjs` schreibt `docs/metrics/factory-metrics.csv`;

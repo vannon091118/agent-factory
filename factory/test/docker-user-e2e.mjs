@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { openBrowser, requireChromium } from './browser.mjs'
+import { tryAcquireFileLock } from './run-load.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
@@ -682,35 +683,15 @@ function assertBrowser() {
   }
 }
 
+// Sperre ohne Warteschlange: genau ein Versuch (`tryAcquireFileLock`). Haelt
+// ein lebender Lauf die Sperre, ist dieser Lauf sofort zu Ende — er wartet
+// nicht in einer Schlange auf einen fremden Docker-Stack. Ein toter Halter
+// wird uebernommen, das Alter der Sperre allein ist dafuer kein Kriterium.
 async function acquireLock() {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      const fd = openSync(LOCK, 'wx')
-      writeFileSync(fd, String(process.pid))
-      closeSync(fd)
-      return () => rmSync(LOCK, { force: true })
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error
-      try {
-        const age = Date.now() - statSync(LOCK).mtimeMs
-        const holder = Number(readFileSync(LOCK, 'utf8').trim())
-        let alive = true
-        try {
-          process.kill(holder, 0)
-        } catch (error) {
-          // EPERM heisst, der Prozess existiert, wir duerfen ihn nur nicht
-          // signalisieren. Nur ESRCH (und ein ungueltiger PID-Wert) ist tot.
-          alive = error.code !== 'ESRCH' && error.code !== 'ERR_INVALID_ARG_TYPE'
-        }
-        // Ein Live-Lauf darf beliebig lange laufen. Nur ein nachweislich toter
-        // Halter macht den Lock stale; das Alter allein ist kein Freibrief.
-        if (!alive && age > 60 * 1000) rmSync(LOCK, { force: true })
-      // Testaufbau: Fehler absichtlich ignoriert
-      } catch {}
-      await sleep(250)
-    }
-  }
-  throw new Error(`Ein anderer Docker-E2E haelt ${LOCK}; bitte beenden und erneut starten`)
+  const result = tryAcquireFileLock(LOCK)
+  if (result.ok) return result.release
+  if (result.error && result.error.code !== 'EEXIST') throw result.error
+  throw new Error(`Ein anderer Docker-E2E haelt ${LOCK} (PID ${result.holder?.pid || '?'}); kein Warten — bitte beenden und erneut starten`)
 }
 
 function readState() {

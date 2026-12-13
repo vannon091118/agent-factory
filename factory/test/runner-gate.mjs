@@ -91,6 +91,29 @@ export function skipVerdict(unit, probe) {
   return { key: unit.key, reason: `${unit.requires} fehlt: ${probe.detail}`, command: probe.command }
 }
 
+// Prozessstart-Fehler von Windows (0xC0000142): das Kind ist nie gestartet,
+// es hat keine Zeile Code gesehen. Genau dieser Fall darf einen zweiten
+// Versuch bekommen — aber nur auf freiem Rechner. Unter Last wuerde der
+// Retry dieselbe Ressourcenkonkurrenz erzeugen, die den Fehlstart verursacht
+// hat, und einen Umgebungsfehler als späten Testfehler tarnen. Ein roter Test
+// oder ein Timeout wird nie wiederholt; das entscheidet der Aufrufer.
+export const RETRYABLE_SPAWN_STATUSES = new Set([3221225794, -1073741502])
+
+export function shouldRetrySpawn(result, foreignRuns = 0) {
+  if (!result || result.error || result.timedOut) return false
+  if (!RETRYABLE_SPAWN_STATUSES.has(result.status)) return false
+  if (result.stdout || result.stderr) return false
+  return !(Number(foreignRuns) > 0)
+}
+
+// Welche geplanten Teile nach einem Absturz noch offen sind: die sauber
+// beendeten (`done`) fallen weg, alles andere bleibt dran. Ein Teil, der beim
+// Absturz gerade lief, steht nicht in `done` und laeuft deshalb erneut.
+export function pendingAfterResume(planned = [], done = []) {
+  const finished = new Set(done)
+  return planned.filter((key) => !finished.has(key))
+}
+
 /** Die Skip-Liste als ein Satz, damit die GATE-Zeile lesbar bleibt. */
 export function describeSkips(skips = []) {
   return skips.map((entry) => (entry.reason ? `${entry.key} (${entry.reason})` : entry.key)).join(', ')

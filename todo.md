@@ -8,9 +8,9 @@ Zweig `main`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 60 Punkte, 53
-`beauftragt`, 7 `Eigentümer`, 58 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 16, `P2` 44. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 59 Punkte, 52
+`beauftragt`, 7 `Eigentümer`, 57 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 16, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -41,14 +41,6 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-12
 
-- [ ] `beauftragt` `P2` **Katalog-Bearbeitung ohne API** (2026-12-12). Die Kette
-  `proposeMissingQuestions` → `applyThinkerQuestions`/`buildThinkerMessages` und
-  die Bearbeitung (`editQuestion`, `addQuestion`, `setQuestionStatus`,
-  `serializeCatalog`) sind eine Fähigkeit ohne Route: `factory/server/routes/agents.mjs:220-249`
-  bietet nur GET, answer und approve. Die Fähigkeit bleibt im Baum (nicht
-  stillschweigend entfernt), offen ist ihr Eingang. Abnahme: eine Route je
-  Bearbeitungsschritt mit Test, oder die Kette wird als ungenutzt benannt und
-  entfernt.
 - [ ] `beauftragt` `P1` **Missionskette endet in `plan-review`** (2026-12-12).
   Lauf `mission-mxkahx2u-65fedc`: `plan` complete, danach Falsifizierer mit Exit
   95/96 (`job-mxkappcn-329ba5`, `job-mxkavhc6-a1d110`, `job-mxkay6dq-7892a3`),

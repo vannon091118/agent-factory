@@ -1,14 +1,9 @@
 # CLAUDE.md
 
-**Zuerst lesen: [`0-REVIEW-VECTOR-MATRIX.md`](0-REVIEW-VECTOR-MATRIX.md).**
+Claude Code liest `AGENTS.md` nicht automatisch — deshalb dieser Zeiger.
+Der gemeinsame Einstieg steht in [`AGENTS.md`](AGENTS.md): zwei Betriebsarten
+(Werkbank/Release), Gate-Kommandos und die `--no-verify`-Regel.
 
-Diese Datei ist nur der Einstieg für Claude Code, weil Claude Code `AGENTS.md`
-nicht automatisch liest. Die Regeln stehen nicht hier, sondern in der Matrix:
-Analyse-Gate, zehn Bewertungsvektoren, Evidenzstufen, Priorisierung,
-Score-Obergrenzen und das Finding-Format.
-
-Der gemeinsame Einstieg für alle Agenten steht in [`AGENTS.md`](AGENTS.md):
-dort stehen die zwei Betriebsarten (Werkbank und Release) und die Regel, wann
-`--no-verify` erlaubt ist. Die Begriffe Gate, Probe, Beweis, `belegt`,
-`UNVERIFIED`, `behoben`, `entschieden`, `Eigentümer`, `akzeptiert` und
-Release-Score legt [`docs/DEFINITIONEN.md`](docs/DEFINITIONEN.md) fest.
+Nur bei einem Review zusätzlich zuerst die
+[`0-REVIEW-VECTOR-MATRIX.md`](0-REVIEW-VECTOR-MATRIX.md) lesen; die Begriffe
+legt [`docs/DEFINITIONEN.md`](docs/DEFINITIONEN.md) fest.

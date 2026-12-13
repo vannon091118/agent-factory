@@ -78,9 +78,16 @@ die Daemon-Zeile nennt `127.0.0.1` und eine Temp-DB.
 | 13 | `mission-mxks7wtg-5dd976` | `blocked` in `plan`, Exit 2 | `Contract-Status partial ist keine Abnahme` |
 | 16 | `mission-mxku8rkr-f8756c` | Treiber mit Ctrl+C beendet, Exit 130 | `plan` complete, `plan-review` laeuft und liest den Plan als Datei |
 
-Lauf 16 ist der einzige Lauf, in dem eine Mission die Stufe 2 erreicht hat. Sein
-Prüfer nennt `.factory/mission-plan.json` Revision 2 — den Plan, den der Zweig
-`feat/dice-mission` vor dem Review geschrieben hat.
+<!-- journal:beginn (erzeugt von journal-auswertung.mjs — nicht von Hand aendern) -->
+Aus den Journalen gelesen (nicht von Hand gepflegt):
+
+- lauf7 (Log) (`mission-mxkahx2u-65fedc`, mission-lauf7.log): running/plan → running/plan-review.
+- lauf12 (`mission-mxkrkuj0-356398`, protokoll-mission-mxkrkuj0-356398.json): running/plan → running/plan-review → running/plan → blocked/plan, `plan-review` um 2026-12-12 18:48 Uhr.
+- lauf13 (`mission-mxks7wtg-5dd976`, protokoll-mission-mxks7wtg-5dd976.json): running/plan → blocked/plan.
+- lauf16 (`mission-mxku8rkr-f8756c`, protokoll-mission-mxku8rkr-f8756c.json): kein Journal im Protokoll — daraus ist keine Stufen-Aussage ableitbar.
+
+Laufe in `plan-review` laut Journal: lauf7 (Log) (`mission-mxkahx2u-65fedc`), lauf12 (`mission-mxkrkuj0-356398`). Damit ist jeder aeltere Satz, der einen einzigen dieser Lauufe nennt, falsch; massgeblich ist diese Liste.
+<!-- journal:ende -->
 
 ## Was aus dem Zweig nicht mitkam
 

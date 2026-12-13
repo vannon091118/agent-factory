@@ -11,7 +11,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { BUDGET_FLOOR_MS, BUDGET_MAX_MS, BUDGET_UNMEASURED_MS, TOTAL_MIN_MS, budgetNote, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
+import { budgetNote, measuredFallbackMs, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
+import { pendingAfterResume, shouldRetrySpawn } from './runner-gate.mjs'
 import { AREAS, FULL_RUN_ONLY, areasForFile, areasForFiles, dependentsOf, planScope, suitesForAreas } from './scope.mjs'
 import { NATIVE_SUITES } from './suites.mjs'
 import { acquireScopeLock, liveRuns, registerRun, releaseScopeLock, timeoutIsLoad, unregisterRun } from './run-load.mjs'
@@ -27,18 +28,28 @@ ok('budget.from_measured', suiteBudget(20000) === 40000, `${suiteBudget(20000)} 
 // Unter Last braucht dieselbe Suite das Doppelte; das ist der Faktor, nicht
 // eine dritte Schaetzung.
 ok('budget.reserve_for_load', suiteBudget(20000) >= 40000, `${suiteBudget(20000)} ms`)
-ok('budget.floor_for_fast', suiteBudget(500) === BUDGET_FLOOR_MS, `${suiteBudget(500)} ms`)
-// Der Fall, den niemand plant: noch nie gemessen. Kein Limit von 0.
-ok('budget.unmeasured_gets_default', suiteBudget(0) === BUDGET_UNMEASURED_MS && suiteBudget(undefined) === BUDGET_UNMEASURED_MS)
-ok('budget.caps_runaway', suiteBudget(900000) === BUDGET_MAX_MS, `${suiteBudget(900000)} ms`)
+// Keine feste Untergrenze: eine kurze Suite bekommt das Doppelte ihrer Messung.
+ok('budget.no_floor', suiteBudget(500) === 1000, `${suiteBudget(500)} ms`)
+ok('budget.median_is_the_floor', suiteBudget(100, 1500) === 3000, `${suiteBudget(100, 1500)} ms`)
+// Der Fall, den niemand plant: noch nie gemessen. Der Fallback ist der Median
+// der gemessenen Teile — ohne jede Messung bleibt die Grenze 0 statt erfunden.
+ok('budget.unmeasured_uses_fallback', suiteBudget(0, 4000) === 8000 && suiteBudget(undefined, 4000) === 8000, `${suiteBudget(0, 4000)} ms`)
+ok('budget.unmeasured_without_fallback_is_zero', suiteBudget(0) === 0 && measuredFallbackMs([]) === 0)
+ok('budget.fallback_is_measured_median', measuredFallbackMs([100, 9000, 300]) === 300, `${measuredFallbackMs([100, 9000, 300])} ms`)
+// Kein Deckel: ein schwerer Teil bekommt eine schwere Grenze. Leichte Teile
+// bleiben schnell fertig, schwere entsprechend langsamer getaktet.
+ok('budget.no_cap', suiteBudget(900000) === 1800000 && suiteBudget(900000) > suiteBudget(500), `${suiteBudget(900000)} ms`)
 ok('budget.note_names_source', budgetNote(69000) === `${suiteBudget(69000)} ms (2x 69000 ms)`, budgetNote(69000))
-// Der Deckel greift bei langen Suiten: dann nennt die Zeile den Deckel und
-// nicht "2x", sonst behauptet sie ein Limit, das nie gilt.
-ok('budget.note_names_ceiling', budgetNote(209000).includes(`Deckel ${BUDGET_MAX_MS} ms`), budgetNote(209000))
+ok('budget.note_names_factor_for_long', budgetNote(209000) === '418000 ms (2x 209000 ms)', budgetNote(209000))
+// Kein Retry unter Last: Fehlstart ja, aber nur wenn kein fremder Lauf steht.
+ok('budget.no_retry_under_load', shouldRetrySpawn({ status: 3221225794, stdout: '', stderr: '' }, 0) === true && shouldRetrySpawn({ status: 3221225794, stdout: '', stderr: '' }, 2) === false)
+// Wiederaufnahme: sauber beendete Teile fallen aus der Restliste, der beim
+// Absturz laufende Teil bleibt dran.
+ok('budget.resume_skips_only_done', JSON.stringify(pendingAfterResume(['a', 'b', 'c'], ['a', 'c'])) === JSON.stringify(['b']))
 
 // --- 2. Gesamtbudget waechst mit der Messung --------------------------------
-ok('budget.total_floor', totalBudget([1000], 2) === TOTAL_MIN_MS, `${totalBudget([1000], 2)} ms`)
-ok('budget.total_scales', totalBudget([400000], 1) > TOTAL_MIN_MS, `${totalBudget([400000], 1)} ms`)
+ok('budget.total_from_parts', totalBudget([1000], 2, 0, 500) === 2000, `${totalBudget([1000], 2, 0, 500)} ms`)
+ok('budget.total_scales', totalBudget([400000], 1) > totalBudget([1000], 1), `${totalBudget([400000], 1)} ms`)
 // Die Summe der estMs unterschaetzt den Schwanz; der letzte gemessene Lauf
 // dieser Maschine ist die ehrlichere Grundlage.
 ok('budget.total_from_last_run', totalBudget([1000], 2, 300000) === 600000, `${totalBudget([1000], 2, 300000)} ms`)

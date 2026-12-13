@@ -1,5 +1,9 @@
 # MILESTONES — abgeschlossene Arbeit
 
+> **Historisch, nicht pflegen.** Eingefrorenes Tiefenarchiv: kein Nachtrag
+> mehr. Neue Arbeit steht in [`CHANGELOG.md`](CHANGELOG.md), offene in
+> [`todo.md`](todo.md).
+
 Stand: 2026-12-08. **Tiefenarchiv, keine Aufgabenliste.** Dieses Dokument hält
 fest, was wann abgeschlossen wurde, mit welchem Lauf es belegt war und welche
 Punkte damals offen blieben. Die handelbare Liste führt [`todo.md`](todo.md),
