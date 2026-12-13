@@ -1,6 +1,6 @@
 {
   "note": "Sollwert der Rollen-Prompts, berechnet von factory/tools/prompt-baseline.mjs. Kein Handwert.",
-  "grund": "Merge main 0abc459 (#131, Prompt in LF) in fix/cvar-schwelle-37: Rollen-Prompts auf dem gemergten Kopf neu gemessen",
+  "grund": "Rollenprompt main nennt keine private Adresse mehr (VANNON091118 statt Postfach)",
   "roleCount": 40,
   "roles": {
     "art-director": {
@@ -112,8 +112,8 @@
       "sha256": "111ed73449cbbb41504bbd22623db29502361c10b4d19f7ccc9e4e2c2e54e5af"
     },
     "main": {
-      "bytes": 3638,
-      "sha256": "7977dbf6459ff2b6a054b89ad2d8389db00fbcd3f533a179bae19d7c6e92b08c"
+      "bytes": 3652,
+      "sha256": "9c4092d589123811397acea52918468ab4c0513cb56d670a39165092810c726a"
     },
     "orchestrator": {
       "bytes": 5192,

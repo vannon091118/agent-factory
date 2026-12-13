@@ -68,7 +68,9 @@ export const AREAS = Object.freeze({
   },
   github: {
     prefixes: ['factory/lib/github', 'factory/lib/git-'],
-    suites: ['github'],
+    // `fremdRepo` prueft den Fabrik-Klon: Zweig, Push-Ziel, Loeschen, Schreib-
+    // Grenze. Er gehoert zum Konnektor, nicht zu den Missionsstufen.
+    suites: ['github', 'fremdRepo'],
   },
   skills: {
     prefixes: ['factory/lib/skills', 'factory/lib/guild.mjs', 'factory/lib/progression.mjs', 'factory/lib/autonomy.mjs', 'factory/lib/relation', 'skill/'],

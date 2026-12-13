@@ -1,0 +1,166 @@
+{
+  "kind": "dice-mission",
+  "label": "lauf13",
+  "startedAt": "2026-12-12T19:02:29.023Z",
+  "goal": "Baue ein kleines Wuerfelspiel als einzelne HTML-Datei `index.html` im Workspace. Zwei Wuerfel werden gewuerfelt, das Ergebnis wird angezeigt, ein Knopf startet neu. Die Datei laeuft ohne Build und ohne Netzwerk direkt im Browser.",
+  "acceptance": "Im Workspace liegt eine einzelne Datei index.html. Sie zeigt zwei Wuerfel mit Augenzahl, einen Knopf zum Wuerfeln und einen Knopf zum Neustart. Nach dem Klick aendert sich das Ergebnis sichtbar; Neustart setzt es zurueck.",
+  "workspace": "dice",
+  "pool": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": 200,
+      "saved": true
+    },
+    {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status": 200,
+      "saved": true
+    }
+  ],
+  "session": {
+    "id": "session-mxks7wt6-7063b4",
+    "status": 201,
+    "workspace": "dice"
+  },
+  "missionStart": {
+    "status": 201,
+    "id": "mission-mxks7wtg-5dd976"
+  },
+  "mission": {
+    "id": "mission-mxks7wtg-5dd976",
+    "state": "blocked",
+    "stage": "plan",
+    "revision": 1,
+    "error": null,
+    "journal": [
+      {
+        "at": "2026-12-12T19:02:29.145Z",
+        "state": "running",
+        "stage": "plan",
+        "revision": 1,
+        "error": null
+      },
+      {
+        "at": "2026-12-12T19:03:59.191Z",
+        "state": "blocked",
+        "stage": "plan",
+        "revision": 1,
+        "error": null
+      }
+    ],
+    "stages": [
+      {
+        "stage": "plan",
+        "state": "blocked",
+        "jobId": "job-mxks7wtz-206b19",
+        "error": "Stufe plan fehlgeschlagen (Job exit 96, Baumfehler 0, Gatefehler 0, Contract-Status partial ist keine Abnahme)",
+        "report": ""
+      },
+      {
+        "stage": "plan-review",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "implement",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "adversarial-review",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "harden",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "final-gate",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "push",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      }
+    ]
+  },
+  "jobs": {
+    "total": 1,
+    "byRole": {
+      "orchestrator": 1
+    },
+    "failed": []
+  },
+  "trace": {
+    "rows": 66,
+    "routingCalls": 7,
+    "tokens": 55693,
+    "providers": [
+      "nvidia"
+    ],
+    "models": [
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    ],
+    "byType": {
+      "orchestrator.persistent": 1,
+      "art_director.persistent": 1,
+      "legacy.team": 1,
+      "gitqa.team": 1,
+      "daemon.start": 1,
+      "capabilities.sync": 1,
+      "http.listen": 1,
+      "config.model_saved": 2,
+      "mission.plan_mechanical": 1,
+      "job.queued": 1,
+      "stage.timing": 12,
+      "mission.stage": 1,
+      "agent.run": 1,
+      "routing.model": 1,
+      "job.workspace": 1,
+      "job.start": 1,
+      "session.context": 1,
+      "session.digest": 1,
+      "context.prompt": 1,
+      "capability.resolved": 1,
+      "routing.pick": 8,
+      "routing.done": 7,
+      "tool.call": 6,
+      "llm.finalize": 1,
+      "routing.rotation": 1,
+      "routing.fallback": 1,
+      "routing.key_wait": 2,
+      "manager.heartbeat": 2,
+      "guild.turn": 1,
+      "job.end": 1,
+      "event.dispatch": 1,
+      "mission.blocked": 1,
+      "escalation.open": 1,
+      "board.post": 1
+    }
+  },
+  "game": {
+    "path": "factory/workspaces/tmp/dice/index.html",
+    "exists": false,
+    "bytes": 0
+  },
+  "finishedAt": "2026-12-12T19:03:59.198Z",
+  "exit": 2,
+  "daemonLog": "factory daemon [development]: http://127.0.0.1:43121  db=factory/test/.tmp/dice/lauf13/factory.db  (Entwicklung)\n"
+}

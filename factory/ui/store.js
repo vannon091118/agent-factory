@@ -871,13 +871,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     }
     return workspace
   }
-
-  const removeWorkspace = async (id) => {
+  // `confirm: true`: der Dialog hat zugestimmt. Der Server prueft trotzdem.
+  const removeWorkspace = async (id, { confirm = false } = {}) => {
     const workspace = state.workspaces.find((item) => item.id === id)
     if (!workspace?.removable) { showToast('Env-Workspaces lassen sich hier nicht entfernen'); return false }
-    if (!globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
+    if (!confirm && !globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
     try {
-      await apiFn('/api/workspaces/' + encodeURIComponent(id), { method: 'DELETE' })
+      await apiFn('/api/workspaces/' + encodeURIComponent(id) + '?confirm=1', { method: 'DELETE' })
       if (state.selectedWorkspace === id) setState({ selectedWorkspace: '', projectLabel: '' })
       showToast('Workspace entfernt · Ordner bleibt unberuehrt')
       try { await refreshAll() } catch (error) {
@@ -938,13 +938,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     }
   }
 
-  const deleteArchivedSession = async (id) => {
+  const deleteArchivedSession = async (id, { confirm = false } = {}) => {
     const sid = String(id || '')
     if (!sid) return false
     const session = state.sessions.find((s) => s.id === sid)
-    if (!globalThis.confirm?.(`Kapitel „${session?.name || sid}“ endgültig löschen? Verlauf, Notizen und Aufträge werden entfernt. Workspace und Projektdateien bleiben unberührt.`)) return false
+    if (!confirm && !globalThis.confirm?.(`Kapitel „${session?.name || sid}“ endgültig löschen? Verlauf, Notizen und Aufträge werden entfernt. Workspace und Projektdateien bleiben unberührt.`)) return false
     try {
-      await apiFn('/api/sessions/' + encodeURIComponent(sid), { method: 'DELETE' })
+      await apiFn('/api/sessions/' + encodeURIComponent(sid) + '?confirm=1', { method: 'DELETE' })
       showToast('Kapitel endgültig gelöscht')
       if (state.selectedSessionId === sid) {
         setState({ selectedSessionId: '', optimisticChat: [] })

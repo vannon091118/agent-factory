@@ -118,7 +118,7 @@ try {
   const approved = await releaseService.approveRelease(release.id, { actions: ['commit', 'push'], commitMessage: 'Release-Gate Test' })
   const pushed = git(['--git-dir', BARE, 'rev-parse', 'refs/heads/main'], BARE)
   ok('release.commit_push', approved.state === 'complete' && approved.commitSha && pushed.length === 40, `${approved.state}/${approved.commitSha?.slice(0, 8)}/${pushed.slice(0, 8)}`)
-  ok('release.identity', git(['log', '-1', '--format=%an <%ae>']) === 'VANNON091118 <vannon.fs1993@gmail.com>', git(['log', '-1', '--format=%an <%ae>']))
+  ok('release.identity', git(['log', '-1', '--format=%an <%ae>']) === 'VANNON091118 <171514434+vannon091118@users.noreply.github.com>', git(['log', '-1', '--format=%an <%ae>']))
   let background = releaseService.getRelease(release.id).background
   for (let i = 0; i < 100 && background.state === 'running'; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 50))

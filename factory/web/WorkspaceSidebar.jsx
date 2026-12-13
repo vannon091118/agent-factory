@@ -3,6 +3,7 @@ import { fmtArchive } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
 import { WorkspaceAdd } from './WorkspaceAdd.jsx'
+import { usePendingDelete } from './usePendingDelete.jsx'
 import { connectionLabel, truncationLabel } from './panel-logic.js'
 
 const PROJECT_CAP = 6
@@ -153,6 +154,7 @@ export function WorkspaceSidebar({ store }) {
   const [dragOver, setDragOver] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [addSeed, setAddSeed] = useState({ path: '', name: '', notice: '' })
+  const pendingDelete = usePendingDelete(store)
 
   useEffect(() => {
     if (!selectedWorkspace || !workspaces.length) return
@@ -267,10 +269,7 @@ export function WorkspaceSidebar({ store }) {
                       className="sb-act is-danger"
                       title="Workspace aus der Registry entfernen (Ordner bleibt)"
                       aria-label={`${entry.label} aus der Registry entfernen`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        store.removeWorkspace(entry.id)
-                      }}
+                      onClick={(e) => { e.stopPropagation(); pendingDelete.askWorkspace(entry) }}
                     >
                       ×
                     </button>
@@ -394,10 +393,7 @@ export function WorkspaceSidebar({ store }) {
                     className="sb-act is-danger"
                     title="Endgueltig loeschen (Workspace bleibt)"
                     aria-label={`${s.name} endgueltig loeschen`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      store.deleteArchivedSession(s.id)
-                    }}
+                    onClick={(e) => { e.stopPropagation(); pendingDelete.askSession(s) }}
                   >
                     ×
                   </button>
@@ -450,6 +446,7 @@ export function WorkspaceSidebar({ store }) {
           ))}
         </div>
       </button>
+      {pendingDelete.dialog}
     </aside>
   )
 }

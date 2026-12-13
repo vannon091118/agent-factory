@@ -153,6 +153,9 @@ export const EXPECTED = {
   contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 21,
+  // 27: fremder Klon, Fabrik-Zweig, Push-Ziel, Basis je Phase, Loeschen mit
+  // Bestaetigung und der Schreib-Guard mit echtem Schreibversuch nach draussen.
+  fremdRepo: 27,
   // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
   // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
   orchestratorModule: 8,
@@ -336,7 +339,10 @@ export const EXPECTED = {
   // `^PASS `-Zeilen des Laufs, nicht geschaetzt:
   // safeEnv prueft die Env-Whitelist des Kindprozesses in
   // `factory/lib/factory-tool.mjs` (11 Pruefungen, zwei auf Prozess-Ebene).
-  safeEnv: 11,
+  // 12.12.2026: 16 statt 11. Fuenf neue Faelle (HOME-Ueberschreibung, leeres
+  // HOME je Aufruf, leere Git-Globalkonfiguration, Push ohne Credentials,
+  // Alltagsbefehl unveraendert); der Terminalpfad wird direkt gefahren.
+  safeEnv: 16,
   // authRead haelt 44 GET-Routen ohne Token zu und mit Token offen, dazu
   // Health und OAuth-Callback als benannte Ausnahme (9 Pruefungen).
   authRead: 9,
@@ -491,10 +497,12 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2708 -> 2712 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2712 -> 2723 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
-// 13.12.2026, registry:record: nativeSum 2725 -> 2737 (gemessen, nicht geschaetzt).
-// 13.12.2026, registry:record: nativeSum 2737 -> 2738 (gemessen, nicht geschaetzt).
-// 13.12.2026, registry:record: gate 53 -> 52, deep 87 -> 88 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2738 }
+// 12.12.2026, registry:record: nativeSum 2725 -> 2730 (gemessen, nicht geschaetzt).
+// 13.12.2026, registry:record: gate 53 -> 54, nativeSum 2730 -> 2757 (gemessen, nicht geschaetzt).
+// 13.12.2026 nach dem Merge mit origin/main neu gemessen (registry:record),
+// weil `delegation` in den separierten Block wechselt: gate -1, deep +1.
+// 13.12.2026, registry:record: gate 54 -> 53, deep 87 -> 88, nativeSum 2757 -> 2770 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 88, nativeSum: 2770 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 // 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
 // Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
@@ -559,6 +567,10 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
+  // Fremde Repos: Klon, Zweig, Push-Ziel, Basis und Schreib-Guard. Braucht git
+  // und ein Temp-Repo, aber kein Netz und kein Modell. Gate, weil hier die
+  // Grenze zwischen Fabrik-Arbeitsbaum und Hauptbaum belegt wird.
+  { key: 'fremdRepo', script: 'foreign-repo-order.mjs', expected: EXPECTED.fremdRepo, timeoutMs: 120000, estMs: 4000, gate: true },
   // Der Schnitt haelt sich selbst: kein Name verschwindet, kein Zyklus, keine
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
@@ -582,7 +594,9 @@ export const NATIVE_SUITES = [
   { key: 'locLimit', script: 'loc-limit.mjs', expected: EXPECTED.locLimit, timeoutMs: 60000, estMs: 120, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
-  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
+  // Seit 12.12.2026 haelt sie auch das leere HOME und die leere
+  // Git-Globalkonfiguration des Terminalkindes.
+  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 2400, gate: true },
   // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.

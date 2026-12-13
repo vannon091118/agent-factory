@@ -7,9 +7,9 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 244 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 249 Module unter `factory/lib/**` (DFS über alle relativen
 
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 27 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 28 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -31,20 +31,20 @@ nur flache Dateinamen — `factory/server/static.mjs:87`:
 UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:27`, `/api/runs`
-`factory/server/routes/system.mjs:38`, `/api/status`
-`factory/server/routes/system.mjs:43`, `/api/workspaces` (GET) und die
+Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:28`, `/api/runs`
+`factory/server/routes/system.mjs:39`, `/api/status`
+`factory/server/routes/system.mjs:44`, `/api/workspaces` (GET) und die
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
-`DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:52`,
+`DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:53`,
 `/api/agents` `factory/server/routes/agents.mjs:21`/`:26`, `/api/patches`
-`factory/server/routes/flow.mjs:460`, `/api/routing`
-`factory/server/routes/system.mjs:65`, `/api/model-scores`
-`factory/server/routes/system.mjs:70`, `/api/capabilities`
-`factory/server/routes/system.mjs:104`, `/api/sessions`
-`factory/server/routes/system.mjs:117`, `/api/guild`
-`factory/server/routes/system.mjs:131`; Intake (Lane-Wahl)
+`factory/server/routes/flow.mjs:465`, `/api/routing`
+`factory/server/routes/system.mjs:66`, `/api/model-scores`
+`factory/server/routes/system.mjs:71`, `/api/capabilities`
+`factory/server/routes/system.mjs:105`, `/api/sessions`
+`factory/server/routes/system.mjs:118`, `/api/guild`
+`factory/server/routes/system.mjs:132`; Intake (Lane-Wahl)
 `factory/server/routes/agents.mjs:189`; GitHub-Konnektor ab
-`factory/server/routes/github.mjs:37`; L4-Build unter `/ui-dist/*` ab
+`factory/server/routes/github.mjs:38`; L4-Build unter `/ui-dist/*` ab
 `factory/server/static.mjs:116`. Jede `/api/*`-Route inklusive Session-Digest und
 Chatverlauf verlangt den Token: `factory/server.mjs:66`.
 
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 244 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 249 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -187,7 +187,7 @@ ist zeilengleich aus der alten Datei gezogen.
 |---|---|---|
 | `factory/lib/db/ddl/core.mjs` | 391 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
 | `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
-| `factory/lib/db/ddl/mission.mjs` | 220 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
+| `factory/lib/db/ddl/mission.mjs` | 237 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries, Schreib-Ablehnungen |
 | `factory/lib/db/ddl/skills.mjs` | 165 | `progression_ledger`, Skills, Telemetrie, Combos |
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
 | `factory/lib/db/ddl/guild.mjs` | 250 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
@@ -215,7 +215,7 @@ Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
 | `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |
 | `factory/lib/db/migrations/jobs-and-sessions.mjs` | 65 | Rechte-Tabelle, Job-Spalten, Sicht `jobs_active`, Session-Spalten |
 | `factory/lib/db/migrations/github-and-grants.mjs` | 59 | GitHub-Integrationstabellen, Grant-Schluessel, Skill-Spalten |
-| `factory/lib/db/migrations/missions-and-inbox.mjs` | 26 | Missions-Scope, Revision, Planfelder, Inbox-Klassifikation |
+| `factory/lib/db/migrations/missions-and-inbox.mjs` | 44 | Missions-Scope, Revision, Planfelder, Repository-Bindung, Inbox-Klassifikation |
 | `factory/lib/db/migrations/guild-tables.mjs` | 102 | Gilden-, Relations- und Identitaetstabellen |
 | `factory/lib/db/migrations/columns-and-backfill.mjs` | 52 | Nachtragsspalten, Indizes, Archiv-Backfill |
 | `factory/lib/db/migrations/agents-and-models.mjs` | 60 | Releases, Agenten, Modellwerte, Pool-Startauswahl |
@@ -506,15 +506,15 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/api/agents.mjs` | 10 | Agentenliste, Retirement, Spawn |
 | `factory/lib/orchestrator/api/board.mjs` | 123 | Board, Runs, Job-Akte, Skill-Outjob |
 | `factory/lib/orchestrator/turn/run.mjs` | 76 | Reihenfolge eines Turns |
-| `factory/lib/orchestrator/turn/setup.mjs` | 179 | Workspace, Vertrag, Rolle, Agent, Start-Traces |
+| `factory/lib/orchestrator/turn/setup.mjs` | 201 | Workspace, Vertrag, Rolle, Agent, Arbeitsbaum-Bindung, Start-Traces |
 | `factory/lib/orchestrator/turn/route.mjs` | 150 | Routenwahl, Route-Kette, harter Kontextdeckel |
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
-| `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
+| `factory/lib/orchestrator/turn/exchange.mjs` | 246 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 235 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
-| `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
+| `factory/lib/orchestrator/turn/outjob.mjs` | 122 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
 
 **Warum `runJob` jetzt geschnitten ist** (belegt, keine Meinung): der Block
@@ -579,7 +579,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    der Fassade.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
-   `factory/server/routes/system.mjs:48` und der UI.
+   `factory/server/routes/system.mjs:44` und der UI.
 4. **Katalog-Drift.** `factory/test/catalog-drift.mjs`. Eine Menge, vier
    Buecher: Rollendateien, `HIERARCHY`/`EXTERNAL_ROLES`, Pruefrollen, Vertrag,
    Charaktere, Gilden-Sitze, Cast-Tabelle, Rollenklassen und Spezialisierungen.

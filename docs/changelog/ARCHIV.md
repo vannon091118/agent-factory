@@ -73,6 +73,149 @@ Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
 Stand 2026-12-12: `0.0.13y` und `0.0.13x` sind hier, weil `0.0.17` den Changelog ueber 300 Zeilen schob.
 
+Stand 2026-12-12: `0.0.17d` ist hier, weil `0.0.17k` (Terminalkind ohne
+HOME und ohne Credentials) den Changelog ueber 300 Zeilen schob. Der Eintrag ist
+unveraendert uebernommen.
+
+Stand 2026-12-13: `0.0.17f` und `0.0.17e` sind hier, weil `0.0.17m` (Fremde Repos) den Changelog ueber 300 Zeilen schob. Unveraendert uebernommen.
+
+## 0.0.17f — 2026-12-12 — Die Mission zieht keine Arbeit nach, die es noch nicht gibt
+
+Zweig `feat/dice-mission` von `origin/main` @ `516a8fc`, Commit `ef9b68e`.
+Echter Lauf ohne Stub: `mission-mxkahx2u-65fedc` blieb in `plan-review` stehen,
+weil der Planungsmanager Implementierungsschritte und Pruefer fuer einen leeren
+Workspace nachzog (`job-mxkabppx-1d5ecf`, Exit 96).
+
+- **Die Stufe schneidet die Rollen.** `dispatch.mjs` liest `STAGE_ROLES` der
+  Missionsstufe; ein Manager ist nur zulaessig, wenn sein Baum eine Rolle
+dieser Stufe erreicht (`canReachWorker`). Faelle in `hierarchy`.
+- **Die letzte Route wartet.** Ein 429 auf der einzigen Route beendete den Job
+  mit Exit 3 (`cap:4, freiIn:49676`); `keyWaitAttempts` laesst dort das volle
+  Wartebudget zu. Fall in `rpm-wave`.
+- **Fehlender UI-Build ist 503, keine leere Seite.** `missingEntryAssets`
+  prueft die Einstiegsdateien vor dem Senden; Fall in `responsive-ui`.
+- **Kindfehler ist kein ungueltiger Vertrag.** `outcomeFor` trennt Kindfehler
+  (Exit 96, `blocked`) von Contract-Fehler (Exit 95); Faelle in
+  `contract-gate`.
+- **Belege:** `artifacts/dice-mission/` mit Spiel, Screenshots in Chromium bei
+  1440 und 390 px und `dice-mission.zip` (25 KB). Offen bleibt die Missionskette
+  selbst; zwei Punkte in `todo.md` unter 2026-12-12.
+
+## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
+
+Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
+(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
+
+- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
+  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
+  additiv, und der Knoten faengt den Zeiger.
+- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
+  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
+- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
+  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
+- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
+  `title`.
+- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
+  fallen beim Wechsel zurueck.
+
+Stand 2026-12-13: `0.0.17g` ist ebenfalls hier, weil der Cut nach `0.0.17m` noch 3 Zeilen brauchte.
+
+## 0.0.17g — 2026-12-12 — Der Agent meldet nicht mehr "done", waehrend der Job blockiert
+
+Zweig `fix/status-und-gate` von `origin/main` @ `7f11947`, Commit `47f9408`.
+
+Vier Befunde, die zusammen ein Bild ergeben: der Status log, wenn die Arbeit
+nicht fertig war, und die Delegation hatte keinen Pflichtlauf.
+
+- **Kind-Fehler blockt den Agenten.** `recordTurnStatus` las nur
+  `turn.contractError`. `turn.childFailure` (gesetzt in
+  `decideManagerOutcome`, ausgewertet in `outcomeFor`) rutschte daran vorbei:
+  Job `blocked`/96, Agent `done`. Jetzt zaehlt beides gleich; der Grund des
+  Kindes steht am Agenten.
+- **Zwei Delegationsfaelle nachgezogen.** Seit #157 endet ein gescheitertes Kind
+  als `blocked`/96, nicht `invalid_contract`/95. `loop.failed_child_blocked`
+  und `loop.no_silent_supersede_blocked` pruefen den neuen Ausgang, der
+  Agentenfall zusaetzlich den Grund im Status.
+- **`delegation` im Pflicht-Gate.** Gemessen: 90,7 s im Gate, Gesamtlauf 104,3 s
+  von 240 s. `GATE_SUITE_LIMIT_MS` (60 s) ist eine Referenz, keine Sperre; die
+  Suite traegt ihr eigenes Zeitlimit.
+- **Hilfe zum fehlenden UI-Build geradegezogen.** `static.mjs` riet zu
+  `npm run ui:build`; das Skript heisst `build:ui`.
+- **`skills`-Sollwert war falsch gezaehlt.** 49 Pruefungen, 50 `^PASS `-Zeilen,
+  weil `verify.mjs` die Fusszeile mitzaehlt (`contextGamma` 29+1,
+  `skillQuality` 21+1). Sollwert 50, Ursache im Kommentar.
+- **`todo.md`-Kopf nachgerechnet.** 58 Punkte, 51 `beauftragt`, P0/P1/P2
+  0/15/43.
+
+Nachweis: `npm test` PASS=1083 FAIL=0 not_run=0, `GATE pass`, Exit 0;
+`npm run test:docs` Exit 0.
+
+## 0.0.17d — 2026-12-12 — Jeder Klick sagt, was er tut
+
+**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `ec14fbf` (`#148`) per
+Merge nachgezogen, keine neue Abhaengigkeit.
+
+**P0: der Daemon lieferte eine leere Seite.** `factory/shared/domain.mjs` wird
+als `/ui/domain.js` ausgeliefert und importiert die Ereignis-Sprache relativ
+(`./ereignis-sprache.mjs`). Der Browser fragte `/ui/ereignis-sprache.mjs` an,
+die Allowlist in `factory/server/static.mjs` kannte die Datei nicht: 404, Boot
+brach ab, `#app-shell` blieb leer, 0 Knoepfe, 0 Bilder. `npm test` merkte es
+nicht, weil keine Suite die Seite im Browser bis zum Inhalt fuhr. Jetzt liefert
+der Daemon dieselbe Datei unter demselben Pfad; `daemon.rendert` in
+`factory/test/ui-klick.mjs` faehrt 1440 und 390 px bis zum gerenderten Inhalt
+und wird ohne die Route rot.
+
+**Entwicklerenglisch raus.** Akte: `Owner` und `Owner-History` heissen
+„Gefuehrt von“ und „Fruehere Fuehrungen“, `Instanz` samt Kennung, `Tokens`,
+`tok`, `ctx`, `X / Y XP (47 %)` und `(history_median_calibrated)` sind weg;
+sichtbar sind Zustand, Zeit, „Noch N EP bis zur naechsten Stufe“ und ein Satz
+zur Eichung. Uebergaben nennen Figuren statt Rollen. Skill-Pool: „Bündeln: an“,
+„Meisterkraefte bündeln“, „Stufe“ statt `Lv`, „EP“ statt Skill-XP, keine
+Gewichtszahl. `Contract ungueltig` wird „Regel verletzt“, ein unbekannter
+GitHub-Zustand heisst „Unbekannt“, nicht `failed`.
+
+**Namen und Klone.** Rollen ohne Personennamen zeigten ihren Schluessel
+(`code-searcher`, `compress`). `nameFor()` liefert jetzt die vorhandene Gattung
+(„Spurenleserin“, „Gargoyle“). Steht dieselbe Rolle mehrfach auf der Buehne,
+traegt jede weitere Instanz ihren Sitz („Ren · Sitz 2“), abgeleitet aus dem
+Szenenknoten — keine neue Identitaet, keine erfundene Ziffer.
+
+**Nullzeilen und Dichtezahlen.** Vier Nullen in der Kopfzeile sind ein Satz
+geworden („Noch keine Meldung unterwegs“), der Fokus steht als `8/10` ohne
+`Marker 0`, `0/40 RPM` heisst „0 von 40 Anfragen“, `% Last` heisst „ruht“ oder
+„Auslastung N %“, `Q/E` heisst „Qualitaet / sparsam“, Team sagt „Figuren“ und
+„Plaetze“ statt `17/12`.
+
+**Instanzen statt Klonarmee.** Drei Instanzen derselben Rolle hiessen dreimal
+„Hana“; die Plakette trennt jetzt Name, Rollenetikett (Gattung aus der
+Cast-Quelle) und Sitz: „Hana · Sitz 2“; die Gattung (Runenleserin) steht im Titel und im
+aria-Label, weil sie auf der 132-px-Plakette zu „Runen…“ abgeschnitten wurde.
+Auch die erste Instanz nennt ihren Sitz. `archetypeFor()` in `factory/ui/cast.js`
+liefert das Etikett,
+`BoardPanel` zaehlt „Figuren im Dienst“ statt Rollen und vergibt eindeutige
+Keys (drei gleiche Rollen warfen vorher eine React-Warnung ueber doppelte
+Keys). Neuer Klickfall `buehne.instanzen`: drei echte Instanzen im Daemon,
+Statusantwort auf diese drei gesetzt (die Buehne zeigt sechs, die Legacy-Team-
+Zeilen sind nicht pensionierbar), drei unterscheidbare Plaketten, Klick auf die
+zweite oeffnet ihre Akte, Beleg `artifacts/ui-klick/klone-1440.png`.
+
+**„Basis: unbekannt“ war nie erreichbar.** Gemessen: `calibrationBasis` kommt
+ausschliesslich als `calibrated_baseline` oder `default_baseline`
+(`factory/lib/progression/rules.mjs:44`, `factory/ui/progression.js:183`). Der
+Zweig lief nie und behauptete fuer jeden anderen Wert „unbekannt“. Er sagt
+jetzt „Basis: ohne Angabe“ mit dem Titel „Keine Basis gemeldet“; der Klickfall
+prueft zusaetzlich, dass das Etikett nicht „unbekannt“ lautet.
+
+**Telefon.** Der Raum schrumpfte auf 197 px Hoehe. Unter 899 px behaelt die
+Buehne ihre Fassung (760x401) und wird im `netwrap` gepannt; unter 560 px
+bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
+
+**Geprueft.** `npm run test:ui:klick`: 39/39 (neu `daemon.rendert`).
+`npm test`: GATE pass, 1006/1006, 0 skip. `npm run test:docs`: gruen.
+`ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
+die neue Suite nicht als ungemappt meldet; `registry:record` hat die
+Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
+
 ## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
 
 **Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
@@ -2225,7 +2368,7 @@ Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaet
   `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
 - **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
 - **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
-  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
+  `VANNON091118 <171514434+vannon091118@users.noreply.github.com>`. Vorher zaehlte `git shortlog -sne`
   fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
   umgeschrieben, kein Force-Push.
 

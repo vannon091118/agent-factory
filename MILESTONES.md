@@ -401,9 +401,10 @@ inklusive `contracts.md` im Repo.
   mit Grund `server_error`, Stub-Reihenfolge), dazu `e2e` 80/80, `test:fallback` 6/6,
   `routing-live` 13/13 und `checksums.sha256`.
 - [x] **Commit-Identität:** Commits dieses Schnitts laufen unter
-  `vannon.fs1993@gmail.com`; GitHub ordnet das dem Account `vannon-Art` zu. Laut
+  `VANNON091118`; GitHub ordnet sie dem Account `vannon-Art` zu. Laut
   Inhaber ist das der Veröffentlichungs-Stream, kein Fehler — bewusst so belassen und
-  nicht umschreiben.
+  nicht umschreiben. Die Adresse selbst steht nur noch in der Commit-Metadaten,
+  nicht mehr im getrackten Baum.
 - [x] **S2 erledigt:** `auth: 'none'` ist Kandidat (siehe Abschnitt S2 oben).
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
 - [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;

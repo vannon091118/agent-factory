@@ -25,7 +25,7 @@ await mkdir(path.join(TREE, 'sub'), { recursive: true })
 process.env.FACTORY_DATA_DIR = path.join(TMP, 'data')
 
 const { execTool } = await import('../lib/tools.mjs')
-const ctx = { role: 'editor', workspaceRoot: TREE }
+const ctx = { role: 'editor', workspaceRoot: TREE, factoryWorktree: TREE }
 const call = (name, args) => execTool(name, args, ctx)
 
 // Fixture: grosse Datei, zwei flache Module, ein Untermodul, 320 Fuell-Dateien.

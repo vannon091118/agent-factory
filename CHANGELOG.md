@@ -31,6 +31,143 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17n — 2026-12-13 — Missionslauf 16 ist belegt, der Zweig traegt keinen Code mehr
+
+Zweig `feat/dice-mission` (`a15e7da`, Merge-Basis `2b73ccb`) gegen `main`
+(`9acc153`) geprueft. Portiert sind die drei Protokolle, nicht der Code.
+Pull Request #168.
+
+- **Wille des Zweigs.** `plan-review.mjs` schrieb den Plan vor dem Review in
+  `mission_steps` und als `.factory/mission-plan.json`; ein fehlender CONTRACT
+  war Befund statt Exit 95. `readers.mjs` liess Stufenjobs den Plan von
+  Missionsgeschwistern lesen.
+- **Warum verworfen.** `0.0.17h` haelt den Plan bis zum gruenen Gate aus
+  `mission_steps` (`factory/lib/mission/advance.mjs:98`, `:104`, `:336`) und gibt
+  ihn dem Pruefer im Prompt (`factory/lib/mission/schedule.mjs:62`, `:82`, dazu
+  `factory/lib/mission/stages.mjs:117`). `0.0.17i` setzt `jobSucceeded`
+  (`factory/lib/job-ledger.mjs:14`) und `assertStageOrderable`
+  (`factory/lib/mission/schedule.mjs:23`) als je eine Regel; der Zweig kennt keins
+  von beiden. Ein Port waere eine neue Entscheidung.
+- **Beleg.** `artifacts/dice-mission/protokoll-mission-*.json` traegt die Laeufe
+  12, 13 und 16 mit Stufen, Jobs und Trace, im README dort gefuehrt.
+- `todo.md`: der P1-Punkt zur Missionskette bleibt offen; seine Abnahme verlangt
+  `mission_steps` vor dem Review, und `main` hat das Gegenteil entschieden.
+
+Nachweis: `npm test` GATE pass (1132/1132, not_run=0), `test:docs` Exit 0, `test:missions` 63/63, Chromium ohne root.
+
+## 0.0.17m — 2026-12-13 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
+
+Portiert aus `feat/fremde-repos-klon` (`9c3c878`) auf `main` (`a8bef3b`),
+Commit `b438675`. Kein Merge des alten Zweigs: dort waren 24 Dateien reine
+CRLF-Diffs ohne Inhalt. Der geschlossene PR #151 bleibt geschlossen; dieser
+Stand ist PR #166.
+
+- **Ein Klon in der Fabrik.** `lib/github/service.mjs` bleibt die Fassung von
+  main (`isGitRepo`, `cloneTarget`, Staging-Ordner); `connectRepo` ruft
+  zusaetzlich `ensureFactoryBranch` (`lib/github/push.mjs`) und steht danach auf
+  `Factory-Branch`. Existiert der Zweig lokal, bleibt der lokale Stand stehen
+  und wird als `localAhead` benannt.
+- **Ein Push-Ziel.** `pushTarget`/`setPushTarget` speichern das Ziel sichtbar
+  in `meta github.push.<id>`; `pushTargetFor` lehnt `main` ohne ausdrueckliche
+  Vorgabe ab (`push_target_main`), `pushRepoBranch` verlangt `confirm`. Routen:
+  `GET/POST /api/github/repos/:id/push-target`, `POST /api/github/repos/:id/push`.
+- **Basis je Phase.** `lib/mission/baseline.mjs` merkt sich `origin/main` beim
+  Start und prueft vor jeder Phase; ein bewegter Stand wird uebernommen, ein
+  entfernter Zielpfad (`ziel_weg`), ein fehlendes Symbol (`funktion_umbenannt`)
+  oder ein schon vorhandenes Literal (`ziel_erledigt`) blocken benannt. Der
+  Stufenprompt nennt die gepruefte Basis (`lib/mission/baseline-note.mjs`).
+- **Schreib-Guard.** `lib/write-guard.mjs` erlaubt Schreiben nur im
+  Fabrik-Arbeitsbaum des Auftrags (`missions.repo_id` + `github_repos.local_path`,
+  gebunden in `turn/setup.mjs`). `..`, absolute Pfade und Symlinks nach
+  draussen werden abgelehnt; jede Ablehnung steht in `write_denials`.
+  Fail-closed: ohne Arbeitsbaum kein Schreiben, auch im Hauptbaum.
+- **Loeschen fragt nach.** `DeleteDialog` (React) und `askDelete` (Drawer) mit
+  nicht vorausgewaehltem Haekchen "Arbeitsbaum mit entfernen"; die Routen
+  `DELETE /api/sessions/:id`, `/api/workspaces/:id` und `/api/github/repos/:id`
+  verlangen `confirm=1` im Request, das Repo zusaetzlich `remove=1`.
+- **LF-Regel.** `.gitattributes` haelt Quelltext auf `eol=lf`. `git add
+  --renormalize .` aendert danach keine bestehende Datei; keine Datei wechselt
+  nur die Zeilenenden.
+- **Verworfen:** Commit `5b82ab8` (Doku-Norm BUFFY A/B, 10-MiB-Grenze) — der
+  Archiv-Umzug steht bereits auf main, der Rest ist eine eigene Doku-Norm und
+  wuerde `AGENTS.md`, `docs/DEFINITIONEN.md` und `docs/DOKU.md` umschreiben.
+  Ebenso verworfen: der Vollersatz von `theme-base.css` und `ui-dist` (nur der
+  Dialog-Block uebernommen, Build neu erzeugt) und die Streichung von Suiten
+  aus `test/scope.mjs` (das waere eine Rueckabwicklung neuerer main-Tests).
+- **Nachweis:** `npm ci` Exit 0; `npm run test:docs` Exit 0; `npm test`
+  `GATE pass`, native_expected 1132, PASS 1132, FAIL 0, `not_run` 0, 123,7 s,
+  `run=complete`; `fremdRepo` 27/27 (3,4 s) mit echten Schreibversuchen nach
+  draussen, die abgelehnt werden und keine Datei hinterlassen; Chromium 1248
+  installiert, Browser-Pin 5/5.
+- **Doku:** `docs/ARCHITEKTUR.md` (Route-Anker, Groessen, Modulzahl 249,
+  28 UI-Module) und die Ankertabelle in `factory/test/docs-architektur.mjs`
+  nachgezogen. `todo.md` unveraendert: dort stand zu dieser Arbeit kein Punkt.
+
+## 0.0.17l — 2026-12-13 — Private Daten raus aus dem getrackten Baum
+
+Keine Funktion, keine Umstrukturierung, keine Historie umgeschrieben.
+
+- **Rollenprompt:** `factory/roles/main.txt:28` nannte ein privates Postfach als
+  Meldeadresse. Der Satz nennt jetzt `VANNON091118` auf GitHub; die Aufgabe
+  (Fehler + Ursache + Auswirkung + vermutete Ursache) ist unveraendert.
+- **Release-Identitaet:** `factory/lib/domain/release.mjs:11` fuehrt als
+  `identityEmail` die no-reply-Adresse. `factory/test/releases.mjs:121` erwartet
+  die neue Form weiter als exakte Zeichenkette — nachgezogen, nicht aufgeweicht.
+  `factory/ui-dist/l4-app.js` ist mit `npm run build:ui` neu gebaut.
+- **Neun Logs:** sieben unter `docs/audits/testkette/`, `docs/evidence/S4/releases.log`,
+  `docs/metrics/testrun-2026-12-10.log`: die PASS-Zeile `release.identity` bleibt,
+  nur die Adresse ist auf die no-reply-Form gezogen.
+- **Fliesstext:** `MILESTONES.md:404`; `docs/audits/governance/2026-12-12.md:244-245`
+  (Zaehlung 340/214 bleibt, Adressen entfallen); `docs/changelog/ARCHIV.md:2298`.
+- **`.mailmap`:** auf die no-reply-Adresse reduziert, keine private Adresse mehr.
+  Folge, offen benannt: `git shortlog -sne --all` zeigt danach mehrere Gruppen
+  (417 gmail-Schreibweise, 243 `Vannon`, 4 no-reply, 2+2 weitere). Eine
+  Zusammenfuehrung braucht die private Adresse in der Datei — genau die ist weg.
+- **Rechnerpfad:** `artifacts/ui-bedienfehler/README.md:19` zeigt
+  `C:\Users\<benutzer>` statt eines Benutzernamens.
+- **Prompt-Sollwert:** `factory/test/prompt-baseline.json` mit
+  `npm run prompt:baseline` neu gerechnet (40 Rollen), Grund am Dateikopf.
+- **Historie bewusst nicht umgeschrieben:** `git log -S` findet das Postfach in
+  20 von 669 Commits. Das entscheidet der Inhaber, nicht dieser Schnitt.
+- **Bleibt:** `docs/audits/testkette/gaps-mutation.json` nennt
+  `C:\Windows\TEMP\wt-gaps2` — Temp-Pfad ohne Benutzernamen, kein Personenbezug.
+
+Nachweis: `npm ci`, `npm run test:docs` (97 Anker, 57 npm-Kommandos), `npm test`
+GATE pass mit native_expected=1105, PASS=1105, FAIL=0, not_run=0, 107,9 s;
+Chromium ohne root installiert, `npm run test:ui:libs` eingerichtet.
+
+## 0.0.17k — 2026-12-12 — Das Terminalkind hat kein HOME und keine Credentials
+
+**Zweig `fix/terminal-ohne-credentials`**, von `origin/main` @ `afafcca` (#163).
+Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
+
+- **Der Defekt.** `runFactoryCommand` startete jedes Kommando als Login-Shell
+  (`-lc`) mit dem echten `HOME`; damit lagen `~/.gitconfig`, `~/.ssh`,
+  `~/.netrc` und jeder dort eingetragene Credential-Helper im Zugriff des
+  Agenten. Der Textfilter `gitPublishVerb` ist kein Ersatz: `git -c
+  alias.p=push p origin main`, `echo push | xargs git`, `V=push; git $V origin
+  main`, `git send-pack` und `node -e "execSync('git push')"` kamen durch.
+- **Die Wand.** `safeEnv` erbt `HOME`/`USERPROFILE` nicht mehr. Jeder Aufruf
+  bekommt ein leeres Verzeichnis (`createIsolatedHome`), das `finish()` wieder
+  loescht. `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM` zeigen auf `/dev/null`
+  (`NUL` unter Windows), `GIT_CONFIG_NOSYSTEM=1`; `GIT_ASKPASS`,
+  `SSH_AUTH_SOCK` und `GIT_SSH_COMMAND` stehen in keiner Liste.
+- **`-lc` ist `-c`.** PATH steht in `env`, die Login-Shell loeste nichts auf;
+  sie las nur `/etc/profile` und `~/.profile` — die Dateien mit Key-Setups.
+  Der Textfilter bleibt unveraendert: er ist der Guertel, nicht die Wand.
+- **Neue Faelle in `safeEnv` (11 -> 16).** `safeenv.home_override`,
+  `terminal.env_no_user_home`, `terminal.git_config_global_empty`,
+  `terminal.push_has_no_credentials` (lokaler 401-Server: Exit 128, "could not
+  read Username", kein Filtertext) und `terminal.normal_command_still_works`.
+- **Rueckfallprobe, gemessen.** HOME im Kind wieder auf `process.env.HOME`
+  gesetzt: `terminal.env_no_user_home` ist rot (HOME gleich Benutzer-HOME,
+  4 Dateien). Zurueckgedreht: gruen. Das ist der Nachweis, keine Behauptung.
+- **Belege.** `npm ci` Exit 0, `npm run test:docs` Exit 0, `npm test` `GATE
+  pass` mit `pass=1105 fail=0 skip=0 not_run=0 run=complete` (115,8 s),
+  `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
+  Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
+  `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.
+
 ## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
 
 **Zweig `fix/waechter-ratchet-und-hook`**, von `origin/main` @ `dae5a0d` (#162),
@@ -159,138 +296,3 @@ Neuer Fall in `factory/test/mission.mjs`: Orchestrator -> Abteilungsmanager ->
 `evil-twin` in der DB, dann `advanceMissions()`. Mission laeuft in den Replan,
 kein `mission.blocked`, und `mission_steps` traegt danach den Plan der zweiten
 Runde. 56/56 Missionspruefungen gruen.
-
-## 0.0.17g — 2026-12-12 — Der Agent meldet nicht mehr "done", waehrend der Job blockiert
-
-Zweig `fix/status-und-gate` von `origin/main` @ `7f11947`, Commit `47f9408`.
-
-Vier Befunde, die zusammen ein Bild ergeben: der Status log, wenn die Arbeit
-nicht fertig war, und die Delegation hatte keinen Pflichtlauf.
-
-- **Kind-Fehler blockt den Agenten.** `recordTurnStatus` las nur
-  `turn.contractError`. `turn.childFailure` (gesetzt in
-  `decideManagerOutcome`, ausgewertet in `outcomeFor`) rutschte daran vorbei:
-  Job `blocked`/96, Agent `done`. Jetzt zaehlt beides gleich; der Grund des
-  Kindes steht am Agenten.
-- **Zwei Delegationsfaelle nachgezogen.** Seit #157 endet ein gescheitertes Kind
-  als `blocked`/96, nicht `invalid_contract`/95. `loop.failed_child_blocked`
-  und `loop.no_silent_supersede_blocked` pruefen den neuen Ausgang, der
-  Agentenfall zusaetzlich den Grund im Status.
-- **`delegation` im Pflicht-Gate.** Gemessen: 90,7 s im Gate, Gesamtlauf 104,3 s
-  von 240 s. `GATE_SUITE_LIMIT_MS` (60 s) ist eine Referenz, keine Sperre; die
-  Suite traegt ihr eigenes Zeitlimit.
-- **Hilfe zum fehlenden UI-Build geradegezogen.** `static.mjs` riet zu
-  `npm run ui:build`; das Skript heisst `build:ui`.
-- **`skills`-Sollwert war falsch gezaehlt.** 49 Pruefungen, 50 `^PASS `-Zeilen,
-  weil `verify.mjs` die Fusszeile mitzaehlt (`contextGamma` 29+1,
-  `skillQuality` 21+1). Sollwert 50, Ursache im Kommentar.
-- **`todo.md`-Kopf nachgerechnet.** 58 Punkte, 51 `beauftragt`, P0/P1/P2
-  0/15/43.
-
-Nachweis: `npm test` PASS=1083 FAIL=0 not_run=0, `GATE pass`, Exit 0;
-`npm run test:docs` Exit 0.
-
-## 0.0.17f — 2026-12-12 — Die Mission zieht keine Arbeit nach, die es noch nicht gibt
-
-Zweig `feat/dice-mission` von `origin/main` @ `516a8fc`, Commit `ef9b68e`.
-Echter Lauf ohne Stub: `mission-mxkahx2u-65fedc` blieb in `plan-review` stehen,
-weil der Planungsmanager Implementierungsschritte und Pruefer fuer einen leeren
-Workspace nachzog (`job-mxkabppx-1d5ecf`, Exit 96).
-
-- **Die Stufe schneidet die Rollen.** `dispatch.mjs` liest `STAGE_ROLES` der
-  Missionsstufe; ein Manager ist nur zulaessig, wenn sein Baum eine Rolle
-dieser Stufe erreicht (`canReachWorker`). Faelle in `hierarchy`.
-- **Die letzte Route wartet.** Ein 429 auf der einzigen Route beendete den Job
-  mit Exit 3 (`cap:4, freiIn:49676`); `keyWaitAttempts` laesst dort das volle
-  Wartebudget zu. Fall in `rpm-wave`.
-- **Fehlender UI-Build ist 503, keine leere Seite.** `missingEntryAssets`
-  prueft die Einstiegsdateien vor dem Senden; Fall in `responsive-ui`.
-- **Kindfehler ist kein ungueltiger Vertrag.** `outcomeFor` trennt Kindfehler
-  (Exit 96, `blocked`) von Contract-Fehler (Exit 95); Faelle in
-  `contract-gate`.
-- **Belege:** `artifacts/dice-mission/` mit Spiel, Screenshots in Chromium bei
-  1440 und 390 px und `dice-mission.zip` (25 KB). Offen bleibt die Missionskette
-  selbst; zwei Punkte in `todo.md` unter 2026-12-12.
-
-## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
-
-Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
-(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
-
-- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
-  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
-  additiv, und der Knoten faengt den Zeiger.
-- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
-  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
-- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
-  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
-- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
-  `title`.
-- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
-  fallen beim Wechsel zurueck.
-
-## 0.0.17d — 2026-12-12 — Jeder Klick sagt, was er tut
-
-**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `ec14fbf` (`#148`) per
-Merge nachgezogen, keine neue Abhaengigkeit.
-
-**P0: der Daemon lieferte eine leere Seite.** `factory/shared/domain.mjs` wird
-als `/ui/domain.js` ausgeliefert und importiert die Ereignis-Sprache relativ
-(`./ereignis-sprache.mjs`). Der Browser fragte `/ui/ereignis-sprache.mjs` an,
-die Allowlist in `factory/server/static.mjs` kannte die Datei nicht: 404, Boot
-brach ab, `#app-shell` blieb leer, 0 Knoepfe, 0 Bilder. `npm test` merkte es
-nicht, weil keine Suite die Seite im Browser bis zum Inhalt fuhr. Jetzt liefert
-der Daemon dieselbe Datei unter demselben Pfad; `daemon.rendert` in
-`factory/test/ui-klick.mjs` faehrt 1440 und 390 px bis zum gerenderten Inhalt
-und wird ohne die Route rot.
-
-**Entwicklerenglisch raus.** Akte: `Owner` und `Owner-History` heissen
-„Gefuehrt von“ und „Fruehere Fuehrungen“, `Instanz` samt Kennung, `Tokens`,
-`tok`, `ctx`, `X / Y XP (47 %)` und `(history_median_calibrated)` sind weg;
-sichtbar sind Zustand, Zeit, „Noch N EP bis zur naechsten Stufe“ und ein Satz
-zur Eichung. Uebergaben nennen Figuren statt Rollen. Skill-Pool: „Bündeln: an“,
-„Meisterkraefte bündeln“, „Stufe“ statt `Lv`, „EP“ statt Skill-XP, keine
-Gewichtszahl. `Contract ungueltig` wird „Regel verletzt“, ein unbekannter
-GitHub-Zustand heisst „Unbekannt“, nicht `failed`.
-
-**Namen und Klone.** Rollen ohne Personennamen zeigten ihren Schluessel
-(`code-searcher`, `compress`). `nameFor()` liefert jetzt die vorhandene Gattung
-(„Spurenleserin“, „Gargoyle“). Steht dieselbe Rolle mehrfach auf der Buehne,
-traegt jede weitere Instanz ihren Sitz („Ren · Sitz 2“), abgeleitet aus dem
-Szenenknoten — keine neue Identitaet, keine erfundene Ziffer.
-
-**Nullzeilen und Dichtezahlen.** Vier Nullen in der Kopfzeile sind ein Satz
-geworden („Noch keine Meldung unterwegs“), der Fokus steht als `8/10` ohne
-`Marker 0`, `0/40 RPM` heisst „0 von 40 Anfragen“, `% Last` heisst „ruht“ oder
-„Auslastung N %“, `Q/E` heisst „Qualitaet / sparsam“, Team sagt „Figuren“ und
-„Plaetze“ statt `17/12`.
-
-**Instanzen statt Klonarmee.** Drei Instanzen derselben Rolle hiessen dreimal
-„Hana“; die Plakette trennt jetzt Name, Rollenetikett (Gattung aus der
-Cast-Quelle) und Sitz: „Hana · Sitz 2“; die Gattung (Runenleserin) steht im Titel und im
-aria-Label, weil sie auf der 132-px-Plakette zu „Runen…“ abgeschnitten wurde.
-Auch die erste Instanz nennt ihren Sitz. `archetypeFor()` in `factory/ui/cast.js`
-liefert das Etikett,
-`BoardPanel` zaehlt „Figuren im Dienst“ statt Rollen und vergibt eindeutige
-Keys (drei gleiche Rollen warfen vorher eine React-Warnung ueber doppelte
-Keys). Neuer Klickfall `buehne.instanzen`: drei echte Instanzen im Daemon,
-Statusantwort auf diese drei gesetzt (die Buehne zeigt sechs, die Legacy-Team-
-Zeilen sind nicht pensionierbar), drei unterscheidbare Plaketten, Klick auf die
-zweite oeffnet ihre Akte, Beleg `artifacts/ui-klick/klone-1440.png`.
-
-**„Basis: unbekannt“ war nie erreichbar.** Gemessen: `calibrationBasis` kommt
-ausschliesslich als `calibrated_baseline` oder `default_baseline`
-(`factory/lib/progression/rules.mjs:44`, `factory/ui/progression.js:183`). Der
-Zweig lief nie und behauptete fuer jeden anderen Wert „unbekannt“. Er sagt
-jetzt „Basis: ohne Angabe“ mit dem Titel „Keine Basis gemeldet“; der Klickfall
-prueft zusaetzlich, dass das Etikett nicht „unbekannt“ lautet.
-
-**Telefon.** Der Raum schrumpfte auf 197 px Hoehe. Unter 899 px behaelt die
-Buehne ihre Fassung (760x401) und wird im `netwrap` gepannt; unter 560 px
-bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
-
-**Geprueft.** `npm run test:ui:klick`: 39/39 (neu `daemon.rendert`).
-`npm test`: GATE pass, 1006/1006, 0 skip. `npm run test:docs`: gruen.
-`ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
-die neue Suite nicht als ungemappt meldet; `registry:record` hat die
-Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
