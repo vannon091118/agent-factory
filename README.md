@@ -40,6 +40,11 @@ eingefügten Zahlen — versioniert unter
 [docs/screenshots](docs/screenshots/README.md).
 
 ![Leitstand 0.0.15: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.15/01-leitstand.png)
+![Leitstand 0.0.18: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.18/01-leitstand.png)
+*Der Stand `0.0.18`: Bühne, Cast und Büro in einer Aufnahme aus einem echten Lauf. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Gegenüber `0.0.17` ist der Leitstand im Betrieb unverändert; der Schnitt liegt in Missionskette, Terminal ohne HOME und der Doku.*
+
+Der Stand `0.0.17` bleibt als Historie stehen:
+
 ![Leitstand 0.0.17: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.17/01-leitstand.png)
 *Der Stand `0.0.17`: Bühne, Cast und Büro in einer Aufnahme. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Der Schnitt dieser Version liegt im Gate: Wartepfad, Windows-Checkout und Docker-Status; die Oberfläche ist unverändert.*
 
