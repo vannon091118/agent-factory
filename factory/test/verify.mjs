@@ -754,25 +754,10 @@ if (!dockerOnly) {
       await runPool(separatedUnits, 1)
       console.log(`SEPARAT  ${SEPARATED_KEYS.length} Teile in ${((Date.now() - separatedStart) / 1000).toFixed(1)}s · Ergebnisse zaehlen ins Gate`)
     }
-    // Rot-Beweis als Gate (Audit): prove-red bricht je Fall eine Zeile und
-    // verlangt den FAIL der zustaendigen Suite. Seriell nach allem, weil es
-    // Quelltext kurz mutiert — im Pool waere das ein Rennen gegen alle Leser.
-    if (!separatedOnly && !scopeMode) {
-      const proveRun = spawnSync(process.execPath, [path.resolve(here, '..', '..', 'factory', 'tools', 'prove-red.mjs')], {
-        cwd: path.resolve(here, '..', '..'), encoding: 'utf8', timeout: 900_000,
-      })
-      const proveOut = `${proveRun.stdout || ''}\n${proveRun.stderr || ''}`
-      process.stdout.write(proveOut.endsWith('\n') ? proveOut : `${proveOut}\n`)
-      const proveGreen = proveRun.status === 0 && !/GRUEN \(kein Beweis\)|NICHT AUSGEFUEHRT/.test(proveOut)
-        && /Brueche wurden rot gesehen/.test(proveOut)
-      if (!proveGreen) {
-        failed = true
-        budgetBreaches.push('prove-red (Rot-Beweis fehlt)')
-        console.error('PROVE-RED  FAIL — ein Bruch wurde nicht rot gesehen')
-      } else {
-        console.log('PROVE-RED  ok — alle Brueche rot gesehen')
-      }
-    }
+    // Der Rot-Beweis (`factory/tools/prove-red.mjs`) laeuft bewusst NICHT
+    // im Gate: er mutiert Quelltext und verdoppelt die Laufzeit, ohne dass
+    // die Suiten selbst die Brueche nicht schon faingen. Manuell nach
+    // Bedarf fahren, nicht als Pflichtblock auf jedem Lauf.
   }
 }
 

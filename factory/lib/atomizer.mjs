@@ -1,12 +1,12 @@
-// Atomizer-Split: mechanisch zuerst, semantisch nur als bezahlter Fallback.
+// Atomizer: mechanische Zerlegung ohne Modell (Mission-Planstufe).
 //
 // Die Fassade haelt nur die oeffentliche Exportliste; der Koerper liegt nach
 // Verantwortung getrennt:
 //   `atomizer/config.mjs`     — Grenzen und Stufen.
 //   `atomizer/mechanical.mjs` — reine Regeln, kein Modell, keine DB, kein Netz.
-//   `atomizer/semantic.mjs`   — Budgetpruefung, Adapteraufruf, JSON-Pruefung.
-// Ohne Budget oder ohne Adapter bleibt der Split offen; es gibt keinen stillen
-// Modellruf.
+// Die semantische Schicht (bezahlter Modell-Fallback) wurde entfernt: sie
+// hatte keinen Aufrufer ausser dem toten `atomizeGoal`-Pfad der Gilde —
+// ein Code-Rest ohne Leser, kein zweiter Weg zur Zerlegung.
 export {
   ATOMIZER_MAX_GOAL_CHARS,
   ATOMIZER_MAX_STEPS,
@@ -16,10 +16,3 @@ export {
 } from './atomizer/config.mjs'
 
 export { splitMechanical } from './atomizer/mechanical.mjs'
-
-export {
-  buildSemanticMessages,
-  normalizeBudget,
-  splitGoal,
-  validateSteps,
-} from './atomizer/semantic.mjs'

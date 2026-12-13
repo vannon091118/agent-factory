@@ -1,7 +1,6 @@
 // outjob.mjs — aus guild.mjs gezogen (Basis 4776aa5).
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
-import { splitGoal } from '../atomizer.mjs'
 import { all, run, tx } from '../db.mjs'
 import { emitEvent } from '../events/emit.mjs'
 import { parseIdentityOutjobResponse } from '../identities.mjs'
@@ -141,31 +140,4 @@ export async function runOverdueGuildOutjobs({ limit = 2, deps = {} } = {}) {
   return ran
 }
 
-// Der Atomizer ist zweischichtig: `splitGoal` prueft mechanisch ohne Modell.
-// Nur wenn das nicht reicht und ein Budget da ist, laedt der semantische
-// Adapter `chat` und den Router. Das Runtime-Modul bleibt frei von LLM und DB.
-export async function atomizeGoal({
-  goal, context = '', budget = null, config: settings = config, deps = {},
-} = {}) {
-  const semantic = deps.semantic || (async ({ messages }) => {
-    const { chat, chooseRoute } = await loadLlmDeps()
-    const selection = chooseRoute({
-      role: 'atomizer',
-      task: String(goal || ''),
-      config: settings,
-    })
-    const routes = selection?.routes || []
-    if (!routes.length) {
-      throw Object.assign(new Error('Kein Modell fuer den Atomizer'), { code: 'bad_request' })
-    }
-    return chat({
-      config: settings,
-      messages,
-      routes,
-      role: 'atomizer',
-      maxSteps: 0,
-      limitRpm: Number(settings.rpmLimit || 40),
-    })
-  })
-  return splitGoal({ goal, context, budget, semantic, maxSteps: deps.maxSteps })
-}
+
