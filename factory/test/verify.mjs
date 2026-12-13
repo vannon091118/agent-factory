@@ -12,11 +12,9 @@
 // HTTP, und ihre Dauer haengt am Host, nicht an der Assertion. Ihre
 // Ergebnisse zaehlen in dasselbe Gate; `npm test` ist nur gruen, wenn beide
 // Bloecke gruen sind. `npm run test:separated` faehrt genau diesen Block
-// allein. Alles, was Chromium oder Docker braucht, bleibt manuelle Abnahme.
+// allein. Alles, was Chromium braucht, bleibt manuelle Abnahme.
 //
-// Die Docker-Nutzerfaelle laufen ueber den eigenen Befehl
-// (`npm run test:docker:all`, hier `--docker`; `--docker-only` faehrt nur die
-// Containerfaelle). GitHub Actions laufen auf diesem Account nicht; das
+// GitHub Actions laufen auf diesem Account nicht; das
 // Pflichtgate ist der Pre-Push-Hook (`.githooks/pre-push`, aktiviert mit
 // `npm run hooks:install`).
 //
@@ -45,9 +43,6 @@ import {
   ROTATION_CASES,
   ROTATION_EST_MS,
   ROTATION_SUITE,
-  DOCKER_CASES,
-  DOCKER_SUITE,
-  DOCKER_EMPTY_SUITE,
   NATIVE_SUITES,
   SELF_SUITES,
   SEPARATED_KEYS,
@@ -124,7 +119,7 @@ if (yieldMode === '1' && process.platform === 'win32') {
 
 // Bereichslauf: `--scope <bereich>` (auch mehrere, Komma) oder `--scope auto`
 // aus den geaenderten Dateien gegen `--base` (Default `origin/main`). Er laeuft
-// ohne Gesamtbudget und ohne Docker; die Grenze je Suite kommt aus der Messung.
+// ohne Gesamtbudget; die Grenze je Suite kommt aus der Messung.
 const scopeArg = argValue('--scope', '')
 const scopeMode = Boolean(scopeArg)
 const scopeBase = argValue('--base', 'origin/main')
@@ -149,10 +144,8 @@ const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
 // genannt und fordert `npm run checks:record` aus einem Tiefenlauf.
 const strictManifest = deep
 const separatedFlag = argv.includes('--separated')
-const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
-const dockerOnly = argv.includes('--docker-only')
-if (separatedFlag && (deep || wantsDocker || dockerOnly)) {
-  console.error('`--separated` laesst sich nicht mit `--deep`, `--docker` oder `--docker-only` kombinieren.')
+if (separatedFlag && deep) {
+  console.error('`--separated` laesst sich nicht mit `--deep` kombinieren.')
   process.exit(1)
 }
 // Nur der separierte Block: `npm run test:separated`. Seriell, ohne Pool und
@@ -268,12 +261,10 @@ if (scopePlan) {
   process.on('exit', () => releaseScopeLock(scopeLock.file))
   console.log(`SCOPE  bereiche=${scopePlan.areas.join(',')} suiten=${scopePlan.suites.length}${scopePlan.files.length ? ` dateien=${scopePlan.files.length} basis=${scopePlan.base}` : ''}`)
 }
-// Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
-const ranDocker = wantsDocker || dockerOnly
 // Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:
 // eine Null waere eine Behauptung ueber einen Test, der nie lief.
 let ranKeys = new Set()
-const part = (key, value) => (dockerOnly || !ranKeys.has(key) ? 'skip' : String(value))
+const part = (key, value) => (!ranKeys.has(key) ? 'skip' : String(value))
 
 // Zaehler je Teil. `hooks` hat keine Summary-Spalte, braucht aber trotzdem einen
 // Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
@@ -288,7 +279,7 @@ const counts = {
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
   controlPlaneE2e: 0, events: 0, uiScheduler: 0, progression: 0,
   workspaceRegistry: 0,
-  patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0,
+  patches: 0, graph: 0, patchesApi: 0, rotation: 0, pass: 0, fail: 0,
 }
 // Ein Teil ist nur sauber, wenn Exit 0, kein FAIL, die erwartete PASS-Zahl und
 // kein harter bzw. Shortfall-Verdacht zusammenkommen. `separated=3/3` darf
@@ -493,11 +484,8 @@ function account(unit, result) {
   }
 
   // Der Pflichtstand einer Suite ist die Menge ihrer Namen, nicht ihre Summe.
-  // Rotation und Docker laufen als Fall je Prozess und tragen ihren Fall im Key.
-  const requiredKey = unit.kind === 'rotation' ? `rotation.${unit.caseId}`
-    : unit.kind === 'docker' ? `docker.${unit.caseId}`
-      : unit.kind === 'docker-empty' ? 'docker-empty'
-        : unit.key
+  // Rotation laeuft als Fall je Prozess und traegt ihren Fall im Key.
+  const requiredKey = unit.kind === 'rotation' ? `rotation.${unit.caseId}` : unit.key
   const required = REQUIRED[requiredKey] || []
   const verdict = required.length ? checkNames({ required, pass: passNames }) : { missing: [], fresh: [], ok: true }
   const report = () => {
@@ -508,28 +496,14 @@ function account(unit, result) {
     return parts.join(' · ') || 'rot ohne Namen'
   }
 
-  if (unit.kind === 'rotation' || unit.kind === 'docker') {
+  if (unit.kind === 'rotation') {
     if (!verdict.ok || fail !== 0 || !required.length) {
       console.error(`Verifikation ${unit.kind} ${unit.caseId}: ${report()}`)
       failed = true
       expectedMisses.add(unit.key)
       for (const name of verdict.missing) missingNames.push(`${requiredKey}: ${name}`)
-    } else if (unit.kind === 'rotation') {
+    } else {
       counts.rotation += 1
-    } else {
-      counts.docker += 1
-    }
-    return
-  }
-
-  if (unit.kind === 'docker-empty') {
-    if (!verdict.ok || fail !== 0 || !required.length || !unit.passLine.test(result.stdout)) {
-      console.error(`Verifikation docker empty: ${report()}`)
-      failed = true
-      expectedMisses.add(unit.key)
-      for (const name of verdict.missing) missingNames.push(`${requiredKey}: ${name}`)
-    } else {
-      counts.empty = 1
     }
     return
   }
@@ -677,13 +651,13 @@ function nativeUnits() {
   return [...suites, ...rotation, ...self]
 }
 
-let units = dockerOnly ? [] : nativeUnits()
+let units = nativeUnits()
 // `--resume`: sauber beendete Teile eines abgebrochenen Laufs stehen in der
 // Resume-Datei. Sie laufen nicht erneut; ihre Zahlen werden unten aus dem
 // Stand des abgestuerzten Laufs wiederhergestellt und als solche benannt.
 let restoredUnits = []
 let restoredDone = {}
-if (resumeFlag && !dockerOnly) {
+if (resumeFlag) {
   const state = readResumeState(resumeFile)
   if (state && state.mode === runMode && Object.keys(state.done || {}).length) {
     restoredDone = state.done
@@ -712,13 +686,13 @@ if (separatedOnly && units.length === 0) {
 // 42,2 s, delegation 227,6 s) sind der Preis des Gates, kein Grund, sie
 // still auszuklammern. Im Tiefenlauf stehen dieselben Teile im Pool;
 // `npm run test:separated` faehrt nur den Block.
-const separatedUnits = (!deep && !separatedOnly && !scopeMode && !dockerOnly)
+const separatedUnits = (!deep && !separatedOnly && !scopeMode)
   ? SEPARATED_SUITES.map((suite, index) => ({
       ...suite, timeoutMs: budgetFor(suite), kind: 'suite', index, label: suite.key,
     }))
   : []
 ranKeys = new Set([...units, ...separatedUnits].map((unit) => unit.key))
-if (!dockerOnly) {
+{
   if (scopeMode) {
     console.log(`SCOPE  ${units.length} Suiten, Grenze je Suite aus Messung (${units.map((unit) => `${unit.label}:${unit.timeoutMs}`).join(', ')})`)
     await runPool(schedule(units, jobs), jobs)
@@ -761,32 +735,6 @@ if (!dockerOnly) {
   }
 }
 
-// 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
-//    FACTORY_DOCKER_E2E=1). Ohne Docker ist der native Lauf gruen und sagt
-//    ehrlich, dass die Containerabnahme nicht lief.
-if (!wantsDocker && !dockerOnly) {
-  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)')
-} else {
-  const units = DOCKER_CASES.map((caseId, index) => ({
-    key: 'docker', kind: 'docker', caseId, label: `docker ${caseId}`,
-    script: DOCKER_SUITE.script,
-    timeoutMs: DOCKER_SUITE.timeoutMs, estMs: 0, index,
-    env: { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId },
-  }))
-  units.push({
-    key: 'empty', kind: 'docker-empty', label: 'docker empty workspace',
-    script: DOCKER_EMPTY_SUITE.script,
-    timeoutMs: DOCKER_EMPTY_SUITE.timeoutMs, passLine: DOCKER_EMPTY_SUITE.passLine,
-    estMs: 0, index: units.length,
-  })
-  // Container sind der teuerste Teil und teilen sich Docker-Ressourcen: strikt
-  // nacheinander, wie im alten Runner.
-  await runPool(units, 1)
-
-  // Jeder Docker-Fall ist ein eigener Prozess und meldet sich selbst; die
-  // Zahl der gemeldeten Faelle ist die Aussage, nicht ein Sollwert.
-  if (counts.docker === 0) failed = true
-}
 
 // Wiederhergestellte Teile: ihre PASS-Zahlen kommen aus der Resume-Datei des
 // abgebrochenen Laufs und stehen als solche im Log. Kein stilles Mitzaehlen.
@@ -824,7 +772,7 @@ console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
 // auseinander, sobald jemand eine Suite umhaengt.
 
-if (!deep && !dockerOnly) {
+if (!deep) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {
     console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein Pool-Deckel`)
@@ -837,19 +785,16 @@ if (!deep && !dockerOnly) {
 if (deep && !e2eIncluded) {
   console.log('SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf')
 }
-console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${runMode}${separatedUnits.length ? '+separated' : ''}${ranDocker ? '+docker' : ''}`)
-console.log(`SUMMARY  docker=${ranDocker ? counts.docker : 'skip'} empty=${ranDocker ? counts.empty : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
+console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${runMode}${separatedUnits.length ? '+separated' : ''}`)
 // Die Pflichtmenge ist die Summe der Namen, die in diesem Lauf dran waren.
 // Sie ist keine Behauptung ueber den Baum: eine uebersprungene Suite traegt
 // nichts bei, und ein fehlender Name wird als `not_run` gezaehlt.
 const skippedKeys = new Set(skips.map((entry) => entry.key))
 const declaredNotRun = new Set(notRuns.keys())
-const ranUnits = dockerOnly ? [] : [...units, ...separatedUnits, ...restoredUnits]
+const ranUnits = [...units, ...separatedUnits, ...restoredUnits]
   .filter((unit) => !skippedKeys.has(unit.key) && !declaredNotRun.has(unit.key))
 const requiredTotal = ranUnits.reduce((sum, unit) => {
-  const key = unit.kind === 'rotation' ? `rotation.${unit.caseId}`
-    : unit.kind === 'docker' ? `docker.${unit.caseId}`
-      : unit.kind === 'docker-empty' ? 'docker-empty' : unit.key
+  const key = unit.kind === 'rotation' ? `rotation.${unit.caseId}` : unit.key
   return sum + (REQUIRED[key] || []).length
 }, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
@@ -883,15 +828,11 @@ const registryKeys = [
   ...NATIVE_SUITES.filter((suite) => !suite.summary).map((suite) => suite.key),
   ...SELF_SUITES.map((suite) => suite.key),
   ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
-  ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
-  'docker-empty',
 ]
 const requiredKeys = [
   ...(deep ? NATIVE_SUITES.filter((suite) => !suite.summary) : NATIVE_SUITES.filter((suite) => suite.fast)).map((suite) => suite.key),
   ...SELF_SUITES.map((suite) => suite.key),
   ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
-  ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
-  'docker-empty',
 ]
 const registryMisses = registryFaults({ required: REQUIRED, keys: registryKeys, requiredKeys })
 for (const fault of registryMisses) {

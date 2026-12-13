@@ -4,8 +4,7 @@
 // niemand einschaltet, ist keins.
 //
 // Robust heisst: dieser Schritt bricht `npm ci` nie ab. Vier Faelle enden mit
-// Exit 0 und einer Zeile Grund — kein Git-Binary, kein Arbeitsbaum (Docker-Build,
-// Tarball ohne `.git`), ein fremder Wert in `core.hooksPath` (wird benannt, nicht
+// Exit 0 und einer Zeile Grund — kein Git-Binary, kein Arbeitsbaum (Tarball ohne `.git`), ein fremder Wert in `core.hooksPath` (wird benannt, nicht
 // ueberschrieben) und ein Schreibfehler. Angefasst wird nur die lokale Config
 // des Klons, nie `--global`.
 import { spawnSync } from 'node:child_process'

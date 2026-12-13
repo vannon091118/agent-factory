@@ -13,7 +13,7 @@ import { measuredFallbackMs, suiteBudget } from '../../../../factory/test/budget
 import { classifyRun } from '../../../../factory/lib/run-summary.mjs'
 import { REQUIRED } from '../../../../factory/test/checks.mjs'
 
-const { NATIVE_SUITES, SELF_SUITES, ROTATION_CASES, DOCKER_CASES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } = suites
+const { NATIVE_SUITES, SELF_SUITES, ROTATION_CASES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } = suites
 
 let failed = false
 function check(name, fn) {
@@ -229,15 +229,11 @@ check('manifest_matches_suites', () => {
     ...NATIVE_SUITES.map((suite) => suite.key),
     ...SELF_SUITES.map((suite) => suite.key),
     ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
-    ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
-    'docker-empty',
   ]
   const mustHave = [
     ...NATIVE_SUITES.filter((suite) => suite.fast).map((suite) => suite.key),
     ...SELF_SUITES.map((suite) => suite.key),
     ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
-    ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
-    'docker-empty',
   ]
   assert.deepEqual(registryFaults({ required: REQUIRED, keys: all, requiredKeys: mustHave }), [])
   const empty = Object.entries(REQUIRED).filter(([, names]) => !names.length)

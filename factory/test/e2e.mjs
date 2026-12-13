@@ -944,11 +944,11 @@ async function main() {
     } else fail('provider.fallback_base_isolation', isolatedFallback.baseUrl)
 
     const localBase = providerModel(getProvider('ollama'), 'gpt-oss:20b', {
-      OLLAMA_BASE_URL: 'http://host.docker.internal:11434/v1/',
+      OLLAMA_BASE_URL: 'http://localhost:11434/v1/',
     })
-    if (localBase.baseUrl === 'http://host.docker.internal:11434/v1') {
-      ok('provider.docker_local_base', 'OLLAMA_BASE_URL')
-    } else fail('provider.docker_local_base', localBase.baseUrl)
+    if (localBase.baseUrl === 'http://localhost:11434/v1') {
+      ok('provider.local_base', 'OLLAMA_BASE_URL')
+    } else fail('provider.local_base', localBase.baseUrl)
 
     const badModel = await fetch(`${base}/api/config/provider`, {
       method: 'POST',
