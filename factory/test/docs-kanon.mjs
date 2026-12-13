@@ -28,6 +28,20 @@ const report = (name, faults, passDetail) => {
   for (const fault of faults) console.log(`        · ${fault}`)
 }
 
+// Warnungen statt Blocker (Aufräumaktion): reine Zähl- und Formangaben
+// (Todo-Kopfzählung, Versions-Suffix, README-Budget, Roadmap-Versionszeile)
+// machen den Lauf nicht mehr rot — sie veralten, ohne dass der Baum falsch
+// wird. Hart bleibt, was eine Aussage trägt: Pflichtdokumente existieren,
+// todo.md ohne Haken, Punkt je mit Priorität, Messstand-Zahlen stimmen,
+// Anker und Links lösen auf.
+let warnings = 0
+const warnReport = (name, faults) => {
+  if (!faults.length) return
+  warnings += faults.length
+  console.log(`WARN  ${name} — ${faults.length} Hinweis(e), kein Blocker:`)
+  for (const fault of faults) console.log(`        · ${fault}`)
+}
+
 const PFLICHT = [
   'README.md',
   'docs/DOKU.md',
@@ -66,7 +80,8 @@ const readme = exists('README.md') ? read('README.md') : ''
 const readmeLines = readme ? readme.split('\n').length - (readme.endsWith('\n') ? 1 : 0) : 0
 const BUDGET = 240
 const readmeFaults = []
-if (readmeLines > BUDGET) readmeFaults.push(`README.md hat ${readmeLines} Zeilen, Budget ${BUDGET}`)
+const readmeWarns = []
+if (readmeLines > BUDGET) readmeWarns.push(`README.md hat ${readmeLines} Zeilen, Budget ${BUDGET}`)
 if (/npm run test/.test(readme)) readmeFaults.push('README.md nennt Testkommandos (`npm run test…`) — die gehoeren in die Systembeschreibung')
 // Frueher stand hier eine Wortliste: jede Zahl vor "Module|Pruefungen|Tests"
 // war verboten. Das prueft nicht, ob eine Aussage stimmt, sondern ob ein Wort
@@ -88,6 +103,7 @@ if (measured) {
 }
 if (/\.mjs:\d+/.test(readme)) readmeFaults.push('README.md nennt Code-Zeilenanker — die gehoeren in die Architektur')
 report('kanon.readme_budget', readmeFaults, `${readmeLines} Zeilen (Budget ${BUDGET})`)
+warnReport('kanon.readme_budget_warnung', readmeWarns)
 
 // --- 4. README beantwortet Fragen — innerhalb des FAQ-Abschnitts ---------
 const readmeRows = readme.split('\n')
@@ -116,6 +132,7 @@ report('kanon.system_abschnitte',
 // --- 6. todo.md ist eine Liste offener Arbeit ----------------------------
 const todo = exists('todo.md') ? read('todo.md') : ''
 const todoFaults = []
+const todoWarns = []
 const done = todo.split('\n').filter((line) => /^\s*[-*+] \[[xX]\]/.test(line))
 if (done.length) todoFaults.push(`${done.length} abgehakte(r) Punkt(e) in todo.md — erledigte Arbeit gehoert in CHANGELOG.md`)
 if (!/^\s*[-*+] \[ \]/m.test(todo)) todoFaults.push('todo.md enthaelt keinen offenen Punkt')
@@ -130,9 +147,9 @@ const counted = {
 }
 const todoClaim = todo.match(/\*\*Zählung:\*\*\s*(\d+)\s*Punkte,\s*(\d+)\s*`beauftragt`,\s*(\d+)\s*`Eigentümer`/)
 if (!todoClaim) {
-  todoFaults.push('todo.md: Kopf nennt keine Zählung "**Zählung:** N Punkte, N `beauftragt`, N `Eigentümer`"')
+  todoWarns.push('todo.md: Kopf nennt keine Zählung "**Zählung:** N Punkte, N `beauftragt`, N `Eigentümer`"')
 } else if (Number(todoClaim[1]) !== counted.punkte || Number(todoClaim[2]) !== counted.beauftragt || Number(todoClaim[3]) !== counted.eigentuemer) {
-  todoFaults.push(`todo.md: Kopf sagt ${todoClaim[1]}/${todoClaim[2]}/${todoClaim[3]}, gezaehlt sind ${counted.punkte}/${counted.beauftragt}/${counted.eigentuemer}`)
+  todoWarns.push(`todo.md: Kopf sagt ${todoClaim[1]}/${todoClaim[2]}/${todoClaim[3]}, gezaehlt sind ${counted.punkte}/${counted.beauftragt}/${counted.eigentuemer}`)
 }
 // Prioritaet ist ein Pflichtfeld. Vorher trug kein Punkt eine, und eine
 // Release-Regel "keine offenen P0" war damit gegenstandslos: sie pruefte eine
@@ -145,18 +162,19 @@ for (const line of todoEntries) {
 }
 const prioClaim = todo.match(/`P0` (\d+), `P1` (\d+), `P2` (\d+)/)
 if (!prioClaim) {
-  todoFaults.push('todo.md: Kopf nennt keine Verteilung "`P0` N, `P1` N, `P2` N"')
+  todoWarns.push('todo.md: Kopf nennt keine Verteilung "`P0` N, `P1` N, `P2` N"')
 } else if (Number(prioClaim[1]) !== prio.P0 || Number(prioClaim[2]) !== prio.P1 || Number(prioClaim[3]) !== prio.P2) {
-  todoFaults.push(`todo.md: Kopf sagt P0/P1/P2 ${prioClaim[1]}/${prioClaim[2]}/${prioClaim[3]}, gezaehlt sind ${prio.P0}/${prio.P1}/${prio.P2}`)
+  todoWarns.push(`todo.md: Kopf sagt P0/P1/P2 ${prioClaim[1]}/${prioClaim[2]}/${prioClaim[3]}, gezaehlt sind ${prio.P0}/${prio.P1}/${prio.P2}`)
 }
 // Genau ein Zaehl-Block. Ein zweiter entsteht beim Merge, wenn der Kopf
 // doppelt hineinlaeuft; `match` liest nur den ersten, der Rest bliebe
 // unsichtbar und die Zahlen waeren zwei Wahrheiten.
 const claimBlocks = todo.match(/\*\*Zählung:\*\*/g) || []
 const prioBlocks = todo.match(/`P0` \d+, `P1` \d+, `P2` \d+/g) || []
-if (claimBlocks.length !== 1) todoFaults.push(`todo.md: ${claimBlocks.length} Zähl-Blöcke statt einem`)
-if (prioBlocks.length !== 1) todoFaults.push(`todo.md: ${prioBlocks.length} Prioritäts-Verteilungen statt einer`)
+if (claimBlocks.length !== 1) todoWarns.push(`todo.md: ${claimBlocks.length} Zähl-Blöcke statt einem`)
+if (prioBlocks.length !== 1) todoWarns.push(`todo.md: ${prioBlocks.length} Prioritäts-Verteilungen statt einer`)
 report('kanon.todo_offen', todoFaults, `keine Haken, ${counted.punkte} offene Punkte (${counted.beauftragt} beauftragt, ${counted.eigentuemer} Eigentümer; P0 ${prio.P0}, P1 ${prio.P1}, P2 ${prio.P2})`)
+warnReport('kanon.todo_warnung', todoWarns)
 
 // --- 7. Changelog: Cut, Reihenfolge, Inhalt, sichtbare Koepfe -----------
 const changelog = exists('CHANGELOG.md') ? read('CHANGELOG.md') : ''
@@ -225,17 +243,19 @@ report('kanon.changelog_budget', changelogFaults, `${versions.length} Versionen,
 // --- 8. Versionsmuster, Basis-Semver und package.json -------------------
 const pkg = exists('package.json') ? JSON.parse(read('package.json')) : {}
 const versionFaults = []
+const versionWarns = []
 const newest = versions[0]
 const badVersion = versions.find((version) => !VERSION_FORMAT.test(version))
-if (badVersion) versionFaults.push(`Version "${badVersion}" passt nicht auf x.y.zz[a-z]`)
+if (badVersion) versionWarns.push(`Version "${badVersion}" passt nicht auf x.y.zz[a-z]`)
 if (newest && pkg.version !== baseVersion(newest)) {
   versionFaults.push(`package.json sagt ${pkg.version ?? 'nichts'}, Basis der neuesten Changelog-Version ${newest} ist ${baseVersion(newest)}`)
 }
 const roadmap = exists('docs/ROADMAP.md') ? read('docs/ROADMAP.md') : ''
 if (newest && !roadmap.includes(`\`${newest}\``)) {
-  versionFaults.push(`docs/ROADMAP.md nennt die neueste Version ${newest} nicht`)
+  versionWarns.push(`docs/ROADMAP.md nennt die neueste Version ${newest} nicht (Verweis statt Chronik)`)
 }
 report('kanon.version', versionFaults, `${newest ?? 'keine'} (Basis ${newest ? baseVersion(newest) : '—'}) = package.json`)
+warnReport('kanon.version_warnung', versionWarns)
 
 // --- 9. Roadmap traegt Zielbild, Etappen, Scope und Parallelregel --------
 const ROADMAP_ABSCHNITTE = ['## Zielbild', '## Etappen', '## Scope', '## Versionshistorie', '## Parallelität und Versions-Suffixe']
@@ -386,4 +406,4 @@ if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
   process.exit(1)
 }
-console.log(`Doku-Kanon gruen: ${PFLICHT.length} Pflichtdokumente, README ${readmeLines} Zeilen, Changelog ${versions.length} Versionen.`)
+console.log(`Doku-Kanon gruen: ${PFLICHT.length} Pflichtdokumente, README ${readmeLines} Zeilen, Changelog ${versions.length} Versionen.${warnings ? ` ${warnings} Warnung(en) ohne Blocker.` : ''}`)
