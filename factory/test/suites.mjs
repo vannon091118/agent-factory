@@ -365,7 +365,11 @@ export const NATIVE_SUITES = [
   // laeuft sie separiert: seriell nach dem Pool, eigenes Timeout 600 s, kein
   // Pool-Deckel — und weiter Pflicht, ihre Ergebnisse zaehlen ins selbe Gate.
   // Am Inhalt der Pruefung aendert das nichts: dieselben 39 Faelle.
-  { key: 'delegation', script: 'delegation-loop.mjs', estMs: 227600, separated: true },
+  // 13.12.2026 nach dem Supersede-Fix vollstaendig allein gemessen: 368 s
+  // Wanduhr fuer 39/39 Pruefungen (vorher 227600 aus dem Pool-Lauf; mit der
+  // alten Grenze killte der Pool die Suite samt Daemon, was wie ein
+  // Daemon-Tod aussah).
+  { key: 'delegation', script: 'delegation-loop.mjs', estMs: 368000, separated: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', estMs: 1700 },

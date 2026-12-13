@@ -827,6 +827,24 @@ belegt beides: drei gleichzeitige Aufrufe bei einem Slot werden fertig (einer
 mit mehreren Warteversuchen), und ein kleines Budget endet weiterhin mit
 `keys_busy`.
 
+**Welche Läufe es gibt.** Von den vielen `test:*`-Skripten in `package.json`
+ sind nur wenige Pflicht. Die Wahrheit über Suiten und Pflichtfälle führen
+`factory/test/suites.mjs` und `factory/test/checks.mjs`; diese Tabelle sagt
+nur, wann welcher Lauf gefahren wird:
+
+| Lauf | Kommando | Wann |
+|---|---|---|
+| Standardlinie (Pflicht vor jedem Push) | `npm test` | fährt `npm run test:docs` vorweg, dann die schnellen Suiten ohne Netz, Browser und Modell |
+| Nur Doku | `npm run test:docs` | bei reinen Doku-Änderungen; kein Ersatz für die Standardlinie vor Push |
+| Bereichslauf | `npm run test:scope -- <bereich>` bzw. `npm run test:scope:auto` | während der Arbeit am Zweig, Sekunden statt Minuten |
+| Tiefenlauf | `npm run test:deep`, allein `npm run test:separated` | Release-Abnahme: alle registrierten Suiten, Browser nur mit E2E |
+| Browser | `npm run test:e2e`, `npm run test:deep:e2e`, `npm run test:ui:klick` | manuell/opt-in, braucht Chromium |
+| Eigene Abnahme | `npm run test:e2e:live`, `npm run test:docker:all`, `npm run benchmark:weights -- --yes` | echter Provider, Container oder echte Gewichte; nie Teil der Standardlinie |
+| Einzel-Suiten | alle übrigen `test:*`-Skripte | manuell zur Fehlersuche; rot oder grün hier ist kein Gate-Urteil |
+
+Die lange Kommandoliste darunter ist das Nachschlagewerk zu den Einzel-Suiten,
+keine Pflichtliste:
+
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check
 npm run test:scope -- ui              # nur die Bereiche, die der Zweig anfasst (Sekunden)

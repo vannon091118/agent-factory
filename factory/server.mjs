@@ -136,6 +136,15 @@ if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
 // Dateisystem) — von aussen sah das aus wie "legt die DB an und lauscht nicht".
 // Bis `ready` gilt: `/api/health` antwortet 503 mit `state: booting`, jede
 // andere Route 503 `booting`. Erst danach laeuft `handle()` unveraendert.
+// Letzte Wand gegen einen Daemon-Tod aus dem Nichts: eine unbehandelte
+// Ablehnung ausserhalb eines Jobs (Timer, Welle, Stream) darf den Prozess
+// nicht beenden. Sie wird sichtbar geloggt (stderr landet im Daemon-Log der
+// Tests und im Service-Log); der betroffene Pfad meldet seinen Fehler selbst
+// im Trace. Job-Fehler laufen ueber `recoverOrFail` und sind davon unberuehrt.
+process.on('unhandledRejection', (error) => {
+  console.error('factory: unhandledRejection (Daemon bleibt am Leben):', error?.stack || error)
+})
+
 let ready = false
 const boot = (async () => {
   await init()

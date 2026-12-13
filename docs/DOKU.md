@@ -5,19 +5,19 @@ welche Wahrheit besitzt, wann es geändert wird und welches Gate es prüft. Wer
 eine Aussage an zwei Stellen pflegt, hat bald zwei Wahrheiten — und die
 streiten sich dann vor Publikum.
 
-Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
+Pflichtreihenfolge: AGENTS.md → (nur bei einem Review: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md →) README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
 
 ## Pflichtdokumente
 
 | Dokument | Wahrheit | Wann ändern | Gate |
 |---|---|---|---|
 | [`0-REVIEW-VECTOR-MATRIX.md`](../0-REVIEW-VECTOR-MATRIX.md) | Bewertungsmodell für jedes unabhängige Review: Analyse-Gate, Vektoren, Evidenz, Priorität | nur wenn sich die Bewertungsregel ändert | keins (Regelwerk, kein Messartefakt) |
-| [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ; nennt es ein Testergebnis, muss die Zahl zum Messstand passen) |
+| [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget: Warnung; FAQ; nennt es ein Testergebnis, muss die Zahl zum Messstand passen) |
 | [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
 | [`docs/DEFINITIONEN.md`](DEFINITIONEN.md) | Gate, Probe, Beweis, belegt, UNVERIFIED, behoben, entschieden, Eigentümer, akzeptiert, Release-Score | bei jeder Begriffsänderung | kein eigenes Gate; `docs-kanon.mjs` prüft die verlinkten Pflichtdokumente |
 | [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |
-| [`docs/ROADMAP.md`](ROADMAP.md) | Zielbild, Etappen, Scope, Versionslinie | bei Etappen- oder Scope-Änderung | `docs-kanon.mjs` (Abschnitte, Version) |
-| [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`) |
+| [`docs/ROADMAP.md`](ROADMAP.md) | Zielbild, Etappen, Scope | bei Etappen- oder Scope-Änderung | `docs-kanon.mjs` (Abschnitte; Versionshistorie ist nur Verweis, Versionsnennung: Warnung) |
+| [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`; Kopfzählung: Warnung) |
 | [`CHANGELOG.md`](../CHANGELOG.md) | abgeschlossene Arbeit je Version | je Version | `docs-kanon.mjs` (Cut, Version, Reihenfolge) |
 | [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md) | Changelog-Überlauf, persistent | beim Cut bei 300 Zeilen | `docs-kanon.mjs` (existiert, verlinkt) |
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Pfade, Anker, Fassade, kein zweiter Messstand) |
@@ -43,8 +43,8 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
    persistent und wird nie gekürzt; der Changelog bleibt lesbar.
 4. **Versionen sind Anker.** Das Muster ist `x.y.zz`. Kollidieren zwei parallele
    Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
-   `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`,    `0.0.10i`, `0.0.10j`. Der Suffix steht im Changelog und in der
-   Roadmap. Niemand renumeriert hinterher. Nach `z` ist die Reihe zu Ende: die
+   `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`,    `0.0.10i`, `0.0.10j`. Der Suffix steht nur im Changelog; die Roadmap
+   führt keine zweite Chronik. Niemand renumeriert hinterher. Nach `z` ist die Reihe zu Ende: die
    nächste Version ist die nächste Patchstelle (`0.0.14`), kein Doppelbuchstabe,
    keine dritte Stelle.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
