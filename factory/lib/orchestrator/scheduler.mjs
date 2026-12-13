@@ -21,7 +21,11 @@ export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
   // Welle ist global. Je Store dieselbe begrenzte Auswahl, dann gemischt in
   // derselben Ordnung wie bisher (Prioritaet, Anlagezeit, Einfuegereihenfolge).
   const rows = []
-  for (const { value } of mapStores(() => (roles
+  // Die Store-ID wandert auf der Zeile mit (`workspace`): Pool und Claim
+  // wickeln den Turn in genau diesen Store. Ohne den Stempel lief die
+  // Welle global — Delegation aus einem Workspace-Store fand ihren
+  // Parent-Job dort nicht ("Parent-Job unbekannt").
+  for (const { storeId, value } of mapStores(() => (roles
     ? all(
         `SELECT * FROM jobs_active WHERE state = 'queued' AND role IN (${roles.map(() => '?').join(',')})
           ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
@@ -32,7 +36,7 @@ export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
         `SELECT * FROM jobs_active WHERE state = 'queued'
           ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
         max,
-      )))) rows.push(...value)
+      )))) for (const row of value) rows.push({ ...row, workspace: storeId })
   rows.sort((a, b) =>
     (Number(b.priority || 0) - Number(a.priority || 0))
     || String(a.created_at).localeCompare(String(b.created_at))
