@@ -52,9 +52,9 @@ keine Etappen-Abnahme verlangt einen Containerlauf.
 
 Gemessen, nicht behauptet:
 
-- `npm test` — Exit 0, `pass=895 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`. Der Messstand (Quelle, Wandzeit, native Summe) steht im
-  Messblock und in der CSV, nicht hier.
+- `npm test` — Exit 0, `pass=1132 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass` (Stand 2026-12-13, Commit `b438675`). Der Messstand (Quelle,
+  Wandzeit, native Summe) steht im Messblock und in der CSV, nicht hier.
 - `npm run test:docs` — Exit 0 (176 Module, 26 UI-Module, 8 Einstiege, 59
   Anker, Doku-Kanon grün). E0 ist damit abgenommen.
 - `npm run test:deep` — Exit 1, **unvollständig**: 2396 PASS, 0 FAIL, `not_run`
@@ -133,6 +133,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.17m` | Fremde Repos: ein Auftrag, ein Zweig, ein Ziel | Port von `feat/fremde-repos-klon` (`9c3c878`, Commit `b438675`): Klon unter `<DATA_DIR>/github/repos/<owner__repo>` steht auf `Factory-Branch`, Push-Ziel sichtbar in `meta` (`push_target_main` ohne ausdrueckliche Vorgabe), Basis je Phase mit `ziel_weg`/`funktion_umbenannt`/`ziel_erledigt`, Schreib-Guard nur im Fabrik-Arbeitsbaum (`write_denials`), Loeschen mit `confirm=1` und Dialog. `npm test` GATE pass, 1132/1132, `not_run` 0 |
 | `0.0.17l` | Private Daten raus aus dem getrackten Baum | Private Adressen durch die no-reply-Form ersetzt: Rollenprompt `main.txt`, `identityEmail` in `release.mjs` plus Build `ui-dist/l4-app.js`, neun Logs (PASS-Zeile bleibt), `MILESTONES.md`, Governance-Audit, Archiv; `.mailmap` auf die no-reply-Adresse reduziert. Windows-Benutzerpfad in `artifacts/ui-bedienfehler/README.md` als `C:\Users\<benutzer>`. `release.identity` erwartet die neue Form exakt, `prompt:baseline` neu gerechnet. Keine Historie umgeschrieben (20 von 669 Commits nennen das Postfach) |
 | `0.0.17k` | Terminalkind ohne HOME und ohne Credentials | `safeEnv` erbt `HOME`/`USERPROFILE` nicht mehr; jeder Terminalaufruf bekommt ein leeres Verzeichnis (`createIsolatedHome`), das nach dem Lauf geloescht wird. `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM` zeigen auf `/dev/null` (`NUL` unter Windows), `GIT_CONFIG_NOSYSTEM=1`; `GIT_ASKPASS`, `SSH_AUTH_SOCK` und `GIT_SSH_COMMAND` werden nicht durchgereicht. `-lc` ist `-c`, weil PATH in `env` steht und eine Login-Shell nur `/etc/profile` und `~/.profile` nachlaedt. Der Textfilter `gitPublishVerb` bleibt unveraendert. `safeEnv` 11 -> 16: leeres HOME je Aufruf, leere Git-Globalkonfiguration, Push gegen ein 401-Ziel endet an Credentials, Alltagsbefehl unveraendert gruen; `registry:record` nativeSum 2730 |
 | `0.0.17j` | Zwei Waechter greifen wieder | `loc-limit.mjs` ist ein Ratchet in beide Richtungen: eine gelistete Datei unter ihrer Baseline ist rot und verlangt `--write`, der Selbsttest faehrt die Regel mit +1/-1 im Speicher, `--write` verweigert einen Zuwachs (Eintraege 22 -> 18, alle auf gemessenem Stand). `prepare` statt `postinstall` schaltet `core.hooksPath` bei `npm ci` und `npm install` ein; ohne Git-Binary, ohne `.git` oder bei fremdem `core.hooksPath` endet der Schritt mit Exit 0 und einer Zeile Grund, eine fremde Wahl wird benannt statt ueberschrieben |

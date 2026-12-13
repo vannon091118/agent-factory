@@ -31,6 +31,53 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17m — 2026-12-13 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
+
+Portiert aus `feat/fremde-repos-klon` (`9c3c878`) auf `main` (`a8bef3b`),
+Commit `b438675`. Kein Merge des alten Zweigs: dort waren 24 Dateien reine
+CRLF-Diffs ohne Inhalt. Der geschlossene PR #151 bleibt geschlossen.
+
+- **Ein Klon in der Fabrik.** `lib/github/service.mjs` bleibt die Fassung von
+  main (`isGitRepo`, `cloneTarget`, Staging-Ordner); `connectRepo` ruft
+  zusaetzlich `ensureFactoryBranch` (`lib/github/push.mjs`) und steht danach auf
+  `Factory-Branch`. Existiert der Zweig lokal, bleibt der lokale Stand stehen
+  und wird als `localAhead` benannt.
+- **Ein Push-Ziel.** `pushTarget`/`setPushTarget` speichern das Ziel sichtbar
+  in `meta github.push.<id>`; `pushTargetFor` lehnt `main` ohne ausdrueckliche
+  Vorgabe ab (`push_target_main`), `pushRepoBranch` verlangt `confirm`. Routen:
+  `GET/POST /api/github/repos/:id/push-target`, `POST /api/github/repos/:id/push`.
+- **Basis je Phase.** `lib/mission/baseline.mjs` merkt sich `origin/main` beim
+  Start und prueft vor jeder Phase; ein bewegter Stand wird uebernommen, ein
+  entfernter Zielpfad (`ziel_weg`), ein fehlendes Symbol (`funktion_umbenannt`)
+  oder ein schon vorhandenes Literal (`ziel_erledigt`) blocken benannt. Der
+  Stufenprompt nennt die gepruefte Basis (`lib/mission/baseline-note.mjs`).
+- **Schreib-Guard.** `lib/write-guard.mjs` erlaubt Schreiben nur im
+  Fabrik-Arbeitsbaum des Auftrags (`missions.repo_id` + `github_repos.local_path`,
+  gebunden in `turn/setup.mjs`). `..`, absolute Pfade und Symlinks nach
+  draussen werden abgelehnt; jede Ablehnung steht in `write_denials`.
+  Fail-closed: ohne Arbeitsbaum kein Schreiben, auch im Hauptbaum.
+- **Loeschen fragt nach.** `DeleteDialog` (React) und `askDelete` (Drawer) mit
+  nicht vorausgewaehltem Haekchen "Arbeitsbaum mit entfernen"; die Routen
+  `DELETE /api/sessions/:id`, `/api/workspaces/:id` und `/api/github/repos/:id`
+  verlangen `confirm=1` im Request, das Repo zusaetzlich `remove=1`.
+- **LF-Regel.** `.gitattributes` haelt Quelltext auf `eol=lf`. `git add
+  --renormalize .` aendert danach keine bestehende Datei; keine Datei wechselt
+  nur die Zeilenenden.
+- **Verworfen:** Commit `5b82ab8` (Doku-Norm BUFFY A/B, 10-MiB-Grenze) — der
+  Archiv-Umzug steht bereits auf main, der Rest ist eine eigene Doku-Norm und
+  wuerde `AGENTS.md`, `docs/DEFINITIONEN.md` und `docs/DOKU.md` umschreiben.
+  Ebenso verworfen: der Vollersatz von `theme-base.css` und `ui-dist` (nur der
+  Dialog-Block uebernommen, Build neu erzeugt) und die Streichung von Suiten
+  aus `test/scope.mjs` (das waere eine Rueckabwicklung neuerer main-Tests).
+- **Nachweis:** `npm ci` Exit 0; `npm run test:docs` Exit 0; `npm test`
+  `GATE pass`, native_expected 1132, PASS 1132, FAIL 0, `not_run` 0, 123,7 s,
+  `run=complete`; `fremdRepo` 27/27 (3,4 s) mit echten Schreibversuchen nach
+  draussen, die abgelehnt werden und keine Datei hinterlassen; Chromium 1248
+  installiert, Browser-Pin 5/5.
+- **Doku:** `docs/ARCHITEKTUR.md` (Route-Anker, Groessen, Modulzahl 249,
+  28 UI-Module) und die Ankertabelle in `factory/test/docs-architektur.mjs`
+  nachgezogen. `todo.md` unveraendert: dort stand zu dieser Arbeit kein Punkt.
+
 ## 0.0.17l — 2026-12-13 — Private Daten raus aus dem getrackten Baum
 
 Keine Funktion, keine Umstrukturierung, keine Historie umgeschrieben.
@@ -224,72 +271,3 @@ Neuer Fall in `factory/test/mission.mjs`: Orchestrator -> Abteilungsmanager ->
 `evil-twin` in der DB, dann `advanceMissions()`. Mission laeuft in den Replan,
 kein `mission.blocked`, und `mission_steps` traegt danach den Plan der zweiten
 Runde. 56/56 Missionspruefungen gruen.
-
-## 0.0.17g — 2026-12-12 — Der Agent meldet nicht mehr "done", waehrend der Job blockiert
-
-Zweig `fix/status-und-gate` von `origin/main` @ `7f11947`, Commit `47f9408`.
-
-Vier Befunde, die zusammen ein Bild ergeben: der Status log, wenn die Arbeit
-nicht fertig war, und die Delegation hatte keinen Pflichtlauf.
-
-- **Kind-Fehler blockt den Agenten.** `recordTurnStatus` las nur
-  `turn.contractError`. `turn.childFailure` (gesetzt in
-  `decideManagerOutcome`, ausgewertet in `outcomeFor`) rutschte daran vorbei:
-  Job `blocked`/96, Agent `done`. Jetzt zaehlt beides gleich; der Grund des
-  Kindes steht am Agenten.
-- **Zwei Delegationsfaelle nachgezogen.** Seit #157 endet ein gescheitertes Kind
-  als `blocked`/96, nicht `invalid_contract`/95. `loop.failed_child_blocked`
-  und `loop.no_silent_supersede_blocked` pruefen den neuen Ausgang, der
-  Agentenfall zusaetzlich den Grund im Status.
-- **`delegation` im Pflicht-Gate.** Gemessen: 90,7 s im Gate, Gesamtlauf 104,3 s
-  von 240 s. `GATE_SUITE_LIMIT_MS` (60 s) ist eine Referenz, keine Sperre; die
-  Suite traegt ihr eigenes Zeitlimit.
-- **Hilfe zum fehlenden UI-Build geradegezogen.** `static.mjs` riet zu
-  `npm run ui:build`; das Skript heisst `build:ui`.
-- **`skills`-Sollwert war falsch gezaehlt.** 49 Pruefungen, 50 `^PASS `-Zeilen,
-  weil `verify.mjs` die Fusszeile mitzaehlt (`contextGamma` 29+1,
-  `skillQuality` 21+1). Sollwert 50, Ursache im Kommentar.
-- **`todo.md`-Kopf nachgerechnet.** 58 Punkte, 51 `beauftragt`, P0/P1/P2
-  0/15/43.
-
-Nachweis: `npm test` PASS=1083 FAIL=0 not_run=0, `GATE pass`, Exit 0;
-`npm run test:docs` Exit 0.
-
-## 0.0.17f — 2026-12-12 — Die Mission zieht keine Arbeit nach, die es noch nicht gibt
-
-Zweig `feat/dice-mission` von `origin/main` @ `516a8fc`, Commit `ef9b68e`.
-Echter Lauf ohne Stub: `mission-mxkahx2u-65fedc` blieb in `plan-review` stehen,
-weil der Planungsmanager Implementierungsschritte und Pruefer fuer einen leeren
-Workspace nachzog (`job-mxkabppx-1d5ecf`, Exit 96).
-
-- **Die Stufe schneidet die Rollen.** `dispatch.mjs` liest `STAGE_ROLES` der
-  Missionsstufe; ein Manager ist nur zulaessig, wenn sein Baum eine Rolle
-dieser Stufe erreicht (`canReachWorker`). Faelle in `hierarchy`.
-- **Die letzte Route wartet.** Ein 429 auf der einzigen Route beendete den Job
-  mit Exit 3 (`cap:4, freiIn:49676`); `keyWaitAttempts` laesst dort das volle
-  Wartebudget zu. Fall in `rpm-wave`.
-- **Fehlender UI-Build ist 503, keine leere Seite.** `missingEntryAssets`
-  prueft die Einstiegsdateien vor dem Senden; Fall in `responsive-ui`.
-- **Kindfehler ist kein ungueltiger Vertrag.** `outcomeFor` trennt Kindfehler
-  (Exit 96, `blocked`) von Contract-Fehler (Exit 95); Faelle in
-  `contract-gate`.
-- **Belege:** `artifacts/dice-mission/` mit Spiel, Screenshots in Chromium bei
-  1440 und 390 px und `dice-mission.zip` (25 KB). Offen bleibt die Missionskette
-  selbst; zwei Punkte in `todo.md` unter 2026-12-12.
-
-## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
-
-Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
-(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
-
-- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
-  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
-  additiv, und der Knoten faengt den Zeiger.
-- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
-  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
-- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
-  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
-- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
-  `title`.
-- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
-  fallen beim Wechsel zurueck.
