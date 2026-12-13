@@ -2,7 +2,9 @@
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
 import { all, get } from '../db.mjs'
-import { CVAR_MIN_SAMPLES, cvarLowerTail, wilsonLower } from '../analytics/risk.mjs'
+import { CVAR_MIN_SAMPLES, cvarLowerTail, qualityRisk, wilsonLower } from '../analytics/risk.mjs'
+import { COST_CV_LAMBDA_K, COST_MIN_SAMPLES, costScoreFrom, spreadAdjustedCost } from '../analytics/cost-risk.mjs'
+import { CUSUM_H, CUSUM_K, CUSUM_MU0, cusumQuality, qualityEscalationLevel } from '../analytics/cusum.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -22,16 +24,38 @@ function blankMetric() {
     router: { attempts: 0, valid: 0, failures: 0, contractRejects: 0, score: 0, reliability: 0 },
     competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
     relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
-    cost: { tokens: 0, perJob: 0 },
+    // Kosten je Job und je Versuch. `perJob` bleibt der alte Quotient aus
+    // Gesamttokens und Jobzahl; `adjustedPerJob` traegt die Streuung der
+    // Telemetrie-Tokens, wenn mindestens zwei Messungen vorliegen.
+    cost: {
+      tokens: 0, perJob: 0, samples: 0, meanPerJob: 0, cv: 0,
+      lambdaK: COST_CV_LAMBDA_K, adjustedPerJob: 0, score: 0.5,
+      source: 'none', reason: 'keine Messläufe',
+    },
     // Risiko aus echten Zeilen: schlechtester Tail der Qualitaet (CVaR) und
-    // Wilson-Untergrenze der Erfolgsquote. Null plus Grund, solange die
-    // Stichprobe fehlt. Beide Werte werden nur gelesen, nicht gewichtet.
+    // Wilson-Untergrenze der Erfolgsquote. `quality` ist die Komponente, die
+    // das Ranking liest; unter der Mindeststichprobe ist sie der Mittelwert
+    // ueber alle Episoden (`qualityBasis = mean_all`).
     risk: {
       cvar: null, cvarReason: 'keine Messläufe', cvarSamples: 0, cvarTail: 0,
       cvarAlpha: 0.10, cvarMinSamples: CVAR_MIN_SAMPLES,
+      mean: null, quality: null, qualityBasis: 'none', qualityReason: 'keine Messläufe',
+      qualitySamples: 0,
       wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
       wilsonSamples: 0, successRate: null,
     },
+    // CUSUM ueber dieselbe Qualitaetsreihe. Der Level kommt aus derselben
+    // `ESCALATION`-Skala wie Contract- und Budgetmetriken; er straft den Score
+    // noch nicht, er macht den Abfall sichtbar und benannt.
+    qualityControl: {
+      level: 'unknown', state: 'no_data', s: 0, peakS: 0, h: CUSUM_H,
+      mu0: CUSUM_MU0, k: CUSUM_K, alarms: 0, alarmAt: null,
+      deescalationAt: null, samples: 0, reason: 'keine Messläufe',
+    },
+    // Gemessene Kontextguete. Sie wird gelesen und angezeigt, aber nicht
+    // gewichtet: ohne echte Atomdaten und providerfeste Kalibrierung waere
+    // eine Gewichtung eine Strafe nach einer erfundenen Konstante.
+    context: { gamma: null, samples: 0, atoms: 0 },
   }
 }
 
@@ -62,6 +86,9 @@ function metricsForIdentities(rows = []) {
   const composites = new Map()
   const qualities = new Map()
   const efficiencies = new Map()
+  const tokenCosts = new Map()
+  const gammaValues = new Map()
+  const atomTotals = new Map()
   const push = (map, key, value) => {
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(value)
@@ -102,7 +129,8 @@ function metricsForIdentities(rows = []) {
   }
 
   const telemetry = all(
-    `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain,
+    `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain, t.tokens,
+            t.context_atoms, t.context_gamma,
             j.provider, j.model, j.guild_identity_id
      FROM agent_work_telemetry t
      JOIN jobs j ON j.id = t.job_id`,
@@ -115,6 +143,16 @@ function metricsForIdentities(rows = []) {
     push(composites, key, row.composite_score)
     push(qualities, key, row.quality_score)
     push(efficiencies, key, row.efficiency_score)
+    // 0 Tokens ist keine gemessene Null, sondern eine fehlende Messung. Eine
+    // 0 in die Streuung zu nehmen wuerde einen kuenstlichen Ausreisser bauen.
+    if (row.tokens !== null && row.tokens !== undefined && Number(row.tokens) > 0) {
+      push(tokenCosts, key, Number(row.tokens))
+    }
+    if (row.context_gamma !== null && row.context_gamma !== undefined && Number.isFinite(Number(row.context_gamma))) {
+      push(gammaValues, key, Number(row.context_gamma))
+    }
+    const atomCount = Array.isArray(parseJson(row.context_atoms, [])) ? parseJson(row.context_atoms, []).length : 0
+    if (atomCount) atomTotals.set(key, (atomTotals.get(key) || 0) + atomCount)
     if (row.task_domain) metric.competence.domains[row.task_domain] = (metric.competence.domains[row.task_domain] || 0) + 1
   }
 
@@ -155,12 +193,27 @@ function metricsForIdentities(rows = []) {
     metric.competence.efficiency = Number(medianOf(efficiencies.get(id) || []).toFixed(4))
     metric.cost.tokens = metric.tokens
     metric.cost.perJob = metric.jobs ? Math.round(metric.tokens / metric.jobs) : 0
-    // CVaR ueber die Qualitaetszeilen dieses Sitzplatzes (eine Identitaet traegt
-    // genau einen Agenten, also ist das dieselbe Bezugsgroesse wie agent_id),
-    // Wilson aus den gezaehlten completed/failed. Die gewichtete Summe in
-    // `rankGuild` liest diese Felder nicht.
+    // Kosten je Versuch aus der Telemetrie (tokens je Job), nicht nur der
+    // Quotient aus Gesamttokens und Jobzahl. Ohne mindestens zwei Messungen
+    // bleibt der alte perJob-Wert; `source` und `reason` nennen den Fallback.
+    const costSpread = spreadAdjustedCost(tokenCosts.get(id) || [])
+    const useSpread = costSpread.samples >= COST_MIN_SAMPLES
+    const adjustedCost = useSpread ? costSpread.adjusted : metric.cost.perJob
+    metric.cost.samples = costSpread.samples
+    metric.cost.meanPerJob = metric.jobs ? Math.round(costSpread.mean) : 0
+    metric.cost.cv = useSpread ? costSpread.cv : 0
+    metric.cost.lambdaK = COST_CV_LAMBDA_K
+    metric.cost.adjustedPerJob = Math.round(adjustedCost)
+    metric.cost.score = metric.jobs ? costScoreFrom(adjustedCost) : 0.5
+    metric.cost.source = useSpread ? 'telemetry' : (metric.jobs ? 'perJob' : 'none')
+    metric.cost.reason = useSpread ? null : (costSpread.reason || 'keine Telemetrie je Versuch')
+    // Qualitaet: unterer Tail ueber der Mindeststichprobe, darunter der
+    // Mittelwert ueber alle Episoden. Der Composite-Median bleibt daneben
+    // stehen, ist aber nicht mehr die Komponente der gewichteten Summe.
+    const qrisk = qualityRisk(qualities.get(id) || [])
     const cvar = cvarLowerTail(qualities.get(id) || [])
     const wilson = wilsonLower(metric.completed, metric.failed)
+    const control = cusumQuality(qualities.get(id) || [])
     metric.risk = {
       cvar: cvar.value,
       cvarReason: cvar.reason,
@@ -168,12 +221,37 @@ function metricsForIdentities(rows = []) {
       cvarTail: cvar.tail,
       cvarAlpha: cvar.alpha,
       // Die Mindeststichprobe steht in der Antwort, damit die Oberflaeche
-      // "n/20" schreiben kann, ohne die Zahl aus einem Grundtext zu raten.
+      // "n/36" schreiben kann, ohne die Zahl aus einem Grundtext zu raten.
       cvarMinSamples: CVAR_MIN_SAMPLES,
+      mean: qrisk.mean,
+      quality: qrisk.value,
+      qualityBasis: qrisk.basis,
+      qualityReason: qrisk.reason,
+      qualitySamples: qrisk.n,
       wilsonLower: wilson.value,
       wilsonReason: wilson.reason,
       wilsonSamples: wilson.n,
       successRate: wilson.rate,
+    }
+    const gammas = gammaValues.get(id) || []
+    metric.context = {
+      gamma: gammas.length ? Number(medianOf(gammas).toFixed(4)) : null,
+      samples: gammas.length,
+      atoms: atomTotals.get(id) || 0,
+    }
+    metric.qualityControl = {
+      level: qualityEscalationLevel(control),
+      state: control.state,
+      s: control.s,
+      peakS: control.peakS,
+      h: control.h,
+      mu0: control.mu0,
+      k: control.k,
+      alarms: control.alarms,
+      alarmAt: control.alarmAt,
+      deescalationAt: control.deescalationAt,
+      samples: control.n,
+      reason: control.reason,
     }
   }
   return out
@@ -261,10 +339,37 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     const last = Date.parse(entry.stats?.lastAt || '')
     const fresh = Number.isFinite(last) && last >= freshCut ? 1 : 0
     const samples = Number(entry.competence?.samples) || 0
-    const competence = samples ? scorePart(entry.competence?.composite) : 0
+    // Qualitaetskomponente: unterer Tail, nicht der Median des Composites.
+    // `qualityBasis` sagt, ob CVaR oder der benannte Mittelwert-Fallback gilt.
+    const qualitySamples = Number(entry.risk?.qualitySamples ?? entry.risk?.cvarSamples ?? samples) || 0
+    const qualityFromRisk = entry.risk?.quality === null || entry.risk?.quality === undefined
+      ? Number.NaN : Number(entry.risk.quality)
+    const qualityFromMean = entry.risk?.mean === null || entry.risk?.mean === undefined
+      ? Number.NaN : Number(entry.risk.mean)
+    let qualityValue = 0
+    let qualityBasis = 'none'
+    if (qualitySamples > 0) {
+      if (Number.isFinite(qualityFromRisk) && qualityFromRisk >= 0) {
+        qualityValue = qualityFromRisk
+        qualityBasis = String(entry.risk?.qualityBasis || (entry.risk?.cvar !== null ? 'cvar' : 'mean_all'))
+      } else if (Number.isFinite(qualityFromMean) && qualityFromMean >= 0) {
+        qualityValue = qualityFromMean
+        qualityBasis = 'mean_all'
+      } else if (Number.isFinite(Number(entry.competence?.quality))) {
+        qualityValue = Number(entry.competence.quality)
+        qualityBasis = 'mean_all'
+      } else if (Number.isFinite(Number(entry.competence?.composite))) {
+        qualityValue = Number(entry.competence.composite)
+        qualityBasis = 'composite_fallback'
+      }
+    }
+    const competence = samples ? scorePart(qualityValue) : 0
     const efficiency = samples ? scorePart(entry.competence?.efficiency) : 0
-    const perJob = Number(entry.cost?.perJob) || 0
-    const costScore = Number(entry.stats?.jobs) ? scorePart(1 - Math.min(1, perJob / 12000)) : 0.5
+    // Kosten: adjustierter Wert aus der Telemetrie, sonst der alte Quotient.
+    const costAdjusted = Number(entry.cost?.adjustedPerJob)
+    const costHasSpread = Number(entry.cost?.samples) >= COST_MIN_SAMPLES && Number.isFinite(costAdjusted)
+    const costValue = costHasSpread ? costAdjusted : (Number(entry.cost?.perJob) || 0)
+    const costScore = Number(entry.stats?.jobs) ? costScoreFrom(costValue) : 0.5
     const relationRisk = decayedRelationRisk(entry.relation?.confirmed, entry.relation?.lastAt)
     const roleFit = role ? (entry.role === role ? 1 : 0.35) : 0
     const domainSamples = taskDomain ? Number(entry.competence?.domains?.[taskDomain] || 0) : 0
@@ -286,7 +391,8 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     if (entry.xp > 0) parts.push(`XP ${entry.xp}`)
     if (entry.router?.attempts > 0) parts.push(`Router ${entry.router.valid}/${entry.router.attempts} (${Math.round(reliability * 100)}%)`)
     if (entry.stats?.completed > 0) parts.push(`${entry.stats.completed} sauber`)
-    if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}%`)
+    if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}% ${qualityBasis === 'cvar' ? 'CVaR' : 'Mittel'}`)
+    if (costHasSpread) parts.push(`Kosten ${Math.round(costValue)} · CV ${Math.round((Number(entry.cost?.cv) || 0) * 100)} %`)
     if (entry.relation?.confirmed > 0) parts.push(`${entry.relation.confirmed} bestätigte Befunde`)
     if (role && entry.role === role) parts.push(`Rolle ${role}`)
     if (!parts.length) parts.push('Noch keine Messdaten · Rolle als Tie-Break')
@@ -300,8 +406,13 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
         jobs: Number(jobsNorm.toFixed(4)),
         fresh,
         competence: Number(competence.toFixed(4)),
+        qualityValue: Number(scorePart(qualityValue).toFixed(4)),
+        qualityBasis,
         efficiency: Number(efficiency.toFixed(4)),
         cost: Number(costScore.toFixed(4)),
+        costAdjusted: Number(costValue.toFixed(4)),
+        costCV: Number(Number(entry.cost?.cv) || 0),
+        costSource: String(entry.cost?.source || (costHasSpread ? 'telemetry' : 'perJob')),
         relationRisk: Number(relationRisk.toFixed(4)),
         roleFit: Number(roleFit.toFixed(4)),
         taskBonus: Number(taskBonus.toFixed(4)),
@@ -378,6 +489,9 @@ function measureIdentities(rows, metrics) {
       competence: metric.competence,
       relation: metric.relation,
       cost: metric.cost,
+      risk: metric.risk,
+      qualityControl: metric.qualityControl,
+      context: metric.context,
       reason: '',
       active: true,
     }

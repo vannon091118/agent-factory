@@ -65,12 +65,73 @@ export function cvarLowerTail(scores, { alpha = CVAR_ALPHA, minSamples = CVAR_MI
   const level = clamp01(alpha) || CVAR_ALPHA
   const minimum = Math.max(1, Math.floor(Number(minSamples) || CVAR_MIN_SAMPLES))
   if (n < minimum) {
-    return { value: null, n, tail: 0, alpha: level, reason: `n=${n} < ${minimum}` }
+    return { value: null, n, tail: 0, alpha: level, minSamples: minimum, reason: `n=${n} < ${minimum}` }
   }
   const tail = Math.max(1, Math.ceil(n * level))
   const worst = values.slice(0, tail)
   const mean = worst.reduce((sum, value) => sum + value, 0) / worst.length
-  return { value: round4(clamp01(mean)), n, tail, alpha: level, reason: null }
+  return { value: round4(clamp01(mean)), n, tail, alpha: level, minSamples: minimum, reason: null }
+}
+
+/**
+ * Mittelwert ueber **alle** Episoden. Das ist die ehrliche Vergleichsbasis zum
+ * CVaR. Ein Mittel nur ueber die Erfolge ist keine Baseline, sondern eine
+ * Auswahl: es wirft genau die Faelle weg, die das Risiko ausmachen.
+ */
+export function meanScore(scores) {
+  const values = (Array.isArray(scores) ? scores : [])
+    .filter((value) => value !== null && value !== undefined && value !== '')
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value))
+  const n = values.length
+  if (!n) return { value: null, n: 0, reason: 'keine Messläufe' }
+  const mean = values.reduce((sum, value) => sum + value, 0) / n
+  return { value: round4(clamp01(mean)), n, reason: null }
+}
+
+/**
+ * Mittel nur ueber die Erfolge. Diese Funktion existiert fuer den Vergleich,
+ * nicht fuer das Ranking: sie zeigt, wie viel eine Baseline-Wahl allein
+ * bewegt. `successAt` ist die Schwelle, ab der ein Lauf als Erfolg zaehlt.
+ */
+export function meanOfSuccesses(scores, { successAt = 0.5 } = {}) {
+  const threshold = Number(successAt)
+  const values = (Array.isArray(scores) ? scores : [])
+    .filter((value) => value !== null && value !== undefined && value !== '')
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value))
+  const successes = values.filter((value) => value >= (Number.isFinite(threshold) ? threshold : 0.5))
+  if (!successes.length) return { value: null, n: 0, of: values.length, successAt: threshold, reason: 'keine Erfolge in der Stichprobe' }
+  const mean = successes.reduce((sum, value) => sum + value, 0) / successes.length
+  return { value: round4(clamp01(mean)), n: successes.length, of: values.length, successAt: threshold, reason: null }
+}
+
+/**
+ * Die Qualitaetskomponente fuer das Ranking. Ueber der Mindeststichprobe gilt
+ * der untere Tail (CVaR); darunter der Mittelwert ueber alle Episoden mit
+ * benanntem Grund. `null` gibt es nur, wenn gar keine Messung vorliegt.
+ */
+export function qualityRisk(scores, { alpha = CVAR_ALPHA, minSamples = CVAR_MIN_SAMPLES } = {}) {
+  const cvar = cvarLowerTail(scores, { alpha, minSamples })
+  const mean = meanScore(scores)
+  if (cvar.value !== null) {
+    return {
+      value: cvar.value, basis: 'cvar', mean: mean.value, n: cvar.n, tail: cvar.tail,
+      alpha: cvar.alpha, minSamples: cvar.minSamples, cvar: cvar.value, cvarReason: null, reason: null,
+    }
+  }
+  if (mean.value !== null) {
+    return {
+      value: mean.value, basis: 'mean_all', mean: mean.value, n: mean.n, tail: 0,
+      alpha: cvar.alpha, minSamples: cvar.minSamples, cvar: null, cvarReason: cvar.reason,
+      reason: cvar.reason,
+    }
+  }
+  return {
+    value: null, basis: 'none', mean: null, n: 0, tail: 0,
+    alpha: cvar.alpha, minSamples: cvar.minSamples, cvar: null, cvarReason: cvar.reason,
+    reason: cvar.reason,
+  }
 }
 
 /**
@@ -193,6 +254,7 @@ export function agentRisk(agentId) {
     completed,
     failed,
     cvar: cvarLowerTail(scores),
+    quality: qualityRisk(scores),
     wilson: wilsonLower(completed, failed),
   }
 }
