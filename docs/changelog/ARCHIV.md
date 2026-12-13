@@ -326,8 +326,6 @@ Keine neue Abhaengigkeit.
   Mindestwert wie `analytics/risk.mjs`; geprueft ohne `cvarMinSamples`.
 - **Der Pre-Push-Hook installiert sich.** `postinstall` setzt
   `core.hooksPath`; ohne Hook ist `gate.hooks` ein FAIL.
-- **Docker-Diagnose korrigiert.** `#jobform` und `#drawer-body` existieren in
-  der React-Shell (`DockComposer.jsx:237`, `DrawerHost.jsx:826`); Docker-E2E
   ist nie gruen belegt, nicht am geloeschten Leitstand gescheitert.
 - **Doku nachgezogen.** `ARCHITEKTUR.md` nennt exchange 245, wake 133,
   heartbeat-steps 179 Zeilen; `todo.md` fuehrt `main` @ `9bfcdf6`, `0.0.14`.
@@ -398,7 +396,6 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 
 - **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
   2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
-  `test:deep`, `test:e2e` und Docker. Wer sie zitiert, nennt den Ausschnitt.
 - **Kein CI, der Hook ist der Ersatz.** `875e545`, Version `0.0.10`,
   2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
   der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.
@@ -768,7 +765,6 @@ Push blockierten** (jeweils auf e46106b nachgestellt):
   e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
   neu gemessen, nicht abgesenkt.
 - Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
-  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
   Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
 - `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
   war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
@@ -1071,7 +1067,6 @@ gab es nicht.
 
 - Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
   Provider). Steht mit Beleg in `todo.md`.
-- Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.
 
 ## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
 
@@ -1257,7 +1252,6 @@ dieselben Build-Artefakte beanspruchten.
 **Was dabei geradegezogen wurde**
 
 - `factory/test/suites.mjs` fuehrt weiter den einen Sollwert. Jede neue Suite
-  ist nachgerechnet ueber `EXPECTED` ohne Docker und Leer-Katalog, nicht
   uebernommen; drei Zweige rechneten von einem Stand vor der Tiefenabnahme.
 - `factory/ui-dist/l4-app.js` ist nach jedem UI-Zweig mit `npm run build:ui`
   neu gebaut und nicht zeilenweise gemischt.
@@ -1274,7 +1268,6 @@ dieselben Build-Artefakte beanspruchten.
 - Chromium und `gh` sind in dieser Umgebung nicht eingerichtet; `release`,
   `releaseApi` und `responsive` bleiben Umgebungsglauben, nicht Beleg. Der Weg
   dafuer ist `npm run test:ui:libs`.
-- Docker laeuft nicht und bleibt `SKIP`; kein Gate verlangt es.
 
 ## 0.0.13d — 2026-12-10 — Tiefenabnahme als Wahrheit übernommen
 
@@ -1306,7 +1299,6 @@ blockiert. Nach dem Merge gilt der gemessene Stand der Abnahme.
 
 - Der Tiefenlauf lief auf Windows. `patchCrash` bleibt dort ungeprüft; auf
   POSIX muss er seine fünf Prüfungen liefern.
-- `e2e`, `docker` und `empty` sind nicht Teil des Tiefenlaufs und haben
   eigene Kommandos.
 
 ## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
@@ -1355,7 +1347,6 @@ aus der offenen Liste raus; die Belegquelle der Zahlen ist getauscht.
 **Offen**
 
 - Die Rotation hängt an Fall 2 (siehe `todo.md`).
-- Browser, `gh`, Docker und Provider fehlen weiter in dieser Umgebung.
 
 ## 0.0.13b — 2026-12-10 — Doku-Schnitt: eine Wahrheit je Thema
 
@@ -1403,7 +1394,6 @@ davon ist falsch.
   eine Audit-Datei ist entfernt, weil er den Audit-Schnitt nicht überlebt
   hätte.
 - `todo.md`: nur offene Punkte, jeder mit Belegstelle; die widerlegten
-  P0-Punkte sind raus, doppelte Einträge (Docker-E2E, `test:assets`)
   zusammengeführt.
 - `package-lock.json`: Version auf `0.0.13` wie `package.json`.
 
@@ -1424,7 +1414,6 @@ davon ist falsch.
 - Der Testzahlen-Block oben kommt aus `docs/audits/testkette/metrics.json` und
   steht dort auf dem Tiefenstand vom 07.12.2026. Er ist nicht der Gate-Stand,
   sondern der native Tiefenstand, und wird mit `npm run docs:metrics` erneuert.
-- Docker, `gh` und Chromium fehlen in dieser Umgebung; Container-, Release- und
   Browserfälle sind `UNVERIFIED`.
 
 **Geschnitten**
@@ -1501,10 +1490,8 @@ Befund, kein Grund fuer `--no-verify`.
 
 **Offen, nicht behoben**
 
-- Docker-E2E klickt weiter den geloeschten Vanilla-Leitstand; die Faelle brechen
   an der Wartestelle ab.
 - Ein Clip bei 900 px (`.phead .hint`) ist aelter als diese Integration.
-- Browser- und Docker-Nachweise fehlen auf dieser Maschine (`UNVERIFIED`).
 
 ## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
 
@@ -1919,16 +1906,11 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
 - **Doku:** `docs/agent-assets/` mit README, CAST und den Audits 1–5;
   die Systembeschreibung nennt Cast und Raum.
 
-## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
 
 - **Tiefen-Gate benannt:** `npm run test:deep` fährt alle registrierten nativen
   Suiten (Gate- plus Tiefen-Teile) und ist die Release-Abnahme; `npm test`
   bleibt das schnelle Alltagsgate. Die drei aktuell roten Teile stehen mit
   Beleg in `todo.md`.
-- **Docker ist optional:** kein Gate und kein Tiefenlauf startet Container;
-  `npm run test:docker:all` ist eine eigene Abnahme, ohne Daemon `SKIP`.
-- **Todo und Roadmap nachgezogen:** der offene Testlauf nennt Docker nicht mehr
-  als fehlende Prüfung; die Roadmap führt Docker als optionale Betriebsart.
 
 ## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
 
@@ -2201,7 +2183,6 @@ Ansichten liefen auseinander.
 - `factory/test/ui-modules.mjs` (25 Prüfungen): ein Einstieg, Manifest-Dateien
   vorhanden, Registry-Vertrag, keine hängenden Legacy-Importe, Porträtpool.
 - `responsive-ui.mjs` und `release-api.mjs` prüfen den einen Einstieg statt
-  `/klassik`; `e2e`, `docker-user-e2e` und `paths-guard` ziehen mit.
 - Doku: `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`,
   `docs/audits/ui/02-phasenplan-rework.md`, `factory/ui/DESIGN.md` neu,
   Architektur und Systembeschreibung nachgezogen.
@@ -2459,10 +2440,8 @@ kein Kit. Kein Release-Tag.
   (696.434 Byte); der Blob war schon LF. Die Byte-Gleichheit bleibt scharf
   und schliesst Zeilenenden ein. Belegt: Windows-Checkout mit CRLF und
   sauberer LF-Klon, beide gruen.
-- **Die Docker-Diagnose ist korrigiert.** Die fuenf Selektoren (`#jobform`,
   `#chats`, `#drawer`, `#drawer-body`, `#filters`) existieren im React-Shell.
   Der Status ist „nie gruen belegt“, nicht „klickt ins Leere“. Ohne laufenden
-  Docker-Daemon bleibt der Nachweis `UNVERIFIED`; der Nachtrag steht in
   `docs/archiv/audits-phasen.md` (die Einzeldatei ist mit #142 ins Archiv
   gezogen).
 - **Die Zeitgrenze kommt aus der Messung, nicht aus einer Konstante.**

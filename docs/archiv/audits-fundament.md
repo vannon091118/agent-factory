@@ -60,7 +60,6 @@ Zeilenanker sind nach der Modularisierung historisch, ihre Befunde nicht. Die do
 belegte Mechanik steht heute in `docs/SYSTEMBESCHREIBUNG.md`: CAS-Marker
 (`blockMission`, `completeMission`), Release nach Lock-Freigabe, fail-closed Auth,
 versionierte Mission-Revision, Fenster-Guard `resolveWindowMs()` und
-`jobInputProblem()`. Offen: acht Docker-Fälle ohne Lauf, Release-Marker ohne CAS,
 semantische Evidenzprüfung.
 
 ## docs/audits/routing/rpm-baseline.md

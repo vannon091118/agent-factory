@@ -26,7 +26,6 @@
 | GitHub nur lesend, bis Vertrauen erteilt | `README.md` „GitHub und die optionale Git-QA“ | `github/integration.mjs:450` wirft `github_trust_required` ohne `factory_trusted = 1`; Push nur auf `factory/integration/<branch>` `:400` | BELEGT |
 | PR-Erzeugung | `README.md` „danach ein PR“ | `github/api.mjs:88`, `github/service.mjs:225`, Aufruf `integration.mjs:433` | BELEGT |
 | Zwischenbericht nur bei Substanz, im Code geprüft | `README.md` „Zwischenberichte“ | `factory/lib/report-substance.mjs:50,78` (u. a. `failed_check`) | BELEGT |
-| Docker als optionale Betriebsart | `docs/ROADMAP.md` Scope | `factory/Dockerfile`, `factory/docker-compose.yml`; `test:docker`/`test:docker:empty` zeigen auf existierende Dateien | BELEGT |
 | Keine CI, keine Workflow-Datei | `README.md` FAQ, `AGENTS.md` | kein `.github/` im Baum | BELEGT |
 | Jedes npm-Skript ruft eine existierende Datei | `package.json` | Prüfung aller 125 Skripte: **0 fehlende Zieldateien** (Ausnahmen ohne Datei: `vite`, `npm run`, `git config`, `playwright`) | BELEGT |
 | Gate meldet `895 von 895` | `README.md:153` | Kein Beleg: `grep 895 docs/metrics/factory-metrics.csv` = 0 Treffer; `testrun_pass` = **2388**, Messung `2026-12-10` | NUR BEHAUPTET |

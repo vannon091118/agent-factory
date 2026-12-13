@@ -585,12 +585,9 @@ nie direkt angefasst. Änderungen entstehen als Patches und werden nur mit
 Freigabe übernommen — automatisch bei definiertem Schreibrecht im
 Workspace oder per expliziter Freigabe des Nutzers (Opt-in).
 
-Verpackung (optional): `docker-compose.yml` legt denselben Daemon in
-einen Container (`npm run pipeline:docker`); der Container ist
-Auslieferungsform, nicht der Arbeitsweg. Testläufe erhalten eine
-bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Historie, Datenbank
-oder `node_modules`; Provider-Keys werden nicht an den Testprozess
-vererbt.
+Testläufe erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets,
+Git-Historie, Datenbank oder `node_modules`; Provider-Keys werden nicht
+an den Testprozess vererbt.
 
 Die Sandbox begrenzt den Arbeitsbaum, nicht den Host vor Prozessen, denen der
 Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
@@ -838,7 +835,7 @@ nur, wann welcher Lauf gefahren wird:
 | Bereichslauf | `npm run test:scope -- <bereich>` bzw. `npm run test:scope:auto` | während der Arbeit am Zweig, Sekunden statt Minuten |
 | Tiefenlauf | `npm run test:deep`, allein `npm run test:separated` | Release-Abnahme: alle registrierten Suiten, Browser nur mit E2E |
 | Browser | `npm run test:e2e`, `npm run test:deep:e2e`, `npm run test:ui:klick` | manuell/opt-in, braucht Chromium |
-| Eigene Abnahme | `npm run test:e2e:live`, `npm run test:docker:all`, `npm run benchmark:weights -- --yes` | echter Provider, Container oder echte Gewichte; nie Teil der Standardlinie |
+| Eigene Abnahme | `npm run test:e2e:live`, `npm run benchmark:weights -- --yes` | echter Provider oder echte Gewichte; nie Teil der Standardlinie |
 | Einzel-Suiten | alle übrigen `test:*`-Skripte | manuell zur Fehlersuche; rot oder grün hier ist kein Gate-Urteil |
 
 Die lange Kommandoliste darunter ist das Nachschlagewerk zu den Einzel-Suiten,
@@ -882,9 +879,6 @@ npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
 npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
 npm run test:e2e:live                 # echter Job gegen den echten Provider (eigene Abnahme)
-npm run test:docker                   # rotierender Container-Fall
-npm run test:docker:all               # alle Container-Fälle
-npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
 npm run hooks:install                 # lokale Hooks aktivieren
 ```
 
@@ -978,14 +972,7 @@ Eine Suite mit eigenem Fixture nimmt nur einen eigenen Testdaemon
 (`ownOnly`): `test:release:api` seedet eine Release-Zeile in ihre DB und lehnt
 `FACTORY_URL` ab, weil sie sonst eine andere DB prüfte als ihr Fixture.
 
-### Container ist optional
-
-Container-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.
-`--docker`), kein Bestandteil von `npm test` oder `test:deep`. Ohne
-Container-Laufzeit (Docker) meldet der Lauf `SKIP docker_e2e`; das ist kein Fehlschlag und
-kein offener Punkt. Wer Container prüfen will, startet sie bewusst; wer sie
-nicht braucht, lässt sie aus. Der Gewichts-Benchmark ist ebenfalls eine echte,
-optionale Probe.
+Der Gewichts-Benchmark ist ebenfalls eine echte, optionale Probe.
 
 Der vorgeschaltete Doku-Check prüft Architekturangaben, Modulzahlen,
 UI-Module, Importbeziehungen, Zeilenanker, den Messblock und den Doku-Kanon.

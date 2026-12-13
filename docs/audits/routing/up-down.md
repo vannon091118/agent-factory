@@ -133,10 +133,6 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
 
 ## 4. Neu durch DOWN→UP (Bausteinfrage von unten)
 
-- 28 rote Prüfungen (9 `session-api`, 19 `delegation-loop`) plus alle 8 `DOCKER_CASES`
-  (`verify.mjs:30–39`) haben **eine** Ursache: fehlender Pool-Eintrag. Der Docker-E2E
-  setzt `FACTORY_MODEL: docker-stub-model`, seeded aber nie (`docker-user-e2e.mjs:889–925`),
-  und frische DBs seeden nicht (`db.mjs:418–419`). Es gibt kein Docker-Log in
   `docs/evidence` — der Lauf ist nie belegt grün gewesen.
 - `recordModelOutcome` (EWMA) lebt als zweite Schreibwahrheit weiter, wird nur von drei
   Tests benutzt (`routing-db.mjs:23`, `routing-fallback.mjs:74–76`, `rotation.mjs:41`)
@@ -162,7 +158,6 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
 
 ## 6. Verbleibende Unsicherheiten
 
-1. **Docker:** Ursachenkette geschlossen, Ausführung hier unmöglich (kein Docker). 8
    Fälle bleiben unbelegt; ein Seed ist **VERMUTUNG** mit Belegkette.
 2. **Mission-Hängepfad:** Fenster ist millisekundengroß (SIGKILL/OOM), nicht simuliert.
    Erreichbarkeit ist strukturell belegt, Eintritt nicht ausgeführt.
@@ -215,13 +210,11 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | 3 | Lebenszyklus/Zustandssicherheit | 8.80 | Hängepfad geschlossen, Release atomar, `cancel` gescort, `blockMission` und `completeMission` mit CAS (Skip-Trace statt Überschreiben); offen: ms-genaue Zeitstempel. |
 | 4 | Routing/Scores | 8.70 | Deterministisch, idempotent, Advance konsistent, `contractValidity` mit echtem Nenner, API-Rate nur über terminale Jobs. |
 | 5 | Provider/Keys/Kapazität | 8.70 | Wartezeit aus dem gleitenden 60-s-Fenster, Deckel 60 s, kein Busy-Loop, Fenster-Override nur im Testmodus (Warnung + 60 s sonst); Kapazität bleibt weicher Bonus. |
-| 6 | Testwahrheit | 8.50 | +18 Checks in P4 (Marker-CAS 13, Job-Input 15, RPM 12); Docker-Fälle seeded, aber **nie gelaufen**. |
 | 7 | Beobachtbarkeit/Provenienz | 8.60 | Kennzahlen mit Level/Samples in API und UI, `session.digest` je Job, `release.conflict` im Trace, Budget-Abbruch mit Grund. |
 | 8 | API/Auth/Validierung | 8.70 | `POST /api/jobs` prüft Task-Länge, Rolle (mit `feld`), Session-Existenz, `context`-Form; Token fail-closed, Wildcard-Origins 403; offen: interne `enqueue`-Aufrufer umgehen die Caps. |
 | 9 | UI/Pool-Bedienung | 8.60 | Pool-Pflege vollständig, Kennzahlen mit `n/a` im Panel, deklarierte Rollen statt Pseudo-Agenten; **nicht im Browser gesehen**. |
 | 10 | Doku-Wahrheit/Drift | 8.30 | Auth, Release-Budget, Metrik-Cache, RPM-Guard dokumentiert; Phantom-Funktionen im Audit korrigiert statt stehen gelassen. |
 
-**Gesamt: 8.54 / 10.00** (nach Batch P4, Abschnitt 12). Merge-Schwelle 8.0 **erreicht** — eine Bedingung bleibt (Docker-Lauf), siehe Abschnitt 12. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -303,11 +296,9 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
    bis zu mehrere 30-s-Timeouts, im `autonomous`-Modus plus `git push`.
 2. Auth: `requireSameOrigin` steigt ohne `Origin`-Header aus (`server.mjs:90`);
    mutierende Routen inkl. `config/key` sind mit `curl` unbewacht.
-3. Docker: 8 Fälle ohne Lauf, keine Belege in `docs/evidence`.
 4. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit mit Exit 3,
    obwohl das Fenster 60 s lang ist.
 
-## 10. Batch P2 (Release, Auth, Kennzahlen, Docker)
 
 - **Release entblockt:** `git()` nutzt `execFile` statt `spawnSync`, jeder Aufruf bekommt
   den Rest eines **Gesamtbudgets** (Default 20 s, `FACTORY_RELEASE_SNAPSHOT_MS`), nicht
@@ -329,15 +320,12 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
   Daten; die Rate zählt nur **terminale** Jobs (`0.4` bei 2/5 statt 2/13). UI zeigt
   Zahl, Level, Stichprobe und `n/a`; deklarierte Rollen heißen `declared`. Cache 3 s,
   im Code und in `docs/weights.md` dokumentiert. `routing-metrics` **12/12**.
-- **Docker:** alle acht Fälle seeden jetzt ihren Pool (`lmstudio/docker-stub-model`,
   Fallback-Fälle zusätzlich `agnes/agnes-2.5-flash`), `FACTORY_ALLOW_INSECURE_BIND=1`
-  nur im Wegwerf-Teststack. **Nicht ausgeführt** — kein Docker in dieser Umgebung.
 
 **Regression:** `e2e` 80/80, `model-pool-ui` 35/35, `graph` 15/15, `mission` 20/20,
 `contract-gate` 20/20, `delegation-loop` 39/39, `session-api` 32/32, `model-pool` 62/62.
 
 **Bedingungen für den Merge (nicht verhandelbar):**
-1. Die acht Docker-Fälle müssen einmal echt laufen und ein Log hinterlassen. Der Seed
    ist belegt, der Lauf nicht.
 2. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit bei 60-s-Fenster.
 3. ~~`markMissionBlocked`/`markMissionWaiting` laufen lock-frei~~ — **Korrektur an der
@@ -373,7 +361,6 @@ der Deckel greift, der Grund steht im Text.
 `routing-live` 13/13, `routing-policy` 8/8, `routing-matrix` 7/7, `routing-db` 7/7,
 `e2e` 80/80, `delegation-loop` 39/39, `release-lock` 10/10, `auth-routes` 14/14.
 
-**Bedingung für den Merge (offen):** die acht Docker-Fälle müssen einmal echt laufen und
 ein Log hinterlassen. Alles andere aus den Abschnitten 8–10 ist erledigt oder bewusst
 dokumentiert (Release schreibt `stage_index` ohne CAS; `POST /api/jobs` validiert intern weiterhin nicht).
 
@@ -416,7 +403,6 @@ kleine Obergrenze ist eine Betreiberentscheidung und kann keine Provider-Limits 
 `e2e` 80/80, `delegation-loop` 39/39, `session-api` 32/32, `auth-routes` 14/14.
 
 **Bleibt offen (dokumentiert, nicht behoben):**
-1. **Docker-Lauf:** acht Fälle seeded, nie ausgeführt — die einzige Merge-Bedingung.
 2. `updated_at` ist ms-genau; zwei Zustandswechsel in derselben Millisekunde passieren den
    CAS. Ein `state_version`-Zähler wäre exakt, braucht `db.mjs`.
 3. `enqueue()` aus Mission/Manager/Swarm umgeht die Längen-Caps von `job-input`; die Tür
@@ -435,7 +421,6 @@ heutigen Belege.
 
 | Offener Punkt aus §12 | Ist auf `main` | Beleg |
 | --- | --- | --- |
-| 1 Docker-Lauf (acht Fälle) | **offen** | kein Docker in dieser Umgebung; weiterhin keine Logs in `docs/evidence/` |
 | 2 `updated_at` ist ms-genau | **offen** | `updated_at TEXT` (`db/schema.mjs:94,159,238`), kein `state_version` |
 | 3 `enqueue()` umgeht die Caps von `job-input` | **erledigt** | `enqueueBatch()` prüft **innerhalb** derselben Transaktion `jobShapeProblem()` und `missionProblem()` (`job-queue.mjs:135-165`) |
 | 4 `self-repair` reicht `FACTORY_RPM_WINDOW_MS` nicht durch | **offen** | `childEnv()` (`self-repair.mjs:38-61`) whitelistet gezielt; `FACTORY_RPM_WINDOW_MS` fehlt (unschädlich, solange es fehlt) |

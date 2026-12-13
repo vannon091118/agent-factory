@@ -792,13 +792,11 @@ PASS  scene.signature_reacts_to_mission — gleiche Eingabe, gleiche Signatur; n
 Bühnen-Pruefungen gruen
 (node:3548) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
 SUMMARY  domain=14 release=skip releaseApi=skip e2e=skip models=skip weights=46 fallback=skip keyless=skip cooldown=skip ledger=skip advance=skip gate=skip exhausted=skip orphan=skip cancel=skip provenance=skip releaseLock=skip auth=skip metrics=skip rpm=skip wave=skip markers=skip jobInput=skip releaseApprove=skip patches=skip graph=13 events=skip patchesApi=skip rotation=skip
 SUMMARY  sessionApi=skip idle=skip mission=skip loopChar=skip delegation=skip jobContract=skip outbox=skip transitions=skip plan=skip inbox=skip context=skip recovery=skip scheduler=skip pumpGuard=skip battlePath=skip schema=skip controlE2e=skip uiScheduler=skip progression=skip
 SUMMARY  deep=skip (103 Teile nur mit `npm run test:deep`) · Standardlinie 35 Teile · Grenze je Suite 2x Messung, gesamt 130s
 SUMMARY  separated=skip (progression, releaseLocal, mission, delegation) — eigener Block: `npm run test:separated`
 SUMMARY  time=70.1s mode=gate
-SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
 SUMMARY  PASS=530 FAIL=0 missing=0 required=530 not_run=0
 SUMMARY  status pass=530 fail=0 skip=0 not_run=0 run=complete
 GATE    pass

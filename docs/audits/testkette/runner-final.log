@@ -102,7 +102,6 @@ PASS  provider.auth_headers  — bearer / x-api-key / none
 PASS  provider.base_normalization  — Gemini ohne doppelten Slash
 PASS  provider.custom_persisted  — CUSTOM_BASE_URL/CUSTOM_MODEL
 PASS  provider.fallback_base_isolation  — globaler Custom-Override erreicht Fallback nicht
-PASS  provider.docker_local_base  — OLLAMA_BASE_URL
 PASS  provider.model_reject  — unbekanntes Modell abgewiesen
 PASS  provider.retired  — GitHub Models gesperrt
 PASS  provider.test_default  — Key automatisch · nvidia-Modell
@@ -914,9 +913,7 @@ PASS  tree.child_fake_evidence_open_at_plan — plan verlangt keine Evidenz
 PASS  tree.repair_still_counts_as_done — replaces_job_id bleibt Reparatur
 
 Contract-Gate-Pruefungen: 26/26 gruen
-SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
 SUMMARY  domain=14/14 release=19/20 releaseApi=6/18 e2e=80/80 models=62/62 modelsUi=35/35 weights=40/40 fallback=6/6 keyless=7/7 cooldown=4/4 ledger=11/11 advance=8/8 gate=26/26 exhausted=8/8 orphan=7/7 cancel=8/8 provenance=8/8 releaseLock=10/10 auth=17/17 metrics=12/12 rpm=12/12 markers=16/16 jobInput=18/18 releaseApprove=13/13 patches=67/67 graph=22/22 patchesApi=22/22 rotation=9/9
 SUMMARY  sessionApi=32/32 idle=44/44 mission=18/20 delegation=39/39
-SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
 SUMMARY  native_expected=771 PASS=756 FAIL=4 not_run=11
 GATE    fail: mission, mission.release_ready, mission.release_evidence

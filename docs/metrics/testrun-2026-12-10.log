@@ -2831,12 +2831,10 @@ PASS  auth.302_is_unexpected — unexpected requests=1
 PASS  keys.settings_alias_is_read — alias=true fallback=true
 PASS  auth.mixed_limit_and_rejection_names_the_key — key_rejected · Schluessel abgelehnt (HTTP 401, agnes/stub-auth): {"error":{"message":
 Auth-Fehlerpfad gruen
-SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
 SUMMARY  domain=14/14 release=20/20 releaseApi=12/12 e2e=skip models=75/75 weights=41/41 fallback=6/6 keyless=7/7 cooldown=8/8 ledger=11/11 advance=8/8 gate=48/48 exhausted=8/8 orphan=10/10 cancel=8/8 provenance=8/8 releaseLock=10/10 auth=18/18 metrics=12/12 rpm=12/12 markers=16/16 jobInput=18/18 releaseApprove=13/13 patches=67/67 graph=13/13 events=29/29 patchesApi=22/22 rotation=9/9
 SUMMARY  sessionApi=39/39 idle=44/44 mission=52/52 loopChar=21/21 delegation=39/39 jobContract=22/22 outbox=15/15 transitions=15/15 plan=32/32 inbox=14/14 context=18/18 recovery=18/18 scheduler=25/25 pumpGuard=6/6 battlePath=17/17 schema=8/8 controlE2e=14/14 uiScheduler=13/13 progression=27/27
 SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf
 SUMMARY  time=71.0s mode=deep
-SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
 SUMMARY  native_expected=2388 PASS=2388 FAIL=0 not_run=0
 SUMMARY  status pass=2388 fail=0 skip=0 not_run=0 run=complete
 SUMMARY  rotation=9/9

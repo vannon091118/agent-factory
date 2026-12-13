@@ -111,6 +111,5 @@ zehn Jobs (orchestrator, 2× department-manager, 3× team-lead, 2× code-searche
 - Kein Test mit abgelehntem Key oder abgeschaltetem Provider: dafür hätte ich `factory/.env`
   oder die Key-Dateien ändern müssen. Das ist hier verboten. Status: **UNVERIFIED**.
 - Keine Freigabe über die Oberfläche erteilt (es gab keinen Antrag). Nur der API-Weg ist belegt.
-- Kein Docker, kein `npm test`, kein `test:deep`.
 - Der Daemon auf 7911 wurde nach der Beobachtung beendet; DB, Logs und Bilder bleiben
   unter `C:\Users\vanno\AppData\Local\Temp\obs3\` bzw. `artifacts/observer3/shots/`.

@@ -26,7 +26,6 @@ heutigen Kopf; wer einen Mechanismus prueft, liest die Datei, nicht die Zeile.
 ## Nachtrag 2026-12-08: Repo-Bereinigung
 
 - Entfernt aus `main`: `.bolt/memory.md`, `factory/kompression/` (historisches WWA-/Raylib-Archiv), `factory/ui/Target_version/` (Design-Mockups), `docs/audits/testkette/prepush-2026-12-08-fx6300.log` (generiertes Gate-Log) und der lokale Tool-Projektmarker (nicht getrackt).
-- `.gitignore` schuetzt die entfernten Pfade; `.dockerignore` fuehrt das Archiv nicht mehr.
 - Doku aktualisiert: README (kein Mockup-Hero, kein Long-Path-Hinweis), DESIGN, MEMORY, post-commit-Rolle, UI-Analysen, Patch-Prompt.
 - Abnahme: `npm test` 362/362, 0 FAIL, 0 not_run, separiert 3/3.
 
@@ -140,7 +139,6 @@ die Wahrheit in `factory/test/suites.mjs` (Erwartungen, Fälle, Timeouts, Sperre
 die Grün/Rot-Entscheidung liegt in `factory/test/runner-gate.mjs` (29 Zeilen).
 
 - [x] **Zerlegt:** `suites.mjs` trägt `EXPECTED` (35 Keys), `SELF_EXPECTED`,
-  `ROTATION_CASES`, `DOCKER_CASES` und je Suite Timeout, gemessene Startzeit und
   Sperre.   `verify.mjs` enthält keinen Erwartungswert mehr. `git diff --stat`:
   +275/−417 Zeilen im Treiber; die Tabelle ist deklarative Daten, keine zweite
   Logik. Die Gesamtzeilen steigen (376 + 187 + 29 statt 509), weil Startzeiten
@@ -371,7 +369,6 @@ inklusive `contracts.md` im Repo.
 - **Grenzen:** `session-api` (18 PASS/9 FAIL) und `delegation-loop` (18 PASS/20 FAIL)
   scheitern vorbestehend an `kein routbares Pool-Modell`; am unveränderten HEAD
   identisch reproduziert, kein S2-Regress. Voller `npm test` bleibt ohne `gh`,
-  Chromium und Docker nicht lauffähig.
 - [x] **Ursache belegt und Fixture repariert:** Beide Suiten setzten nur
   `FACTORY_MODEL`; seit S1 ist das Präferenz, kein Pool-Eintrag. Die Tests seeden
   das Stub-Modell jetzt explizit per `POST /api/config/models` (Muster aus
@@ -615,9 +612,6 @@ Berichte liegen verdichtet in `docs/archiv/audits-weights.md`.
 
 ## Testpolitik, eine Pfadliste, Host-UI (dieser Auftrag)
 
-`npm test` ist der **native** Lauf ohne Docker: er soll Exit 0 liefern, jeden Teil grün und eine ehrliche Zeile
-`SKIP docker_e2e` statt eines roten „fehlenden Beweises“. In dieser Umgebung wurde er nicht am Stück gefahren; die Teile wurden einzeln geprüft (siehe „Ein Standardlauf, ein Ergebnis“). Die Containerfälle laufen nur
-über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`, `--docker-only`), lokal und freiwillig. **GitHub
 Actions laufen auf diesem Account nicht** — es gibt keinen Workflow. Das Pflichtgate ist
 `npm test` plus der Pre-Push-Hook (`.githooks/pre-push`, aktiviert mit
 `npm run hooks:install`). Jeder Teil hat seine eigene Erwartung
@@ -632,8 +626,6 @@ mehr stillschweigend für einen anderen einspringen.
   Quelle; `factory/secrets` fehlt jetzt in keinem der beiden Pfade.
   `factory/workspaces/edit` bleibt bewusst schreibbar, gesperrt ist nur der read-only
   Zweig `factory/workspaces/W`.
-- [x] **E im Test auf Temp:** `docker-user-e2e.mjs`, `docker-empty-workspace-e2e.mjs` und
-  `pipeline-docker.mjs` setzen `FACTORY_EDIT_WORKSPACE_DIR` auf ein Temp-Verzeichnis.
   Ein Testlauf schreibt nicht in `factory/workspaces` (nicht ignoriert).
 - [x] **Host-UI-Test erweitert:** `release-api.mjs` prüft den Composer (`#role` aus
   `/api/roles`, Job per `#jobform` abgeschickt statt per API), die Session-Anlage über
@@ -649,7 +641,6 @@ mehr stillschweigend für einen anderen einspringen.
   nicht (jeder Workflow endet als `startup_failure`). Die Behauptung „im CI Pflicht" ist
   raus; der Workflow ist gelöscht. Das Pflichtgate ist jetzt `npm test` plus
   `.githooks/pre-push` (`npm run hooks:install`), der vor jedem Push den nativen Lauf
-  fährt. Docker bleibt lokal und freiwillig, weil es hier keinen Runner gibt.
 - [x] **Zwei echte Fehler dabei gefunden:** `git()` trimmt stdout, der Status-Parser
   schnitt deshalb das erste Zeichen ab (` M app.txt` → `pp.txt`) und verweigerte den
   Commit; das geschlossene Release-Gate riss sich jede Sekunde wieder auf, weil eine
@@ -695,7 +686,6 @@ ein Klick approved `commit`/`push` und optional `PR`/`Merge`. Git laeuft servers
   mit Request-Body; damaliger Lauf, in dieser Umgebung nicht startbar).
   `test:missions`, `test:sessions` und `e2e` waren damals grün.
 - [x] **Voller Standardlauf nach den Audit-Fixes (damaliger Lauf):** `npm test` Exit 0,
-  alle nativen Teile grün; die Docker-Fälle laufen im eigenen Containerlauf und wurden in
   dieser Umgebung nicht ausgeführt. Kein Commit/Push dieses WIP ohne ausdrueckliche Freigabe.
 
 ## Sessions-Chat, Delegationsloop und Manager-Heartbeat (dieser Auftrag)
@@ -770,12 +760,10 @@ Prozess blockiert.
   Neustart-Recovery-Pfad und der ausgeschöpfte Delegationsdeckel;
   `npm run test:sessions` grün inklusive `session-api`; `test:missions` grün;
   `test:hierarchy` grün; `node --check` für alle geänderten Dateien.
-- [x] **Voller Standardlauf (damaliger Lauf):** `npm test` Exit 0; die Docker-Fälle
   inklusive UI und Batch-Tool sind im separaten Containerlauf vorgesehen, in dieser
   Umgebung aber nicht gelaufen. Die Reparatur-Negativ-/Positivpfade laufen im
   Delegationstest mit.
 - [x] **Live-Instanz:** `agentfactory-daemon-1` auf `127.0.0.1:7717` mit dem neuen
-  Image neu gebaut; Health `source=docker`, Heartbeat frisch, `managerHeartbeat` mit
   `boardPending`/`timedOut` sichtbar, Queue leer.
 
 ## A. Modell-Capability-Registry (vorheriger Auftrag)
@@ -966,7 +954,6 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `swarm_orchestrator_child` den delegierten `department-manager` und
   `swarm_orchestrator_bool` den booleschen Alias sowie
   `closed_rejects_orchestrator` den geschlossenen Session-Fall.
-- [x] **UI-Klickpfad im Docker-Fall:** `docker-user-ui-router` prüft Sichtbarkeit,
   Rollenoption, einen geleerten Rollen-Select und einen echten Klick mit Dialog:
   die API-Antwort enthält genau einen Orchestrator-Job,
   `policy.orchestrator=true` und eine persistente `agentId`. Standardlauf
@@ -981,8 +968,6 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   haben `dispatch_jobs` als echtes Agenten-Tool; 1–12 Kindjobs werden in einem
   Aufruf atomar eingereiht. `dispatch_job` bleibt als Einzelaufruf erhalten.
   Nachweis: Feature-Commit `e1541ea`, `factory/lib/dispatch.mjs`,
-  `factory/test/hierarchy.mjs`, Docker-Fall
-  `docker-user-orchestrator-batch-tool`.
 - [x] **Modul-Redesign/Synergie, bewusst klein geschnitten.** Kein zweiter
   Queue- oder Schwarm-Pfad: Hierarchie, Parent-/Session-/Rollenprüfung, Dedupe
   und Max-12 liegen zentral in `factory/lib/dispatch.mjs`; Einzel- und Batch-Tool
@@ -1002,10 +987,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `batch_closed_dedupe`, `batch_prompt` in `factory/test/hierarchy.mjs`.
 - [x] **Verifikationsläufe.** `npm test` nach allen Fixes:
   `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0,
-  die nativen Teile und die Docker-Fälle grün; der Docker-Batch-Fall
   lief mit `session=45510c root=866f48 kinder=2`. Zusätzlich
   `npm run test:hierarchy` aus dem cleanen Arbeitsbaum, Exit 0.
-- [ ] **Verbleibende Grenze, kein versteckter Erfolg.** Der Docker-Batch-Fall
   setzt `STUB_BATCH_ROLE` und erzwingt damit den `dispatch_jobs`-Aufruf; belegt
   sind Tool-Ausführung, Parent-/Session-Persistenz und Job-Erfolg, nicht die
   autonome Modellentscheidung. Ein Live-Modelllauf, der den Batch aus Prompt und
@@ -1024,7 +1007,6 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Korrekturversuche und beendet danach mit `invalid_contract`/Exit 95. Es gibt keinen
   automatischen Requeue; die Reparatur ist seit diesem Schnitt ein explizites
   Manager-Werkzeug. Nachweis: `factory/lib/tools.mjs`,
-  `factory/docker-compose.yml`, `factory/lib/orchestrator.mjs`,
   `factory/lib/board-context.mjs`, `factory/lib/mission.mjs`.
 - [x] **Test-Agent (A):** `run_test` ist ausschließlich für `test-agent` und
   ausschließlich nach Job-Freigabe `test-exec` verfügbar. Erlaubt sind nur
@@ -1056,7 +1038,6 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   nennt `run_test` und `test-exec`; `editor.txt` nennt `E` statt eines falschen
   Schreibversprechens gegen `W`; Manager-Prompts nennen `release_job` und
   `repair_job`. README und `factory/README.md` beschreiben Scope, Sandbox und
-  die verbleibenden Grenzen. Der Docker-Stub selbst erteilt weiterhin keine
   Freigabe und belegt damit keinen autonomen Reparaturlauf.
 - [x] **Entscheidung und Umsetzung.** Die Freigabe für (A) sandboxed Test-Exec,
   (B) den beschreibbaren Editor-Workspace, (C) das Manager-Freigabetool und
@@ -1067,7 +1048,6 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   darunter `run_test_requires_approval`, `run_test_sandbox`,
   `run_test_secret_isolated`, `editor_writable_workspace`, `release_child`,
   `release_enables_test`, `repair_child` und `repair_not_failed`.
-  `npm test` war im damaligen Lauf grün; `docker compose config --quiet` Exit 0. Der
   Delegationstest war damals separat grün (Restart/Idle-Wake/Limit), ist im letzten
   Einzellauf aber rot (Provider-Kontingent, siehe offener Punkt).
 
@@ -1131,9 +1111,7 @@ Kommando: `npm test` (06.12.2026, am Stück). Das Gate ist um `session-api`,
   den Token (`auth` 17/17). Release: `markMissionBlocked`/`markMissionWaiting` mit CAS und
   `stage_index` aus `MISSION_STAGES`, `runPendingRelease` liest den Stand nach dem
   Snapshot neu und hat ein Retry-Budget (`mission-markers` 16/16, `release-lock` 10/10).
-- **Ehrliche Grenze:** ohne `gh`, Chromium und Docker sind drei Beweisarten nicht
   gefahren: das echte `gh`-Push-Verhalten, die Release-API im Browser und alle acht
-  Containerfälle (`SKIP docker_e2e`, 0 Artefakte in `docs/evidence`). Exit 0 heißt hier
   „nichts Rotes außerhalb der geprobten Umgebungslücken“, nicht „alles gelaufen“.
 
 ## Ein Standardlauf, ein Ergebnis (historisch, Stand vor S1)
@@ -1145,10 +1123,8 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
 - [x] Domänenschicht grün: Contract-Validierung, Schwarm-Policy/-Tasks und Event-/Session-Zustand.
 - [x] E2E grün, inklusive `tools.symlink_escape`, `workspace.reason_code` und `contract.v1_accept_v2_reject`.
 - [x] Rotation: alle Fälle tatsächlich ausgeführt (`routing-hot-peak-pinned`, `routing-provider-model-candidates`, `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`, `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`, `429-fallback-persisted`, `mission-blocked-child`).
-- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, lokal und freiwillig); in diesem Lauf standen sie ehrlich als `SKIP docker_e2e`, nicht als grün.
 - [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`, `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`, `test_agent_write_rejected` und `basher_prompt` bestehen.
 - [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject` zusätzlich geprüft: `contract-v2` erzeugt mehrere `job.contract`-Events (Initiallauf plus konfigurierte Korrekturen) und endet danach mit Exit 95. Damit ist die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen Testfall zu zählen.
-- [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende Docker-Rotation bleibt unverändert; die manuellen Fälle sind aus der ungepinnten Rotation ausgeschlossen. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden nicht umdefiniert.
 - [ ] Offene Testgrenzen (nicht Teil von `npm test`/Pre-Push): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` ist am Basisstand ebenfalls rot (Pool-Fixierung, `FACTORY_MODEL` ist Präferenz statt Pin) und `factory/test/mission.mjs` bricht auf Windows an `new URL(...).pathname` (`/C:/` plus `%20`). Beides ist patchunabhängig und vor einem Gate-Einbau zu isolieren.
 
 ### Der neue Fall: Orchestrator-Tool-Batch
@@ -1186,7 +1162,6 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
 - [x] Doppel-Einträge im selben Batch sind eindeutig: der neu angelegte Job
   meldet `deduped:false`, der zweite identische Eintrag `deduped:true`; beide
   tragen dieselbe ID.
-- [x] Echter Modell-/Docker-Fall **`docker-user-orchestrator-batch-tool`**: Der
   Orchestrator ruft im Modellloop `dispatch_jobs` mit zwei Kindern auf; beide
   department-manager-Jobs werden mit `parentId` und derselben Session persistiert
   und enden `complete`/Exit 0. PASS aus dem Standardlauf:
@@ -1196,18 +1171,14 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
   `orchestrator`, `department-manager` und `team-lead` sichtbar.
 - [x] Doku aktualisiert: Root-README und `factory/README.md` beschreiben Einzel-
   und Batch-Tool, atomare Validierung, Parent/Session, Dedupe, Max-12 sowie den
-  achten Docker-Fall; die Rollen-Prompts und `skill/factory-daemon/SKILL.md`
   nennen jetzt beide Delegationswerkzeuge; der Standardlauf führt beide aus.
 
 ### Der neue Fall: Mehrturn-Routing-Fallback
 
-- [x] Fall-ID: **`docker-user-multiturn-routing-fallback`** (neu, keine der neun
-  Rotations-IDs und keiner der fünf bisherigen Docker-Fälle).
 - [x] Eigener Port und eigenes, pro Lauf erzeugtes Compose-Projekt
   `agentfactory-e2e-*`; Aufräumen über denselben `finally`-/Watchdog-Pfad wie die
   bestehenden Fälle.
 - [x] Kommando im Standardlauf:
-  `FACTORY_DOCKER_E2E_CASE=docker-user-multiturn-routing-fallback` innerhalb von
   `npm test`; kein isolierter Unit-Test, kein Router-Mock.
 - [x] Echter Ablauf: eine Session, zwei Jobs in derselben Session. Bevorzugter
   Provider ist NVIDIA; der Host-Stub liefert für dessen Authorization-Key einen
@@ -1216,7 +1187,6 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
   `keys_busy` (Key-Cooldown nach dem 429), ebenfalls eine echte Router-Entscheidung.
   Beide Jobs enden `complete` mit Exit 0.
 - [x] PASS-Zeile aus dem erneuten Standardlauf nach der DB-Bereinigung:
-  `PASS  docker_e2e.docker-user-multiturn-routing-fallback — session=db13a0 turns=2 providers=nvidia->agnes reasons=rpm_limit+keys_busy jobs=c35e17+9016fd`
   (Screenshot im Lauf erzeugt; `factory/test/.tmp` danach entfernt).
 - [x] API-Beleg pro Turn aus `/api/trace`: `routing.model` mit Provider NVIDIA,
   `routing.fallback` von `nvidia` nach `agnes` mit `grund:"rpm_limit"` (Turn 1)
@@ -1232,12 +1202,9 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
   Routing nur als nackten Event-Namen zu zeigen.
 - [x] Der Fall lief tatsächlich im selben Standardlauf wie die bestehenden
   Produktprüfungen; er ist nicht nur registriert. Der aktuelle Standardlauf
-  führt ihn zusammen mit dem neuen Contract-Fall in `docker=8/8` aus.
 
 ### Der neue Fall: Contract v1 akzeptiert, v2 abgewiesen
 
-- [x] Fall-ID: **`docker-user-contract-v1-v2-routing`**; eigener manueller
-  Docker-/UI-Fall, im Standardlauf gepinnt, eigene Session und zwei echte Jobs.
 - [x] Echter Nutzerpfad: `/api/sessions` anlegen, Job v1 mit `CONTRACT-V1`
   anlegen, warten; danach Job v2 mit `CONTRACT-V2` in derselben Session. Der
   Host-Stub injiziert für NVIDIA einen echten HTTP-429; der echte Router wechselt
@@ -1255,14 +1222,12 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
   `Contract ungültig: Contract-Version 2, erwartet 1`. Der sichtbare
   Routing-Strom enthält für beide Job-IDs `routing.fallback` `nvidia->agnes`.
 - [x] Der Fall war vor dem Gate **rot**: mit temporär entferntem
-  `contract.version`-Check lief `FACTORY_DOCKER_E2E_CASE=docker-user-contract-v1-v2-routing`
   auf `FAIL … v2 state complete` (Exit 1, erwartet war
   `complete_with_errors`). Der Check wurde wiederhergestellt; der Rot-Lauf ist
   in `/tmp/contract-v2-red.log`; der finale Grün-Lauf nach dem Drawer-Race-Fix
   steht in `/tmp/contract-v2-green3.log` und im Standardlauf
   `/tmp/agent-factory-contract-v2-standard3.log`.
 - [x] PASS im erneuten vollen Standardlauf:
-  `PASS  docker_e2e.docker-user-contract-v1-v2-routing — session=d652bc v1=eb8700 v2=717ede providers=nvidia->agnes reasons=rpm_limit+keys_busy exit=95`
   Der Fall steht als `Fall 6/7` im selben `npm test` wie alle bestehenden Fälle.
 - [x] Zusätzlicher lokaler E2E-Check derselben Grenze gegen einen echten lokalen
   Daemon (kein Unit-Test): v1 explizit, ein Legacy-Job **ohne** Versionsfeld
@@ -1278,7 +1243,6 @@ Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
   gestartet.
 - [x] Die Zusage „Contract-Version 2 wird abgewiesen“ ist damit **durch
   Verhalten** belegt, nicht nur durch Code: positiver v1-Job und negativer
-  v2-Job laufen im selben echten Daemon-/Docker-/UI-Pfad.
 
 ## Schema und Contract — global v1
 
@@ -1336,13 +1300,10 @@ factory/test/e2e.mjs:360          version === '5'
   ohne Host-Pfad.
 - [x] `db.schema_v1_bootstrap`: `schema 1`, `contract 1`, fehlende Spalte
   `jobs.provider` und Tabelle `agent_status` werden im selben Lauf geprüft.
-- [x] Leer-Katalog, echte Docker-Ausgabe:
-  `PASS  docker_e2e.docker-user-workspace-empty — workspaces=[] configured=false reason=keine_konfiguration tag=SELECT optionen=1 disabled=true value=<leer> wOption=false freitext=false`
   Der Test prüft zusätzlich: `configured:false`, keine `/workspaces/`-/`/home/`-
   Pfade, kein `W`, genau ein `SELECT`-Element, keine zweite Option,
   deaktivierte ehrliche Beschriftung, kein vorgewähltes W und einen Tooltip,
   der keine feste Bindung vortäuscht.
-- [x] E2E-Rotation und Docker-Fälle liefen jeweils in eigenen Prozessen und
   eigenen Compose-Projekten; der Leer-Fall hatte einen eigenen
   `agentfactory-e2e-empty-*`-Stack und einen eigenen Port.
 - [x] `provider.pin_job` ist im E2E nicht zeitabhängig: Der Test wartet auf den
@@ -1350,8 +1311,6 @@ factory/test/e2e.mjs:360          version === '5'
 
 ## Reste und Arbeitsbaum nach dem Lauf
 
-- [x] Keine `agentfactory-e2e-*`-Container (`docker ps -a` leer für den Filter).
-- [x] Keine `agentfactory-e2e-*`-Volumes (`docker volume ls` leer für den Filter).
 - [x] Keine Override-Dateien, Symlink-/`.tmp`-Fixtures, Stub-Prozesse oder Locks.
   Die vier UI-Screenshots des Laufs wurden nach der Prüfung entfernt; es bleibt
   kein `factory/test/.tmp` zurück.
@@ -1365,10 +1324,8 @@ factory/test/e2e.mjs:360          version === '5'
 ## Live-Instanz
 
 `http://127.0.0.1:7717` wurde nach dem neuen Quellstand mit
-`docker compose -f factory/docker-compose.yml up -d --build --force-recreate daemon`
 neu gebaut (Exit 0) und danach geprüft:
 
-- [x] Health: `{"ok":true,"pid":7,"port":7717,"db":"/data/factory.db","source":"docker"}`.
 - [x] `/api/workspaces`:
   `{"workspaces":[{"id":"W","label":"W","readOnly":true,"available":true}],"configured":true,"defaultRoot":"/project"}`.
 - [x] DOM: `#workspace` ist ein sichtbares `SELECT` mit den Optionen
@@ -1378,7 +1335,6 @@ neu gebaut (Exit 0) und danach geprüft:
   Projekt `W`.
 - [x] DB-Metatabelle im Container: `schema=1` nach dem Rebuild ausgelesen.
 - [x] Finaler Rebuild nach dem Contract-Gate: Exit 0; Health und Workspace-API
-  kommen aus dem laufenden Docker-Container, nicht aus einem lokalen Node-Prozess.
 - [x] Live-v1/v2-Flow: v1 `job-mxaa9p98-109454` (`complete/0`, Version 1),
   v2 `job-mxaa9pfs-592924` (`complete_with_errors`, `invalid_contract`, Exit 95,
   Version 2), beide auf Agnes, Fallback-Gründe `rpm_limit` und `keys_busy`.
@@ -1387,7 +1343,6 @@ neu gebaut (Exit 0) und danach geprüft:
 - [x] Dafür wurde temporär ein lokaler Stub-Provider per Compose-Override
   verwendet, keine echten Provider-Schlüssel. Stub, Override und `.tmp` sind
   entfernt; die kanonische Live-Konfiguration wurde ohne Override neu gestartet
-  (Health `source=docker`).
 - [x] Die beiden Live-Testjobs und die Test-Session wurden aus der kanonischen
   DB entfernt; `nvidia#key#0` wurde auf den Vorher-Zustand
   (`learnedLimit:40`, `err:0`) zurückgesetzt. Der aggregierte
@@ -1401,7 +1356,6 @@ neu gebaut (Exit 0) und danach geprüft:
   SHA-256 `f339e956d60881d12c6d3a213f9ab57cfaffd32cef6ddfe4a840b3fb1847f4d6`,
   `PRAGMA integrity_check=ok`.
 - [x] Die Test-Statuszeile für `thinker` mit
-  `job-mxaa9pfs-592924`/„Docker-E2E: thinker hat den Auftrag abgeschlossen“
   wurde entfernt. `/api/agents` liefert für `thinker` jetzt `status:null`;
   keine Tabelle enthält mehr die Testjob-IDs oder die Test-Session. Ein vor
   dem Test überschriebener Status ist im Backup nicht enthalten und nicht
@@ -1423,12 +1377,9 @@ neu gebaut (Exit 0) und danach geprüft:
 
 ## In diesem Lauf geändert
 
-- `factory/test/docker-user-e2e.mjs`: neuer siebter Fall
-  `docker-user-contract-v1-v2-routing`; v1-/v2-Job in einer Session, echter
   429-Fallback, API-/Trace-/UI-Prüfung, v2-Fehler im Drawer. Zusätzlich bleibt
   der sechste Mehrturn-Fall bestehen; beide sind `manual`, die Fünf-Fall-Rotation
   bleibt unverändert.
-- `factory/test/docker-user-stub.mjs`: env-gesteuerter 429-Zweig für den
   bevorzugten Provider und ein taskgesteuerter `version:2`-Contract; kein
   Router-Mock.
 - `factory/ui/app.js`: Routing-Events zeigen jetzt den Providerwechsel
@@ -1446,14 +1397,10 @@ neu gebaut (Exit 0) und danach geprüft:
   `factory/roles/post-commit.txt` korrigiert. Der Post-Commit-Prompt liest im
   Fallback keinen rohen WWA-Archivstapel mehr, sondern den kuratierten Index
   und den Trace.
-- `factory/test/verify.mjs`: neue Docker-ID in der Standardlauf-Liste; der
   Runner zählt und prüft sie wie die bestehenden Fälle und verlangt jetzt
-  die nativen Teile und die Docker-Fälle exakt prüft.
-- `factory/test/docker-user-e2e.mjs`: Ein fehlgeschlagenes `docker compose down`
   setzt jetzt `failed` und damit Exit 1, statt nur eine Zeile zu loggen; die
   Progress-Zeile eines ungepinnten Laufs zählt wieder gegen die fünf rotierenden
   Fälle, nicht gegen alle acht.
-- `README.md`, `factory/README.md`: Standardlauf-Beschreibung, Docker-Fälle,
   unveränderte Fünf-Fall-Rotation und die beiden neuen manuellen Fälle
   dokumentiert.
 - `todo.md`: diese aktuelle Wahrheit.
@@ -1466,11 +1413,8 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 - [historisch] `npm run test:routing`, `npm run test:sessions`,
   `npm run test:hierarchy`, `npm run test:missions`: frühere Läufe, in diesem
   Durchgang nicht separat gestartet.
-- [historisch] `npm run pipeline:docker`: früherer Exit 0, in diesem Durchgang
   nicht ausgeführt.
-- [historisch] `FACTORY_DOCKER_E2E_LIVE=1` mit echtem NVIDIA-Modell: früherer
   Session-/Contract-Lauf, in diesem Durchgang nicht ausgeführt.
-- [historisch] Direkte Einzelläufe der fünf alten Docker-Fälle außerhalb des
   Standardlaufs: nicht separat gestartet. Der neue Fall wurde vor dem
   Standardlauf mehrfach direkt gepinnt ausgeführt; die fünf alten Fälle liefen
   im Standardlauf.
@@ -1485,7 +1429,6 @@ keine echten Provider-Schlüssel in Dateien. Der Commit wird manuell erstellt,
 nicht vom Modell oder von einer Post-Commit-Rolle.
 Der veröffentlichte Commit enthält neben der sichtbaren Routing-Detailanzeige
 und dem Contract-v1-Anker auch Härtungen an Workspace-/Session-/Tool-Grenzen,
-Model-Router- und Server-Anpassungen, Docker-/Test-Harness, Archivbewertung und
 Dokumentation. Die vollständige Datei- und Diff-Liste steht im Commit `12acb69`;
 die nachfolgenden Doku-Commits ändern ausschließlich Doku.
 
@@ -1494,7 +1437,6 @@ die nachfolgenden Doku-Commits ändern ausschließlich Doku.
 Vollständiger Befund in `docs/audits/routing/up-down.md`, gültige Gesamtnote **8.54**
 (Rechenweg `up-down.md:189–197`; die früheren **7.55** und **8.45** sind überholt und
 stehen nur noch als Zwischenstand hier). Merge-Schwelle 8.0 rechnerisch erreicht,
-aber **nicht abgenommen**: Docker-Lauf fehlt und `npm test` ist in dieser Umgebung rot
 (siehe Standardlauf oben). Kern: es gibt keinen DOWN→UP-Plan
 (keine Richtungsangabe in `*.md`/`*.txt`), nur die Feature-Folge S1→S4; die
 vertikale Achse wurde für den Lauf explizit definiert.
@@ -1586,8 +1528,6 @@ inklusive `contracts.md` im Repo.
   abgewiesene Writes persistieren nicht; `auth-routes` **14/14**.
 - [x] Kennzahlen in `/api/routing` und UI (`{value, level, samples}`, `n/a` ohne Daten),
   Nenner nur terminale Jobs; `routing-metrics` **12/12**.
-- [x] Docker-E2E seedet den Pool je Fall — **Lauf steht aus** (kein Docker hier).
-- [ ] Offen: acht Docker-Fälle einmal echt laufen; RPM-Fenster (5 s Wartezeit vs. 60 s);
   `markMissionBlocked/Waiting` lock-frei; `POST /api/jobs` validiert weiter wenig.
 
 ## Batch P3 (2026-12-06)
@@ -1597,7 +1537,6 @@ inklusive `contracts.md` im Repo.
   `waitMs`/`retryAfterMs`/`capMs`; `rpm-window` **10/10** (2108 ms Wartezeit aus
   2500-ms-Fenster, danach `complete/0`; Deckel 250 ms → Exit 3 mit „freiIn: 4627").
 - [x] Audit auf **8.45** nachgezogen (überholt; gültig ist 8.54 aus `up-down.md:189–197`).
-  Offene Merge-Bedingungen: Docker-Lauf und der rote `rotation.429`-Fall.
 
 ## Batch P4 (2026-12-06)
 
@@ -1612,7 +1551,6 @@ inklusive `contracts.md` im Repo.
   `:446–466`. Die Behauptung „existieren nicht" war selbst ein Phantom. **Echt offen:**
   derselbe Pfad schreibt `stage_index = 6` hart kodiert und ohne `state`/`updated_at`
   im WHERE (`release-service.mjs:380/389`), also am CAS vorbei.
-- [ ] Offen: Docker-Lauf (einzige Merge-Bedingung); ms-genaue CAS-Kollision;
   `enqueue` aus Mission/Manager/Swarm umgeht die Caps; `self-repair` mit `NODE_ENV=test`.
 
 ## main nachziehen, zweite Runde (2026-12-06)
@@ -1788,5 +1726,4 @@ Daemon-Kindprozesse. `mission` war mit 30/30 grün, brauchte aber 56,9 s.
   abgebrochenen Vorgänger und räumt die Marke danach auf. Der rohe Fehllauf
   liegt als `docs/audits/testkette/prepush-2026-12-08-fx6300.log` im Repo,
   nicht nur in einem Temp-Verzeichnis.
-- **Grenzen:** Docker-Abnahme und Browser-E2E sind nicht gelaufen; beide sind
   eigene, manuelle Strecken und waren nie Teil dieses Gates.

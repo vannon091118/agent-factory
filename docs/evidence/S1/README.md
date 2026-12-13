@@ -64,8 +64,6 @@ Providerliste, die den nächsten Kandidaten bestimmt.
 - **Fixture-Keys.** Die verwendeten Keys sind Testwerte; es sind keine echten Secrets in
   diesem Ordner (geprüft per `grep` auf Key-Muster, Authorization-Header werden nicht
   protokolliert).
-- **Kein voller `npm test`.** Release-Teile brauchen `gh` und Chromium; die Docker-Fälle
-  brauchen Docker. `session-api` und `delegation-loop` scheitern am **unveränderten**
   `HEAD` identisch (`kein routbares Pool-Modell`, leerer Fixture-Pool) — vor S1 geprüft
   durch Zurückspielen der Datei aus `HEAD`; sie sind kein Regress dieses Schnitts.
 - **Gewichtssemantik unverändert.** S1 ändert nur, wer die Rangfolge konsumiert;

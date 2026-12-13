@@ -169,9 +169,8 @@ in einem eigenen Baum (Git-Worktree) mit eigener Datenbank
 (`factory/data/stores/<id>/factory.db`); der Originalcode wird nie direkt
 angefasst. Änderungen entstehen als Patches und werden nur mit Freigabe
 übernommen — automatisch bei definiertem Schreibrecht im Workspace oder
-per expliziter Freigabe des Nutzers (Opt-in). Der optionale Container
-(`docker-compose.yml`) ist Verpackung für den Daemon, nicht der Arbeitsweg;
-Einzelheiten stehen in der Systembeschreibung (Abschnitt „Starten“).
+per expliziter Freigabe des Nutzers (Opt-in). Einzelheiten stehen in der
+Systembeschreibung (Abschnitt „Starten“).
 
 ## Exit-Codes der Jobs
 

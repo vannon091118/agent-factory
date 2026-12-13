@@ -45,8 +45,7 @@ im Gate.
 | **E5 · Arbeitsstände** | persistente Projektion für Arbeitsstände, adaptive Kompression | Wiederherstellungsprobe nach Neustart |
 
 E1 ist der aktuelle Anker, weil ein rotes Tiefen-Gate jede weitere Etappe zu
-einer Behauptung macht. Docker ist eine optionale Betriebsart: kein Gate und
-keine Etappen-Abnahme verlangt einen Containerlauf.
+einer Behauptung macht.
 
 ### Ist-Stand am 13.12.2026
 
@@ -74,8 +73,6 @@ zweite Zahlenfassung.
 - Hierarchische Delegation mit persistierten Jobs, Contracts und Evidenz.
 - Adaptives Routing über mehrere Provider und getrennte Key-Pools.
 - Nachvollziehbare Struktur: Architektur-Anker, Zahlen-CSV, lokales Gate.
-- Docker als optionale Betriebsart; Containerfälle laufen nur auf ausdrückliche
-  Anforderung und sind kein Abnahmekriterium.
 - Eine Dokumentation, die den Ist-Zustand beschreibt und offene Arbeit ehrlich
   als offen führt.
 

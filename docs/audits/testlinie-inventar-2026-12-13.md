@@ -62,7 +62,6 @@ Dateien: 179 · gefahren: 36 · Suiten ohne Einstieg: 1 · Hilfsmodule: 21 · mi
 | `catch-hygiene.mjs` | suite:catchHygiene | Standard | 3 | 3 | 1076 ms | 6 | Abnahme: kein stilles `catch {}` ohne Grund. |
 | `catch-logs.mjs` | suite:catchLogs | Standard | 3 | 3 | 4741 ms | 1 | Drei Stellen fingen Fehler und taten nichts. Ein Kommentar ist kein Beleg: |
 | `checks.mjs` | Hilfsmodul | — | — | — | — | 0 | Pflichtfaelle je Suite. Geschrieben von `npm run checks:record` aus einem |
-| `cleanup-watch.mjs` | Hilfsmodul | — | — | — | — | 0 | Notfall-Cleanup fuer den Docker-E2E. Wird detached gestartet, damit auch ein |
 | `context-compression.mjs` | suite:compression, script:test:compression | Tiefe | 18 | — | — | 4 | Kontextkompression: Schalter 0/1, drei Ebenen, Buchhaltung und die Bindung |
 | `context-gamma-guard.mjs` | suite:contextGammaGuard | Standard | 8 | 8 | 4814 ms | 4 | Abnahme: Positions- und Formatsignal sind nur dann eine Messung, wenn jedes |
 | `context-gamma.mjs` | suite:contextGamma | Tiefe | 29 | — | — | 8 | Abnahme der messbaren Kontextguete: Position und Formatflags kritischer |
@@ -80,9 +79,6 @@ Dateien: 179 · gefahren: 36 · Suiten ohne Einstieg: 1 · Hilfsmodule: 21 · mi
 | `demo.mjs` | script:demo | Tiefe | — | — | — | 0 | Kein Runner-Fall: Demo-Seeder ohne PASS/FAIL-Vertrag. Er startet eine |
 | `dice-mission.mjs` | Hilfsmodul | — | — | — | — | 0 | Ein echter Auftrag durch die Missionsstrecke: der Agent baut ein Wuerfelspiel. |
 | `dice-shots.mjs` | Hilfsmodul | — | — | — | — | 0 | Beweis am laufenden Spiel: echte Chromium-Instanz, zwei Breiten, Konsole. |
-| `docker-empty-workspace-e2e.mjs` | docker-empty, script:test:docker:empty | Tiefe | — | — | — | 0 | Echter Server-/UI-Test ohne Workspace-Registry: eigener, frisch gestarteter |
-| `docker-user-e2e.mjs` | docker, script:test:docker | Tiefe | — | — | — | 2 | E2E wie ein Nutzer: echter Docker-Container, echter HTTP-Server, echte UI- |
-| `docker-user-stub.mjs` | Hilfsmodul | — | — | — | — | 0 | OpenAI-kompatibler Stub fuer den Docker-E2E-Lauf. Er laeuft auf dem Host und |
 | `docs-architektur.mjs` | script:test:docs | Tiefe | — | — | — | 0 | Anker-Check fuer docs/ARCHITEKTUR.md. Das Dokument ist eine Landkarte, kein |
 | `docs-kanon.mjs` | script:test:docs | Tiefe | — | — | — | 4 | Kanonischer Doku-Check. Die Architektur-Anker pruefen den Code gegen die |
 | `docs-metrics.mjs` | script:test:docs, script:docs:metrics | Tiefe | — | — | — | 0 | Eine Quelle fuer die aktuellen Messzahlen der Testkette. |
@@ -143,7 +139,6 @@ Dateien: 179 · gefahren: 36 · Suiten ohne Einstieg: 1 · Hilfsmodule: 21 · mi
 | `patches.mjs` | suite:patches, script:test:patches | Tiefe | 67 | — | — | 6 | Vertrag der atomaren Patch-Schnittstelle. Kein Netz, kein Provider, kein |
 | `paths-guard.mjs` | suite:pathsGuard, script:test:paths | Standard | 21 | 21 | 1228 ms | 2 | Die Pfadlisten sind die gemeinsame Wahrheit fuer Tool-Guard und Test-Kopie. |
 | `performance.mjs` | suite:performance, script:test:performance | Standard | 9 | 9 | 1012 ms | 2 | Abnahme des Performance-Wächters: Hardware-Erkennung, Startstufe, manuelles |
-| `pipeline-docker.mjs` | script:pipeline:docker | Tiefe | — | — | — | 0 | Nicht im Runner: braucht Docker. Ohne Binary endet `spawnSync docker` mit |
 | `plan-lifecycle.mjs` | suite:plan | Tiefe | — | — | — | 10 | Planobjekt (B1): persistieren, validieren, revisionieren, rekonstruieren. |
 | `pool-ui.mjs` | suite:poolUi, script:test:pool-ui | Tiefe | — | — | — | 0 | Pool-Zeile im Modelle-Drawer: leer und gefuellt dieselbe Aussage wie die API. |
 | `portraits.mjs` | suite:portraits, script:test:portraits | Standard | 36 | 36 | 1567 ms | 9 | Prueft den Portrait-Pool, nicht die Bilder selbst: Abdeckung der Rollen, |
@@ -219,7 +214,6 @@ Dateien: 179 · gefahren: 36 · Suiten ohne Einstieg: 1 · Hilfsmodule: 21 · mi
 | `ui-polish-audit.mjs` | Hilfsmodul | — | — | — | — | 3 | UI-Politur-Messung: belegt, was die Optik-Audits behaupten. |
 | `ui-polish-seed.mjs` | Hilfsmodul | — | — | — | — | 0 | Pruefstand-Daten fuer die UI-Messung. Kein Produktpfad, kein Demo-Modus: |
 | `ui-scheduler.mjs` | suite:uiScheduler | Tiefe | — | — | — | 4 | P3-Abnahme: Zentraler Animation Scheduler (Ereignisklassen, Choreografien, |
-| `verify.mjs` | script:test, script:test:native, script:test:deep, script:test:separated, script:test:scope, script:test:scope:auto, script:test:deep:e2e, script:test:docker:all, script:test:docker:only | Tiefe | — | — | — | 7 | Standard-Verifikation (nativ): die Kette steht in `suites.mjs`, dieser Treiber |
 | `weights-decay.mjs` | suite:weightsDecay, script:test:weights:decay | Standard | 16 | 16 | 1068 ms | 1 | Entscheidung statt halber Gap-Notiz: der Notiz-Decay ist ein Lese-Rang |
 | `weights.mjs` | suite:weights, script:test:weights | Standard | 46 | 46 | 1252 ms | 9 | Gewichtsabnahme ohne Provider, DB oder Netz: Skalen, Normalisierung, |
 | `workspace-registry.mjs` | suite:workspaceRegistry, script:test:workspaces | Tiefe | — | — | — | 0 | Workspace-Registry: Env-Eintraege bleiben unveraenderlich, UI-Eintraege |

@@ -710,8 +710,6 @@ ausdrücklich nicht als Fakt geführt:
   Ein vollständiger Klick-Durchlauf (Drawer, Release-Fenster, Level-Popup) und
   ein echter Level-Aufstieg fehlen weiterhin; der DOM-Shim des klassischen
   Drawers ist mit dem Klassiker entfallen.
-- **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
-  `empty=skip`, acht Fälle ohne Artefakt.
 - **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep` mit
 eingerichteter Umgebung `release 20/20` und `releaseApi 12/12`, dazu
 `responsive 11/11`, `releaseLock 10/10` und `poolUi 3/3`. Die Werkzeuge liegen

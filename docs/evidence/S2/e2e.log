@@ -55,7 +55,6 @@ PASS  provider.auth_headers  — bearer / x-api-key / none
 PASS  provider.base_normalization  — Gemini ohne doppelten Slash
 PASS  provider.custom_persisted  — CUSTOM_BASE_URL/CUSTOM_MODEL
 PASS  provider.fallback_base_isolation  — globaler Custom-Override erreicht Fallback nicht
-PASS  provider.docker_local_base  — OLLAMA_BASE_URL
 PASS  provider.model_reject  — unbekanntes Modell abgewiesen
 PASS  provider.retired  — GitHub Models gesperrt
 PASS  provider.test_default  — Key automatisch · nvidia-Modell

@@ -55,8 +55,7 @@ von Hand.
   (`warm`, `kante`, `flach`, `signal`, `tinte`, `moor`, `nacht`) im
   Umschalter mit Persistenz, Factory-Symbol als Browser-Favicon.
 - **Hygiene:** Repo privat; Lizenztext zuerst (GitHub erkennt die AGPL
-  wieder); Docker nur noch optionale Verpackung — kanonisch ist die
-  Workspace-Sandbox mit Patch-System; Todo-Kopf neu vermessen;
+  wieder); kanonisch ist die Workspace-Sandbox mit Patch-System; Todo-Kopf neu vermessen;
   Anker-Sweep über beide Dokumente; Fixture-Daemons erben keine Live-Keys.
 
 ## 0.0.18 — 2026-12-13 — Release: sechzehn Zwischenschnitte werden ein Anker

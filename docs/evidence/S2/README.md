@@ -32,7 +32,6 @@ angefasst; diese README steht nicht in der Pruefsummenliste.
   (echte 429, Latenz, Tageslimits) ist damit nicht belegt.
 - `session-api` und `delegation-loop` bleiben rot; der Grund ist älter als S1/S2 und
   in `docs/audits/routing/S2.md` als Abnahmeauftrag 4 geführt.
-- Voller `npm test` ist ohne `gh`, Chromium und Docker nicht lauffähig; geprüft ist die
   oben genannte Teilmenge, nicht der Gesamtläufer.
 - Keylose Provider werden nicht auf Erreichbarkeit geprüft (kein Health-Gate); ein toter
   lokaler Port kostet genau einen Versuch, dann greift die Rangfolge.
