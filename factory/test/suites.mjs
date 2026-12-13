@@ -192,7 +192,10 @@ export const EXPECTED = {
   // wie bei jeder Suite mit dieser Fusszeile (`contextGamma` 29+1,
   // `skillQuality` 21+1). Die alte 49 war die Zahl der Pruefungen, nicht die
   // gezaehlte Zahl der Zeilen.
-  skills: 50,
+  // 50 + 2: `safeParse` hat eine Fassung (Identitaet der Exporte aus
+  // `skills/shared.mjs` und `progression/rules.mjs`) und gibt einen
+  // uebergebenen Fallback zurueck, statt `{}` zu erzwingen.
+  skills: 52,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,

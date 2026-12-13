@@ -41,6 +41,14 @@ export function matchesKeyword(text, keyword) {
   return short && keywordPattern(key.toUpperCase(), { exact: true, ignoreCase: false }).test(haystack)
 }
 
+// JSON aus einer Textspalte lesen, bei jedem Fehler derselbe Fallback. Diese
+// Fassung ist die einzige im Baum: `progression/rules.mjs` und
+// `forum/scribe.mjs` importieren sie, statt eine zweite zu fuehren. Sie steht
+// hier und nicht in einem eigenen Modul, weil jede neue Datei unter
+// `factory/lib/**` die Modulzahl im Architektur-Anker verschiebt — ein Umbau
+// der Ablage ist kein Grund, ein Gate nachzuziehen. Der Fallback ist ein
+// Parameter, kein festes `{}`: eine Stelle, die `null` erwartet, bekommt
+// `null` und nicht stillschweigend ein leeres Objekt.
 export function safeParse(raw, fallback = {}) {
   try {
     const parsed = JSON.parse(raw)

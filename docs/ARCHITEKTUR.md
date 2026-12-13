@@ -209,7 +209,7 @@ Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
 | `factory/lib/session/digest.mjs` | 164 | Digest mit Drop-Marker, Trace-Payload, Rebudgetierung |
 | `factory/lib/session/messages.mjs` | 37 | Direktkanal: Nachricht anhaengen und lesen |
 | `factory/lib/progression.mjs` | 16 | Fassade: 8 Exporte, keine Koerper |
-| `factory/lib/progression/rules.mjs` | 89 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
+| `factory/lib/progression/rules.mjs` | 86 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
 | `factory/lib/progression/ledger.mjs` | 261 | `syncProgression` und Levelaufstiege (einziger Ledger-Schreiber) |
 | `factory/lib/progression/snapshot.mjs` | 176 | Sicht je Rolle und Agent, `agentProgression` |
 | `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |

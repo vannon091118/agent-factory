@@ -15,6 +15,10 @@ import { trace } from '../trace.mjs'
 import { registerHandler } from '../events/dispatcher.mjs'
 import { composePost } from './voice.mjs'
 import { jobSucceeded } from '../job-ledger.mjs'
+// Dieselbe JSON-Fassung wie im Rest des Baums, mit `{}` als Fallback an dieser
+// Stelle: vorher stand hier eine dritte Kopie, die einen uebergebenen Fallback
+// ignoriert haette.
+import { safeParse } from '../skills/shared.mjs'
 
 export const FORUM_EVENT_TYPES = Object.freeze([
   'job.end',
@@ -342,15 +346,6 @@ const toPost = (row) => ({
   refs: { jobId: row.job_id || null, missionId: row.mission_id || null, stage: row.stage || null, rivalId: row.rival_id || null },
   meta: safeParse(row.meta),
 })
-
-function safeParse(raw) {
-  try {
-    const parsed = JSON.parse(raw || '{}')
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
 
 // Lesepfad fuer die UI. Neueste zuerst, gedeckelt, mit Cursor.
 export function forumChronology({ limit = DEFAULT_POSTS, cursor = null, actorId = null } = {}) {
