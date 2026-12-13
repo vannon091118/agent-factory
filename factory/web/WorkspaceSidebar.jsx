@@ -4,10 +4,7 @@ import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
 import { WorkspaceAdd } from './WorkspaceAdd.jsx'
 import { usePendingDelete } from './usePendingDelete.jsx'
-import { connectionLabel, truncationLabel } from './panel-logic.js'
-
-const PROJECT_CAP = 6
-const ACTIVE_CAP = 8
+import { connectionLabel } from './panel-logic.js'
 
 function droppedFolderPath(event) {
   const transfer = event.dataTransfer
@@ -73,57 +70,6 @@ export function WorkspaceSidebar({ store }) {
     qualityTier: s.qualityTier || 'full',
   }))
 
-  const projectEntries = useMemo(() => {
-    const items = []
-    const seen = new Set()
-
-    for (const ws of workspaces) {
-      const key = `ws:${ws.id}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      items.push({
-        key,
-        kind: 'workspace',
-        id: ws.id,
-        label: ws.label || ws.id,
-        meta: ws.available ? (ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv',
-        active: selectedWorkspace === ws.id,
-        source: ws.source || 'env',
-        removable: Boolean(ws.removable),
-        disabled: ws.available === false,
-        reason: ws.reason || '',
-      })
-    }
-
-    for (const s of sessions) {
-      const proj = String(s.project || '').trim()
-      if (!proj) continue
-      const key = `proj:${proj.toLowerCase()}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      items.push({
-        key,
-        kind: 'project',
-        id: proj,
-        label: proj,
-        meta: s.workspace || '/project',
-        active: projectLabel.toLowerCase() === proj.toLowerCase() && !selectedWorkspace,
-      })
-    }
-
-    if (!items.length) {
-      items.push({
-        key: 'default-project',
-        kind: 'default',
-        id: '',
-        label: projectLabel || 'Standard /project',
-        meta: 'lokal',
-        active: !selectedWorkspace,
-      })
-    }
-    return items
-  }, [workspaces, sessions, selectedWorkspace, projectLabel])
-
   const activeSessions = useMemo(
     () => sessions.filter((s) => s.state === 'active'),
     [sessions],
@@ -136,20 +82,24 @@ export function WorkspaceSidebar({ store }) {
     [sessions],
   )
 
-  const [expanded, setExpanded] = useState({ projects: false, active: false })
-  const visibleProjects = expanded.projects ? projectEntries : projectEntries.slice(0, PROJECT_CAP)
-  const visibleActive = expanded.active ? activeSessions : activeSessions.slice(0, ACTIVE_CAP)
-  const toggleList = (key) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
-  const moreButton = (key, total, cap) => (total > cap ? (
-    <button
-      type="button"
-      className="sb-more"
-      aria-expanded={expanded[key] ? 'true' : 'false'}
-      onClick={() => toggleList(key)}
-    >
-      {truncationLabel(expanded[key], total)}
-    </button>
-  ) : null)
+  // Sessions gehoeren unter ihr Projekt: je Workspace die aktiven Sessions
+  // als Gruppe, damit ein neuer sauberer Worktree (neue Session) und das
+  // schnelle Loeschen alter Experimente im selben Panel sitzen.
+  const sessionGroups = useMemo(() => {
+    const groups = workspaces.map((ws) => ({
+      key: `ws:${ws.id}`,
+      ws,
+      label: ws.label || ws.id,
+      sessions: activeSessions.filter((s) => s.workspace === ws.id),
+    }))
+    const unbound = activeSessions.filter(
+      (s) => !s.workspace || !workspaces.some((w) => w.id === s.workspace),
+    )
+    if (unbound.length || !groups.length) {
+      groups.push({ key: 'ws:standard', ws: null, label: projectLabel || 'Standard /project', sessions: unbound })
+    }
+    return groups
+  }, [workspaces, activeSessions, projectLabel])
 
   const [dragOver, setDragOver] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
@@ -192,11 +142,69 @@ export function WorkspaceSidebar({ store }) {
     return set
   }, [jobs])
 
-  const focusNewSession = () => {
-    store.setMonitorTab('sessions')
-    requestAnimationFrame(() => {
-      document.getElementById('chat-name')?.focus()
-    })
+  const renderSessionRow = (s) => {
+    const isSelected = s.id === selectedSessionId
+    const isLive = liveSessionIds.has(s.id)
+    const jobCount = Number(s.jobs || 0)
+    return (
+      <div
+        key={s.id}
+        className={'sb-item sb-session' + (isSelected ? ' is-active' : '') + (isLive ? ' is-live' : '')}
+      >
+        <button
+          type="button"
+          className="sb-main"
+          onClick={() => store.selectSession(s.id)}
+          title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
+          aria-current={isSelected ? 'true' : undefined}
+        >
+          <span className="sb-icon"><SessionIcon /></span>
+          <span className="sb-text">
+            <span className="sb-title">{s.name}</span>
+            <span className="sb-sub">
+              {jobCount === 1 ? '1 Auftrag' : `${jobCount} Aufträge`}
+            </span>
+          </span>
+          {isLive ? (
+            <span className="sb-bars" aria-hidden="true">
+              <i /><i /><i />
+            </span>
+          ) : null}
+        </button>
+        <span className="sb-session-actions">
+          <button
+            type="button"
+            className="sb-act"
+            title={`Session archivieren (${s.retentionDays || 30} Tage wiederherstellbar)`}
+            aria-label={`${s.name} archivieren`}
+            onClick={(e) => {
+              e.stopPropagation()
+              store.archiveActiveSession(s.id)
+            }}
+          >
+            ⌄
+          </button>
+          <button
+            type="button"
+            className="sb-act is-danger"
+            title="Session endgültig löschen (Workspace bleibt)"
+            aria-label={`${s.name} endgültig löschen`}
+            onClick={(e) => { e.stopPropagation(); pendingDelete.askSession(s) }}
+          >
+            ×
+          </button>
+        </span>
+      </div>
+    )
+  }
+
+  // Sauberer Neustart im selben Panel: neue Session im Workspace anlegen
+  // und sofort laden (Forum leer, Verlauf frisch).
+  const createInWorkspace = async (ws) => {
+    store.setState({ selectedWorkspace: ws?.id || '' })
+    const label = ws ? (ws.label || ws.id) : 'Chat'
+    const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+    await store.createSession({ name: `${label} ${time}` })
   }
 
   const selectEntry = (entry) => {
@@ -224,7 +232,7 @@ export function WorkspaceSidebar({ store }) {
           {/* Ein Weg zum selben Dialog: der Streifen unten oeffnet ihn und
               nimmt gezogene Ordner. Der kleine Knopf daneben tat dasselbe. */}
           <div className="sb-head">
-            <span>PROJEKTE<small>Werkstatt · {projectEntries.length}</small></span>
+            <span>PROJEKTE<small>Werkstatt · {sessionGroups.length}</small></span>
           </div>
           <div
             className={'sb-drop' + (dragOver ? ' is-over' : '')}
@@ -243,110 +251,56 @@ export function WorkspaceSidebar({ store }) {
             <span>Workspace hinzufügen</span>
           </div>
           <div className="sb-list">
-            {visibleProjects.map((entry) => (
-              <div
-                key={entry.key}
-                className={'sb-item' + (entry.active ? ' is-active' : '') + (entry.disabled ? ' is-disabled' : '')}
-                title={`${entry.label} (${entry.meta}${entry.reason ? ' · ' + entry.reason : ''})`}
-              >
-                <button
-                  type="button"
-                  className="sb-main"
-                  disabled={entry.disabled}
-                  aria-disabled={entry.disabled || undefined}
-                  onClick={() => selectEntry(entry)}
-                >
-                  <span className="sb-icon"><FolderIcon /></span>
-                  <span className="sb-text">
-                    <span className="sb-title">{entry.label}</span>
-                  </span>
-                  {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
-                </button>
-                {entry.removable ? (
-                  <span className="sb-session-actions">
-                    <button
-                      type="button"
-                      className="sb-act is-danger"
-                      title="Workspace aus der Registry entfernen (Ordner bleibt)"
-                      aria-label={`${entry.label} aus der Registry entfernen`}
-                      onClick={(e) => { e.stopPropagation(); pendingDelete.askWorkspace(entry) }}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ) : null}
-              </div>
-            ))}
-            {moreButton('projects', projectEntries.length, PROJECT_CAP)}
-          </div>
-        </div>
-
-        <GuildPanel store={store} />
-
-        <div className="sb-section">
-          <div className="sb-head">
-            <span>KAPITEL<small>offen · {activeSessions.length}</small></span>
-            <button
-              type="button"
-              className="sb-plus"
-              title="Neue Session anlegen"
-              onClick={focusNewSession}
-            >
-              +
-            </button>
-          </div>
-          <div className="sb-list">
-            {visibleActive.length ? visibleActive.map((s) => {
-              const isSelected = s.id === selectedSessionId
-              const isLive = liveSessionIds.has(s.id)
-              const jobCount = Number(s.jobs || 0)
-              return (
+            {sessionGroups.map((group) => (
+              <React.Fragment key={group.key}>
                 <div
-                  key={s.id}
-                  className={'sb-item sb-session' + (isSelected ? ' is-active' : '') + (isLive ? ' is-live' : '')}
+                  className={'sb-item' + (group.ws && selectedWorkspace === group.ws.id ? ' is-active' : '') + (group.ws && group.ws.available === false ? ' is-disabled' : '')}
+                  title={`${group.label}${group.ws?.folder ? ' · ' + group.ws.folder : ''} (${group.ws ? (group.ws.available ? (group.ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv') : 'lokal'}${group.ws?.reason ? ' · ' + group.ws.reason : ''})`}
                 >
                   <button
                     type="button"
                     className="sb-main"
-                    onClick={() => store.selectSession(s.id)}
-                    title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
-                    aria-current={isSelected ? 'true' : undefined}
+                    disabled={group.ws?.available === false}
+                    aria-disabled={group.ws?.available === false || undefined}
+                    onClick={() => group.ws && selectEntry({ kind: 'workspace', id: group.ws.id, disabled: group.ws.available === false })}
                   >
-                    <span className="sb-icon"><SessionIcon /></span>
+                    <span className="sb-icon"><FolderIcon /></span>
                     <span className="sb-text">
-                      <span className="sb-title">{s.name}</span>
-                      <span className="sb-sub">
-                        {jobCount === 1 ? '1 Auftrag' : `${jobCount} Aufträge`}
-                      </span>
+                      <span className="sb-title">{group.label}</span>
+                      {group.ws?.folder ? <span className="sb-sub">{group.ws.folder} · {group.ws.available ? (group.ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv'}</span> : null}
                     </span>
-                    {isLive ? (
-                      <span className="sb-bars" aria-hidden="true">
-                        <i /><i /><i />
-                      </span>
-                    ) : null}
+                    {group.ws && selectedWorkspace === group.ws.id ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
                   </button>
                   <span className="sb-session-actions">
                     <button
                       type="button"
                       className="sb-act"
-                      title={`Session archivieren (${s.retentionDays || 30} Tage wiederherstellbar)`}
-                      aria-label={`${s.name} archivieren`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        store.archiveActiveSession(s.id)
-                      }}
+                      title="Neue Session in diesem Workspace (sauberer Start, leeres Forum)"
+                      aria-label={`Neue Session in ${group.label}`}
+                      onClick={(e) => { e.stopPropagation(); void createInWorkspace(group.ws) }}
                     >
-                      ⌄
+                      +
                     </button>
+                    {group.ws?.removable ? (
+                      <button
+                        type="button"
+                        className="sb-act is-danger"
+                        title="Workspace entfernen — Ordnerwahl im Dialog"
+                        aria-label={`${group.label} aus der Registry entfernen`}
+                        onClick={(e) => { e.stopPropagation(); pendingDelete.askWorkspace(group.ws) }}
+                      >
+                        ×
+                      </button>
+                    ) : null}
                   </span>
                 </div>
-              )
-            }) : (
-              <div className="sb-empty">Keine aktive Session</div>
-            )}
-            {moreButton('active', activeSessions.length, ACTIVE_CAP)}
+                {group.sessions.map(renderSessionRow)}
+              </React.Fragment>
+            ))}
           </div>
         </div>
+
+        <GuildPanel store={store} />
 
         <div className="sb-section">
           <div className="sb-head">

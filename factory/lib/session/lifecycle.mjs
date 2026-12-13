@@ -1,10 +1,11 @@
 // Session-Lebenszyklus: anlegen, lesen, sperren, archivieren, wiederherstellen,
 // loeschen und die abgelaufene Frist raeumen. `purge_after` ist die einzige
 // Loeschwahrheit; die Frist wird aus `archived_at` repariert, nie erfunden.
-import { all, get, run, tx } from '../db.mjs'
+import { all, get, mapStores, run, tx, withWorkspace } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { getWorkspace } from '../workspaces.mjs'
 import { archiveDeadline, auditSession, normalizeBudget, sessionFromRow, validIso } from './model.mjs'
+import { forgetSessionWorkspace, rememberSessionWorkspace, withSessionStore } from './store-resolve.mjs'
 
 // Eine Session ist die einzige Bindung. Job-API und Orchestrator benutzen
 // dieselbe Regel; ein leerer Session-Workspace ist /project und darf nicht
@@ -33,30 +34,42 @@ export function createSession({ name, project = '', workspace = '', budgetBytes 
   const cleanWorkspace = bound?.id || ''
   const id = newId('session')
   const at = nowIso()
-  run(
-    'INSERT INTO sessions(id, name, project, workspace, state, budget_bytes, skill_outjob, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    id,
-    cleanName,
-    cleanProject,
-    cleanWorkspace,
-    'active',
-    normalizeBudget(budgetBytes),
-    skillOutjob ? 1 : 0,
-    at,
-    at,
-  )
-  return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+  // Die Session lebt in ihrem eigenen Store: gebundener Workspace oder
+  // global (`/project`). Erstellen und Lesen laufen in derselben Verbindung.
+  const created = withWorkspace(cleanWorkspace, () => {
+    run(
+      'INSERT INTO sessions(id, name, project, workspace, state, budget_bytes, skill_outjob, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id,
+      cleanName,
+      cleanProject,
+      cleanWorkspace,
+      'active',
+      normalizeBudget(budgetBytes),
+      skillOutjob ? 1 : 0,
+      at,
+      at,
+    )
+    return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+  })
+  rememberSessionWorkspace(id, cleanWorkspace)
+  return created
 }
 
 export function listSessions() {
   // Lesen bleibt lesen. Die Retention laeuft im Daemon-Sweep und im Heartbeat;
   // eine Liste darf keine Zeilen loeschen, die ein anderer Aufrufer gerade
-  // noch als Zustand haelt.
-  return all('SELECT * FROM sessions ORDER BY updated_at DESC, rowid DESC').map(sessionFromRow)
+  // noch als Zustand haelt. Ueber alle Stores: jede Session lebt in ihrem
+  // eigenen Store, die Liste ist die Summe in gleicher Ordnung.
+  const rows = []
+  for (const { value } of mapStores(() => all('SELECT * FROM sessions'))) rows.push(...value)
+  rows.sort((a, b) =>
+    String(b.updated_at).localeCompare(String(a.updated_at))
+    || String(b.created_at).localeCompare(String(a.created_at)))
+  return rows.map(sessionFromRow)
 }
 
 export function getSession(id) {
-  return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+  return withSessionStore(id, () => sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id)))
 }
 
 // Eine Stelle fuer die Arbeitsgrenze. Jeder Job-, Mission- und Scope-Pfad
@@ -105,6 +118,10 @@ export function closeSession(id) {
 }
 
 export function archiveSession(id) {
+  return withSessionStore(id, () => archiveSessionInStore(id))
+}
+
+function archiveSessionInStore(id) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   // Der Guard gilt auch fuer Altbestand. Sonst koennte ein laufender Job in
@@ -136,6 +153,10 @@ export function archiveSession(id) {
 }
 
 export function restoreSession(id) {
+  return withSessionStore(id, () => restoreSessionInStore(id))
+}
+
+function restoreSessionInStore(id) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   if (!['archived', 'closed'].includes(row.state)) return getSession(id)
@@ -159,6 +180,12 @@ export function restoreSession(id) {
 // aufloesbar. Die aktive Lesemenge ist `jobs_active` (Sicht in migrate.mjs);
 // Punktabfragen nach id sehen die Archivzeile weiter.
 export function deleteSession(id, { force = false } = {}) {
+  const out = withSessionStore(id, () => deleteSessionInStore(id, { force }))
+  if (out?.deleted) forgetSessionWorkspace(id)
+  return out
+}
+
+function deleteSessionInStore(id, { force = false } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   const activeJob = get(
@@ -218,6 +245,13 @@ export function deleteSession(id, { force = false } = {}) {
 // unsterblich stehen zu lassen.
 export function purgeExpiredSessions(now = new Date()) {
   const current = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date()
+  const deleted = []
+  for (const { value } of mapStores(() => purgeExpiredInStore(current))) deleted.push(...value)
+  if (deleted.length) auditSession('session.purge', { deleted: deleted.length, ids: deleted.slice(0, 20) })
+  return deleted
+}
+
+function purgeExpiredInStore(current) {
   const at = current.toISOString()
   const rows = all(
     "SELECT id, archived_at, purge_after FROM sessions WHERE state IN ('archived', 'closed')",
@@ -245,6 +279,5 @@ export function purgeExpiredSessions(now = new Date()) {
       auditSession('session.purge_error', { sessionId: row.id, error: error.message })
     }
   }
-  if (deleted.length) auditSession('session.purge', { deleted: deleted.length, ids: deleted.slice(0, 20) })
   return deleted
 }

@@ -17,7 +17,7 @@
 // - Ein Typ ohne Handler wird `ignored`, nicht ewig `new`. Sonst waechst die
 //   Outbox mit Ereignissen, die niemand je zustellen wird, und die Retention
 //   darf sie nicht loeschen.
-import { all, get, run } from '../db.mjs'
+import { all, findRowStoreId, get, run, withGlobal, withWorkspace } from '../db.mjs'
 import { trace } from '../trace.mjs'
 
 const LEASE_MS = 30_000
@@ -65,7 +65,32 @@ function ignoreUnhandled() {
   return Number(info?.changes || 0)
 }
 
-export async function dispatchPending({ limit = 20, ctx = {} } = {}) {
+export async function dispatchPending(input = {}) {
+  // Die Outbox selbst ist globaler Bestand (Anspruch, Zustellung, Quittung);
+  // nur die Handler-Wirkung gehoert in den Store des betroffenen Jobs.
+  return withGlobal(() => dispatchPendingInStore(input))
+}
+
+// Der Store eines Events: ueber Job, Session oder Mission des Nutzdatensatzes.
+// Faecher ohne Treffer laufen global, wie bisher.
+function eventWorkspaceId(data = {}) {
+  const jobRef = data.jobId || data.parentId || null
+  if (jobRef) {
+    const found = findRowStoreId('jobs', 'id', jobRef)
+    if (found !== null) return found
+  }
+  if (data.sessionId) {
+    const found = findRowStoreId('sessions', 'id', data.sessionId)
+    if (found !== null) return found
+  }
+  if (data.missionId) {
+    const found = findRowStoreId('missions', 'id', data.missionId)
+    if (found !== null) return found
+  }
+  return ''
+}
+
+async function dispatchPendingInStore({ limit = 20, ctx = {} } = {}) {
   const at = Date.now()
   // Abgelaufene Lease zurueck in die Zustellung. Kein Datenverlust, keine
   // Doppelwirkung: der Handler muss idempotent sein, der Versuch zaehlt.
@@ -132,7 +157,8 @@ export async function dispatchPending({ limit = 20, ctx = {} } = {}) {
       dedupeKey: row.dedupe_key || null,
     }
     try {
-      for (const handler of list) await handler(event, ctx)
+      const eventStore = eventWorkspaceId(event.data)
+      for (const handler of list) await withWorkspace(eventStore, () => handler(event, ctx))
       run(`UPDATE events SET status = 'done', handler = ?, next_at = NULL WHERE seq = ?`, row.type, row.seq)
       result.done += 1
     } catch (error) {

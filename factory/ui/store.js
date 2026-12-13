@@ -268,6 +268,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       intakePreview: null,
     })
     void loadChatHistory(id)
+    // Der Wechsel laedt den gesamten Zustand der neuen Session: Status,
+    // Forum (scoped), Jobs und Verlauf — nicht die Sicht der alten.
+    void refreshAll()
   }
 
   const ensureSession = async ({ task = '' } = {}) => {
@@ -277,6 +280,12 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         // Ein automatischer Purge kann die ausgewaehlte Session entfernt haben.
         // Nicht mit einer toten ID weiterarbeiten; der naechste Auftrag legt
         // eine neue Session an.
+        setState({ selectedSessionId: '', optimisticChat: [] })
+      } else if ((selected.workspace || '') !== (state.selectedWorkspace || '')) {
+        // Der Workspace hat gewechselt, die gewaehlte Session gehoert zum
+        // alten Rahmen. Sie nicht wiederverwenden: die Bindung wuerde den
+        // Auftrag ablehnen oder den alten Chat als neuen ausgeben. Fallen
+        // lassen; unten entsteht eine frische Session im neuen Workspace.
         setState({ selectedSessionId: '', optimisticChat: [] })
       } else {
         if (selected.state !== 'active') throw new Error('Session ist archiviert')
@@ -494,7 +503,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
           const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
             batch.has('status') ? apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')) : Promise.resolve(state.status),
             batch.has('routing') ? apiFn('/api/routing') : Promise.resolve(state.routing),
-            batch.has('board') ? apiFn('/api/board') : Promise.resolve(state.board),
+            batch.has('board') ? apiFn('/api/board' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')) : Promise.resolve(state.board),
             batch.has('roles') ? apiFn('/api/roles') : Promise.resolve(null),
             batch.has('sessions') ? apiFn('/api/sessions') : Promise.resolve(null),
             batch.has('workspaces') ? apiFn('/api/workspaces') : Promise.resolve(null),
@@ -751,7 +760,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
       apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')),
       apiFn('/api/routing'),
-      apiFn('/api/board'),
+      apiFn('/api/board' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')),
       apiFn('/api/roles'),
       apiFn('/api/sessions'),
       apiFn('/api/workspaces'),
@@ -865,6 +874,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     // Die Mutation ist bereits erfolgreich. Ein fehlgeschlagener Refresh darf
     // daraus keinen falschen "nicht registriert"-Fehler machen.
     setState({ selectedWorkspace: workspace.id, projectLabel: workspace.label })
+    // Frischer Workspace = frischer Chat: eine Session aus dem alten Rahmen
+    // darf nicht als gewaehlte Session stehen bleiben, sonst erbt der neue
+    // Workspace den alten Chat-Status (ensureSession wuerde sie wiederverwenden).
+    const staleSession = state.sessions.find((s) => s.id === state.selectedSessionId)
+    if (staleSession && (staleSession.workspace || '') !== workspace.id) {
+      setState({ selectedSessionId: '', optimisticChat: [] })
+    }
     showToast(`Workspace ${workspace.label} registriert · ${workspace.readOnly ? 'read-only' : 'schreibbar'}`)
     try { await refreshAll() } catch (error) {
       showToast('Workspace registriert, Ansicht nicht aktualisiert: ' + error.message)
@@ -872,14 +888,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return workspace
   }
   // `confirm: true`: der Dialog hat zugestimmt. Der Server prueft trotzdem.
-  const removeWorkspace = async (id, { confirm = false } = {}) => {
+  const removeWorkspace = async (id, { confirm = false, deleteTree = false } = {}) => {
     const workspace = state.workspaces.find((item) => item.id === id)
     if (!workspace?.removable) { showToast('Env-Workspaces lassen sich hier nicht entfernen'); return false }
     if (!confirm && !globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
     try {
-      await apiFn('/api/workspaces/' + encodeURIComponent(id) + '?confirm=1', { method: 'DELETE' })
+      const suffix = deleteTree ? '?confirm=1&tree=delete' : '?confirm=1'
+      const result = await apiFn('/api/workspaces/' + encodeURIComponent(id) + suffix, { method: 'DELETE' })
       if (state.selectedWorkspace === id) setState({ selectedWorkspace: '', projectLabel: '' })
-      showToast('Workspace entfernt · Ordner bleibt unberuehrt')
+      showToast(result?.treeDeleted ? 'Workspace und Ordner entfernt' : 'Workspace entfernt · Ordner bleibt unberuehrt')
       try { await refreshAll() } catch (error) {
         showToast('Workspace entfernt, Ansicht nicht aktualisiert: ' + error.message)
       }
@@ -963,6 +980,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         author: 'main',
+        sessionId: state.selectedSessionId || null,
         body: String(body || ''),
         mentions: String(mentions || '').split(',').map((s) => s.trim()).filter(Boolean),
       }),
@@ -1167,13 +1185,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         }]
       }
       setState({ optimisticChat: nextChat.slice(-200), intakePreview: null })
-      // Der Intake legt ohne Session eine an. Ohne Übernahme bliebe der Chat
-      // in der Gesamtansicht und der Auftrag wäre nicht dort, wo er entstand.
+      // Der Intake legt ohne Session eine an — und die Zugriffsfreigabe legt
+      // eine eigene, an den freigegebenen Workspace gebundene an. Ohne
+      // Übernahme bliebe der Chat in der falschen Session und die Antwort
+      // unsichtbar. Wechseln und den vollen Zustand dieser Session laden.
       const createdSessionId = res?.sessionId || res?.mission?.sessionId || res?.job?.sessionId || null
-      if (!sid && createdSessionId) {
-        sessionTouched = true
-        setState({ selectedSessionId: createdSessionId })
-        void refreshAll().catch(() => {})
+      if (createdSessionId && createdSessionId !== sid) {
+        selectSession(createdSessionId)
       }
       if (res?.lane === 'quick') showToast('Kurzer Job eingereiht')
       if (res?.lane === 'mission') showToast('Mission gestartet')

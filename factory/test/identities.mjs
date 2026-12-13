@@ -159,7 +159,13 @@ check('status.no_followup', has(noFollow, 'Jenova') && has(noFollow, 'der Pool i
 const idle = composeIdle({ name: 'Sora', tone: 'neugierig' })
 check('idle.generic', idle.length > 20 && !has(idle, 'Job') ? [] : [idle])
 const stage = composeStage({ name: 'Hana', tone: 'ruhig', summary: 'der Beleg ist geprueft' })
-check('stage.compose', has(stage, 'Hana') && has(stage, 'der Beleg ist geprueft') ? [] : [stage])
+check('stage.compose', has(stage, 'Hana') && has(stage, 'Beleg ist geprueft') ? [] : [stage])
+const dirtyStage = composeStage({
+  name: 'Eskus', tone: 'trocken',
+  summary: 'Atomizer-Plan sb-01..sb-06 in 3 Teamaufträge (static-analyst ×2, team-lead ×1) zerlegt; out/storyboard-check-report.json fehlt (ENOENT), 5/6 Steps haben Kontext-Verifikation, build-graph.mjs-Zeilenanker und out/-Schreibzugriff offen.',
+})
+check('stage.no_model_dump',
+  !dirtyStage.includes('ENOENT') && !dirtyStage.includes('/') && !dirtyStage.includes(':') && dirtyStage.includes('drei') ? [] : [dirtyStage])
 
 // 4. Ein Turn schreibt Status, Idle und Buehne -----------------------------
 const turn = recordTurnIdentity({

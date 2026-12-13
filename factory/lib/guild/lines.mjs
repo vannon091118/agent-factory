@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { all, get, run, tx } from '../db.mjs'
 import { emitEvent } from '../events/emit.mjs'
 import { composeStage } from '../identities.mjs'
+import { spokenSentence } from '../../shared/ereignis-sprache.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { GUILD_CAP, GUILD_CSV, GUILD_CSV_HEADER, GUILD_LINE_KINDS, cleanText, digest, normalized, similarity } from './base.mjs'
 import { composeIdleFor, profileFor } from './cast.mjs'
@@ -90,10 +91,12 @@ function insertGuildLine({ identityId, kind, text, source = 'runtime', jobId = n
 
 function seedGuildLines(row) {
   const idle = row.idle_line || composeIdleFor(row.name, row.tone)
-  const stage = row.stage_text || composeStage({
+  // Altzeilen aus der Zeit vor der Sprachstelle werden verdichtet; die
+  // Buehne zeigt nie den Rohtext, auch nicht aus dem Bestand.
+  const stage = spokenSentence(row.stage_text, '') || composeStage({
     name: row.name,
     tone: row.tone,
-    summary: `${profileFor(row.role).label} ist für ${row.provider}/${row.model} bereit.`,
+    summary: `${profileFor(row.role).label} ist bereit.`,
   })
   const status = `${row.name} ist als ${profileFor(row.role).label} bereit.`
   insertGuildLine({ identityId: row.id, kind: 'status', text: status, source: 'seed' })

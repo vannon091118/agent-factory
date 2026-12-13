@@ -24,6 +24,7 @@ export {
   armSessionRelease, listReleases, releaseSummary, saveReleaseConfig,
 } from './release/store.mjs'
 export { resumeReleaseBackground } from './release/background.mjs'
+export { advanceReleases } from './release/advance.mjs'
 export {
   claimRelease, getRelease, refreshRelease, releaseConfig, releaseForScope, setRelease,
 }
@@ -216,50 +217,19 @@ export async function prepareSessionRelease(sessionId) {
   return claim.release
 }
 
-export async function advanceReleases() {
-  const sessions = all('SELECT id FROM sessions WHERE release_armed = 1 AND state = ?', 'active')
-  const prepared = []
-  for (const session of sessions) {
-    // Missions haben ihren eigenen Release-Pfad am final-gate. Sonst wuerde
-    // der letzte Job parallel einen zweiten Session-Release anlegen.
-    // Eine laufende/auf Freigabe wartende Mission besitzt den Gate-Pfad. Nach
-    // ihrem Abschluss darf ein spaeterer flacher Schwarm wieder ein Gate bekommen.
-    if (get(`SELECT 1 AS x FROM missions WHERE session_id = ? AND state IN ('running', 'awaiting_release', 'blocked') LIMIT 1`, session.id)) continue
-    const existing = get(`SELECT state, completed_at FROM releases WHERE session_id = ? AND scope_type = 'session' LIMIT 1`, session.id)
-    if (existing) {
-      if (existing.state !== 'complete' || !existing.completed_at) continue
-      const newer = get('SELECT 1 AS x FROM jobs WHERE session_id = ? AND created_at > ? LIMIT 1', session.id, existing.completed_at)
-      if (!newer) continue
-    }
-    // Eine bereits abgeschlossene Mission darf nicht im naechsten Heartbeat
-    // als scheinbar neuer flacher Lauf ein zweites Session-Gate bekommen.
-    const missionRelease = get(
-      `SELECT completed_at FROM releases
-       WHERE session_id = ? AND scope_type = 'mission' AND state = 'complete' AND completed_at IS NOT NULL
-       ORDER BY completed_at DESC LIMIT 1`,
-      session.id,
-    )
-    if (missionRelease?.completed_at && !get(
-      'SELECT 1 AS x FROM jobs WHERE session_id = ? AND created_at > ? LIMIT 1',
-      session.id, missionRelease.completed_at,
-    )) continue
-    const jobs = all('SELECT state FROM jobs WHERE session_id = ?', session.id)
-    if (!jobs.length || jobs.some((job) => !TERMINAL.has(job.state))) continue
-    try {
-      const release = await prepareSessionRelease(session.id)
-      if (release) prepared.push(release.id)
-    } catch (error) {
-      await trace('release.prepare_error', { sessionId: session.id, error: error.message })
-    }
-  }
-  return prepared
-}
+import { withGlobal } from './db.mjs'
 
 function operationEntry(action, status, detail = {}) {
   return { action, status, at: nowIso(), ...detail }
 }
 
-async function runRelease(release, requestedActions, { trigger = 'human', commitMessage = '' } = {}) {
+async function runRelease(release, requestedActions, options = {}) {
+  // Release-Zeilen sind globaler Bestand; Git- und Snapshot-Arbeit ist
+  // datenbankfrei und laeuft im selben Aufruf weiter.
+  return withGlobal(() => runReleaseInStore(release, requestedActions, options))
+}
+
+async function runReleaseInStore(release, requestedActions, { trigger = 'human', commitMessage = '' } = {}) {
   const requested = normalizeReleaseActions(requestedActions)
   // Nach einem erfolgreichen Push ist der Commit unveraenderlich. Ein PR-/Merge-
   // Retry darf niemals nachtraeglich neue Arbeitsbaum-Aenderungen committen.

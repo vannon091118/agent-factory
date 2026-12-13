@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  EVENT_FALLBACK, eventLanguageFaults, narrateEventParts, narrateTraceEvent, roleName,
+  EVENT_FALLBACK, eventLanguageFaults, hasTextDebris, narrateEventParts, narrateTraceEvent, roleName, spokenClause, spokenSentence,
 } from '../shared/ereignis-sprache.mjs'
 import { narrateActivityPulse } from '../shared/domain.mjs'
 import { nameFor } from '../ui/cast.js'
@@ -168,6 +168,25 @@ const pulse = narrateActivityPulse({
 ok('ereignis.pulse_carries_language',
   pulse.summary.includes('kein Modell') && !pulse.summary.startsWith('job-') && eventLanguageFaults(pulse.summary).length === 0,
   `${pulse.tagText} · ${pulse.summary}`)
+
+// --- 11. Gesprochene Zeile: Schutt wird zu Fakten, Sauberes bleibt --------
+const OFFENDER = 'Atomizer-Plan sb-01..sb-06 in 3 Teamaufträge (static-analyst ×2, team-lead ×1) zerlegt; out/storyboard-check-report.json fehlt (ENOENT), 5/6 Steps haben Kontext-Verifikation, build-graph.mjs-Zeilenanker und out/-Schreibzugriff offen.'
+const spokenOffender = spokenSentence(OFFENDER, '')
+ok('ereignis.spoken_strips_debris',
+  Boolean(spokenOffender) && !hasTextDebris(spokenOffender) && spokenOffender.includes('drei') && spokenOffender.includes('Blatt liegt noch nicht'),
+  spokenOffender)
+ok('ereignis.spoken_clause_from_debris',
+  spokenClause(OFFENDER).startsWith('den Plan in drei'),
+  spokenClause(OFFENDER))
+ok('ereignis.spoken_keeps_clean',
+  spokenSentence('Der Schnitt ist gesetzt.') === 'Der Schnitt ist gesetzt.' &&
+    spokenClause('die Tests sind gruen') === 'die Tests sind gruen' &&
+    spokenClause('Der Pool ist leer.') === 'der Pool ist leer',
+  'saubere Prosa woertlich')
+ok('ereignis.spoken_no_facts_no_invention',
+  spokenSentence('out/x.json fehlt (ENOENT)', '') === 'Ein Blatt liegt noch nicht auf dem Tisch.' &&
+    spokenSentence('sb-01..sb-06 exportiert', '') === '',
+  'ohne Befund leer statt erfunden')
 
 if (failed) process.exitCode = 1
 else console.log(`Ereignis-Sprache gruen: ${types.size} Typen, ${real.length} echte Zeilen`)

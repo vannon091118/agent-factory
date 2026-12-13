@@ -66,6 +66,10 @@ function gitQaAgent(spec) {
 }
 
 export function ensureGitQaTeam() {
+  return withGlobalStore(() => ensureGitQaTeamInStore())
+}
+
+function ensureGitQaTeamInStore() {
   return GIT_QA_TEAM.map((spec) => {
     const agent = gitQaAgent(spec)
     saveAgentStatus(agent, {
@@ -95,6 +99,10 @@ export function legacyAgentByKey(agentKey) {
 // Legacy-Job scheitert dann vor dem Modellaufruf statt mit einem stillen
 // Textmodell zu laufen.
 export function ensureLegacyTeam(owner = 'main') {
+  return withGlobalStore(() => ensureLegacyTeamInStore(owner))
+}
+
+function ensureLegacyTeamInStore(owner = 'main') {
   const created = []
   for (const spec of LEGACY_TEAM) {
     let row = legacyAgentByKey(spec.key)
@@ -145,7 +153,14 @@ export function ensureLegacyTeam(owner = 'main') {
   return LEGACY_TEAM.map((spec) => legacyAgentByKey(spec.key)).filter(Boolean)
 }
 
+import { withGlobal as withGlobalStore } from './db.mjs'
+
 export function ensureAgent(role, owner = 'main', exclusive = false) {
+  // Agenten sind globaler Bestand — nie im Store eines Workspace-Jobs.
+  return withGlobalStore(() => ensureAgentInStore(role, owner, exclusive))
+}
+
+function ensureAgentInStore(role, owner = 'main', exclusive = false) {
   if (isLegacyRole(role)) {
     throw Object.assign(new Error(`Legacy-Rolle nur ueber target_agent_key: ${role}`), { code: 'legacy_guard' })
   }
@@ -196,7 +211,11 @@ export function ensureAgent(role, owner = 'main', exclusive = false) {
   return created
 }
 
-export function insertAgent(role, owner = 'main', model = null, provider = null, { agentKey = null, team = 'project' } = {}) {
+export function insertAgent(role, owner = 'main', model = null, provider = null, options = {}) {
+  return withGlobalStore(() => insertAgentInStore(role, owner, model, provider, options))
+}
+
+function insertAgentInStore(role, owner = 'main', model = null, provider = null, { agentKey = null, team = 'project' } = {}) {
   const at = nowIso()
   const agent = {
     id: newId('agent'),

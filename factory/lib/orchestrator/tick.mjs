@@ -2,7 +2,7 @@
 // Der Heartbeat ist kein LLM-Call; er haelt den Management-Zustand sichtbar
 // und stoesst die Queue an. Die Manager-Arbeit liegt in orchestrator/manager/.
 import { config, nowIso } from '../store.mjs'
-import { get, run, tx } from '../db.mjs'
+import { get, mapStores, run, tx } from '../db.mjs'
 import { trace } from '../trace.mjs'
 import { ensureAgent } from '../agent-repo.mjs'
 import { advanceMissions } from '../mission.mjs'
@@ -34,9 +34,11 @@ function heartbeatSync() {
   // Default B: Der Orchestrator ist die persistente Instanz und wird auch nach
   // einem manuellen Retirement vom Heartbeat wieder als aktive Rolle gesichert.
   const lead = ensureAgent('orchestrator')
-  const queued = get(`SELECT COUNT(*) AS n FROM jobs_active WHERE state = 'queued'`).n
+    const queued = mapStores(() => get(`SELECT COUNT(*) AS n FROM jobs_active WHERE state = 'queued'`).n)
+    .reduce((sum, hit) => sum + Number(hit.value || 0), 0)
 
-  const running = get(`SELECT id FROM jobs_active WHERE state = 'running' LIMIT 1`)?.id || null
+  const running = mapStores(() => get(`SELECT id FROM jobs_active WHERE state = 'running' LIMIT 1`)?.id)
+    .find((hit) => hit.value)?.value || null
   // Management, nicht nur Monitoring: ein haengender/leerer Worker wird angestossen.
   if (queued && work.active === 0) pump()
   // Keepalive + Wake: der persistente Manager bleibt aktiv, wartende Manager

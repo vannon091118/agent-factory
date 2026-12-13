@@ -3,7 +3,7 @@
 // queue-guard.mjs, der Job-Lebenszyklus in turn/. Hier wird nur gestartet.
 import os from 'node:os'
 import { config, nowIso } from '../store.mjs'
-import { all, get } from '../db.mjs'
+import { all, get, mapStores, withWorkspace } from '../db.mjs'
 import { trace } from '../trace.mjs'
 import { emitStage } from '../events/emit.mjs'
 import { appendSessionReport } from '../context-compression.mjs'
@@ -73,28 +73,34 @@ async function pumpOnce() {
 async function startCandidate(rows, maxWorkers) {
   for (const row of rows) {
     if (work.active >= maxWorkers) break
-    // Veraltete Arbeit wird nicht ausgefuehrt. Der Grund steht im Trace, der
-    // Job endet blocked — sichtbar, nicht still verschwunden.
-    const unsafe = jobRunnableProblem(row)
-    if (unsafe) {
-      await blockQueuedJob(row, unsafe, 'queue.blocked_unsafe')
-      continue
-    }
-    // Abhaengigkeiten: warten heisst warten, nicht scheitern. Eine kaputte
-    // Kette (fehlender oder gescheiterter Vorgaenger) blockt sichtbar.
-    const problem = candidateProblem(row)
-    if (problem?.wait) continue
-    if (problem?.block) {
-      await blockQueuedJob(row, problem.block, 'queue.dependency_blocked')
-      continue
-    }
-    // Genau ein Schreiber pro Workspace. Wer den Lock nicht bekommt, bleibt
-    // queued und kommt im naechsten Takt dran — kein Exit 3.
-    if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) continue
-    if (!claimCandidate(row)) continue
-    return true
+    // Jeder Kandidat laeuft in seinem eigenen Store: Gate, Lock, Claim und
+    // der ganze Turn gehoeren zu genau einer Datei.
+    if (await withWorkspace(row.workspace || '', () => attemptCandidate(row))) return true
   }
   return false
+}
+
+async function attemptCandidate(row) {
+  // Veraltete Arbeit wird nicht ausgefuehrt. Der Grund steht im Trace, der
+  // Job endet blocked — sichtbar, nicht still verschwunden.
+  const unsafe = jobRunnableProblem(row)
+  if (unsafe) {
+    await blockQueuedJob(row, unsafe, 'queue.blocked_unsafe')
+    return false
+  }
+  // Abhaengigkeiten: warten heisst warten, nicht scheitern. Eine kaputte
+  // Kette (fehlender oder gescheiterter Vorgaenger) blockt sichtbar.
+  const problem = candidateProblem(row)
+  if (problem?.wait) return false
+  if (problem?.block) {
+    await blockQueuedJob(row, problem.block, 'queue.dependency_blocked')
+    return false
+  }
+  // Genau ein Schreiber pro Workspace. Wer den Lock nicht bekommt, bleibt
+  // queued und kommt im naechsten Takt dran — kein Exit 3.
+  if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) return false
+  if (!claimCandidate(row)) return false
+  return true
 }
 
 // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
@@ -117,7 +123,9 @@ function startJob(row) {
   const job = jobFromRow(row)
   job.state = 'running'
   work.active += 1
-  ;(async () => {
+  // Der ganze Turn laeuft im Store des Jobs: Session, Job, Mission und
+  // Locks desselben Workspace bleiben in einer Datei beisammen.
+  withWorkspace(job.workspace || '', async () => {
     try {
       // Lazy: der Turn-Pfad importiert den Pump nicht, aber er soll nicht
       // schon beim Werkzeugstart geladen werden.
@@ -146,12 +154,12 @@ function startJob(row) {
       // Nachsehen fehlschlaegt — ein Fehler im finally darf den Job nicht
       // nachtraeglich als unbehandelte Ablehnung aus dem Prozess werfen.
       try {
-        if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs_active WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
+        if (!state.shuttingDown && mapStores(() => get(`SELECT 1 AS x FROM jobs_active WHERE state = 'queued' LIMIT 1`)).some((hit) => hit.value)) setImmediate(pump)
       } catch (error) {
         void trace('queue.pump_error', { fehler: error.message }).catch(() => {})
       }
     }
-  })()
+  })
 }
 
 // Exit 93 ist keine Sackgasse: der Kontext wird einmal halbiert und der Job

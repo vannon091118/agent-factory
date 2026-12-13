@@ -1,11 +1,11 @@
 // turn.mjs — aus guild.mjs gezogen (Basis 4776aa5).
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
-import { get, run } from '../db.mjs'
+import { get, run, withGlobal } from '../db.mjs'
 import { emitEvent } from '../events/emit.mjs'
-import { composeStage, composeStatus } from '../identities.mjs'
+import { composeStatus, stageLineFrom } from '../identities.mjs'
 import { nowIso } from '../store.mjs'
-import { cleanText, digest } from './base.mjs'
+import { digest } from './base.mjs'
 import { composeIdleFor, identityKey } from './cast.mjs'
 import { ensureGuildTables, insertGuildLine, latestGuildLine, syncGuildCsv } from './lines.mjs'
 import { syncGuild } from './pool.mjs'
@@ -22,7 +22,13 @@ function guildRowForTurn({ provider, model, role, identityId }) {
     get('SELECT * FROM guild_identities WHERE identity_key = ? AND active = 1 ORDER BY seat ASC LIMIT 1', key)
 }
 
-export function recordGuildTurn({ provider, model, role, identityId = null, result, followUp = '', stageText = '', jobId = null } = {}) {
+export function recordGuildTurn(input = {}) {
+  // Die Gilde ist globaler Bestand: ein Turn aus einem Workspace-Job schreibt
+  // seine Zeilen nie in den Workspace-Store.
+  return withGlobal(() => recordGuildTurnInStore(input))
+}
+
+function recordGuildTurnInStore({ provider, model, role, identityId = null, result, followUp = '', stageText = '', jobId = null } = {}) {
   ensureGuildTables()
   const key = identityKey(provider, model)
   if (!key) return null
@@ -36,10 +42,11 @@ export function recordGuildTurn({ provider, model, role, identityId = null, resu
   if (!row) return null
   const status = composeStatus({ name: row.name, tone: row.tone, result, followUp })
   const idle = latestGuildLine(row.id, 'idle') || row.idle_line || composeIdleFor(row.name, row.tone)
-  const stage = cleanText(stageText) || composeStage({
+  const stage = stageLineFrom({
     name: row.name,
     tone: row.tone,
     summary: result || `${role || row.role} hat den Turn abgeschlossen.`,
+    stageText,
   })
   insertGuildLine({ identityId: row.id, kind: 'status', text: status, source: 'turn', jobId })
   insertGuildLine({ identityId: row.id, kind: 'idle', text: idle, source: 'seed', jobId })

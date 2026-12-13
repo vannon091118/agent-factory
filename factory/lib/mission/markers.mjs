@@ -134,6 +134,7 @@ export async function blockMission(mission, stage, error) {
       const { boardPostIn } = await import('../board-repo.mjs')
       await boardPostIn({
         author: 'system',
+        sessionId: mission.session_id || null,
         title: `Mission blockiert: ${stage}`,
         body: [
           `Mission ${mission.id} ist in Stufe ${stage} blockiert.`,

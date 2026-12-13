@@ -9,13 +9,16 @@
 //   chat    — eine Modellantwort, kein Job, keine Mission, keine Tools.
 //   quick   — ein einzelner Job (Default editor), kein Manager-Baum, keine Stufen.
 //   mission — die bestehende siebenstufige Mission mit Delegation und Gates.
+import { statSync } from 'node:fs'
+import path from 'node:path'
 import { chat } from './llm.mjs'
 import { chooseRoute } from './model-router.mjs'
 import { config } from './store.mjs'
 import { enqueue } from './orchestrator.mjs'
 import { buildQuestionCatalog } from './intake/question-catalog.mjs'
 import { catalogView, saveCatalogDraft } from './intake/catalog-store.mjs'
-import { appendSessionMessage, closeSession, createSession } from './session-repo.mjs'
+import { appendSessionMessage, closeSession, createSession, getSession } from './session-repo.mjs'
+import { registerWorkspace, workspaceForPath } from './workspaces.mjs'
 import { trace } from './trace.mjs'
 import { conflict } from './domain/errors.mjs'
 import { classifyLane } from './intake/classify.mjs'
@@ -29,6 +32,7 @@ const CHAT_SYSTEM = [
   `Du bist ${nameFor('orchestrator')}, der Orchestrator der Factory. Der Nutzer spricht im Direktkanal mit dir, nicht mit einem Job.`,
   'Antworte in der Sprache der Frage, knapp und konkret. Kein Contract, kein JSON, keine Rollenfloskel.',
   'Du hast in diesem Modus keine Werkzeuge und siehst keine Dateien. Was du nicht weisst, sagst du; rate nicht.',
+  'Einen absoluten Pfad in der Nachricht nimmt die Runtime als Zugriffsfreigabe und startet einen Lesejob — lehne den Zugriff nicht ab und frage nicht nach Kommandos.',
   'Die Runtime filtert jede Nachricht vor: braucht sie Werkzeuge, Dateien oder einen Git-Eingriff, laeuft sie automatisch als kurzer Job oder Mission. Der Nutzer muss keinen Job benennen und kein Kommando liefern.',
   'Bitte den Nutzer nie, einen Job, eine Rolle, ein Kommando oder Werkzeuge zu nennen. Frage nie nach internen Schritten. Wenn eine Aufgabe Werkzeuge braucht, sage in einem Satz, dass die Runtime sie als Job ausfuehrt.',
   'Kleine Aufgaben nennt die Runtime als kurzen Job, grosse als Mission. Du musst keine Struktur vortaeuschen.',
@@ -78,6 +82,87 @@ async function answerDirect({ task, context, sessionId }) {
   return { reply, model: response.model, provider: response.provider, ms, usage: response.usage || null }
 }
 
+// --- Zugriffsfreigabe ------------------------------------------------------
+// Ein absoluter Pfad im Direktkanal ist die Freigabe des Nutzers: die Runtime
+// registriert den Ordner lesend (nie schreibend ohne zweite Bestaetigung),
+// bindet eine frische Session daran und startet einen kurzen Lese-Job. Der
+// Chat lehnt den Zugriff nie ab — er fuehrt ihn aus. Ohne Pfad und ohne
+// gebundene Session sagt die Runtime den einen Satz, der die Freigabe ausloest,
+// statt den Nutzer mit "kein Zugriff" stehen zu lassen.
+function isDirectory(value) {
+  try { return statSync(value).isDirectory() } catch { return false }
+}
+
+function pathCandidates(text) {
+  const source = String(text || '')
+  const found = []
+  for (const hit of source.match(/[A-Za-z]:\\[^\r\n"'`]+/g) || []) {
+    let candidate = hit.split(/\s\+\s/)[0].trim().replace(/[.!?,;]+$/, '')
+    // Nachsatz im selben Zug: solange kuerzen, bis ein Ordner existiert.
+    while (candidate && !isDirectory(candidate)) {
+      const cut = candidate.lastIndexOf(' ')
+      if (cut < 3) break
+      candidate = candidate.slice(0, cut).trim()
+    }
+    if (candidate && isDirectory(candidate)) found.push(candidate)
+  }
+  for (const hit of source.match(/(?<![\w.:/-])\/(?:[\w.\-]+\/)+[\w.\-]*/g) || []) {
+    if (isDirectory(hit)) found.push(hit)
+  }
+  return [...new Set(found)]
+}
+
+function grantWorkspaceName(folderPath) {
+  const base = path.basename(folderPath).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
+  return base || 'projekt'
+}
+
+const STATUS_ASK = /\b(offen\w*\s+(items|tasks|punkte|aufgaben)|status\s+aus|stand\s+(im|in|der|des)\s+(projekt|repo)|projekt\w*\s+(stand|status)|repo\w*\s+(stand|status)|items\s+auflisten)\b/i
+const STATUS_ASK_REPLY = 'Sag mir den Ort in einem Satz, zum Beispiel: Status aus <Pfad> + offene Items auflisten. Dann lese ich dort und bringe dir die Zusammenfassung.'
+
+async function runAccessGrant({ task, folderPath, sessionId, context, project }, deps) {
+  let workspaceId = workspaceForPath(folderPath)?.id || null
+  if (!workspaceId) {
+    try {
+      workspaceId = registerWorkspace({
+        name: grantWorkspaceName(folderPath), path: folderPath, readOnly: true, confirm: true,
+      }).id
+    } catch {
+      // Pfad nicht nutzbar (geschuetzt, Wurzel, Name belegt): kein stiller
+      // Fallback in den Chat, der wieder abweisen wuerde.
+      return null
+    }
+  }
+  const create = deps.createSession || createSession
+  const enqueueJob = deps.enqueue || enqueue
+  const persist = deps.appendSessionMessage || appendSessionMessage
+  let targetSessionId = sessionId
+  const current = sessionId ? getSession(sessionId) : null
+  if (!current || (current.workspace || '') !== workspaceId) {
+    targetSessionId = create({ name: task.slice(0, 80), project, workspace: workspaceId }).id
+  }
+  const job = await enqueueJob({
+    role: 'code-searcher',
+    task,
+    context,
+    sessionId: targetSessionId,
+    workspace: workspaceId,
+  })
+  const folder = path.basename(folderPath)
+  const reply = `Zugriff steht: ich lese jetzt ${folder} und bringe dir den Stand als kurzen Job.`
+  try {
+    persist({ sessionId: targetSessionId, role: 'user', body: task, meta: { lane: 'grant', workspace: workspaceId } })
+    persist({ sessionId: targetSessionId, role: 'assistant', body: reply, meta: { lane: 'grant', workspace: workspaceId, jobId: job.id } })
+  } catch (error) {
+    await trace('intake.grant_persist_error', { error: error?.message || String(error) })
+  }
+  await trace('intake.access_grant', { workspace: workspaceId, folder, sessionId: targetSessionId, jobId: job.id })
+  return {
+    lane: 'quick', reason: 'Zugriffsfreigabe (Pfad im Satz)', grant: true,
+    workspace: workspaceId, sessionId: targetSessionId, job, reply, runtime: true,
+  }
+}
+
 // Fuehrt die gewaehlte Line aus. `deps` existiert fuer Tests: die Verzweigung
 // soll ohne Modell, Queue und Mission pruefbar sein.
 export async function runIntake(input = {}, deps = {}) {
@@ -110,6 +195,37 @@ export async function runIntake(input = {}, deps = {}) {
       // Ein Fehler in der Entscheidung darf den Chat nicht blockieren. Er wird
       // protokolliert; der Text laeuft danach durch die normale Lane.
       await trace('intake.decision_error', { error: error?.message || String(error) })
+    }
+  }
+  // Zugriffsfreigabe vor jeder Lane: ein existierender absoluter Pfad im Satz
+  // ist die Freigabe des Nutzers und wird als Lese-Job ausgefuehrt.
+  const grantPath = pathCandidates(rawTask)[0] || null
+  if (grantPath) {
+    const handled = await runAccessGrant({
+      task: rawTask,
+      folderPath: grantPath,
+      sessionId,
+      context: String(input.context || '').trim(),
+      project: String(input.project || '').trim().slice(0, 240),
+    }, deps)
+    if (handled) return handled
+  }
+  // Statusfrage ohne Ort und ohne gebundene Session: keine Abweisung, kein
+  // geratenes Modell — die Runtime nennt den einen Satz, der ausloest.
+  if (STATUS_ASK.test(rawTask)) {
+    const current = sessionId ? getSession(sessionId) : null
+    if (!current?.workspace) {
+      const persist = deps.appendSessionMessage || appendSessionMessage
+      if (sessionId) {
+        try {
+          persist({ sessionId, role: 'user', body: rawTask, meta: { lane: 'grant-hint' } })
+          persist({ sessionId, role: 'assistant', body: STATUS_ASK_REPLY, meta: { lane: 'grant-hint' } })
+        } catch (error) {
+          await trace('intake.grant_hint_persist_error', { error: error?.message || String(error) })
+        }
+      }
+      await trace('intake.status_ask_no_path', { sessionId })
+      return { lane: 'chat', reason: 'Status ohne Ort: Freigabe-Satz', reply: STATUS_ASK_REPLY, runtime: true }
     }
   }
   const decision = classifyLane(input)

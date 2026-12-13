@@ -6,11 +6,12 @@
 // konfiguriert sie einmal beim Laden; ohne Konfiguration reiht die Queue ein,
 // startet aber nichts — das ist Absicht und nicht still, der einzige Importeur
 // ist der Orchestrator.
-import { get, run, tx } from './db.mjs'
+import { get, run, tx, withGlobal, withWorkspace } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
 import { listRoles } from './roles.mjs'
 import { assertSessionActive, boundWorkspace } from './session-repo.mjs'
+import { workspaceOfSession } from './session/store-resolve.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { jobShapeProblem } from './domain/job-input.mjs'
 import { MANAGER_ROLES, WRITE_ROLES } from './domain/hierarchy.mjs'
@@ -143,7 +144,7 @@ function legacyTargetProblem(input = {}) {
   if (kind !== 'legacy_system') {
     return { code: 'bad_request', text: 'targetAgentKey ist nur fuer legacy_system erlaubt', feld: 'targetAgentKey' }
   }
-  const target = get('SELECT agent_key, role, team, state FROM agents WHERE agent_key = ?', key)
+  const target = withGlobal(() => get('SELECT agent_key, role, team, state FROM agents WHERE agent_key = ?', key))
   if (!target || target.team !== 'legacy') {
     return { code: 'bad_request', text: `Legacy-Ziel unbekannt: ${key}`, feld: 'targetAgentKey' }
   }
@@ -224,7 +225,22 @@ export async function enqueueBatch(inputs = [], options = {}) {
   // auch wenn zwei Manager-Tool-Calls gleichzeitig planen. Der guard validiert
   // und liefert die tatsaechlich einzufuegenden Eingaben; ein Fehler rollt
   // alles zurueck, auch bereits geplante Jobs.
-  const jobs = tx(() => {
+  // Ein Batch gehoert zu genau einem Store: alle Eingaben muessen auf
+  // denselben Workspace zeigen (Session-Bindung oder expliziter Eintrag).
+  // Gemischte Batches wuerden eine Transaktion ueber zwei Dateien brauchen.
+  const batchWorkspaces = new Set(list.map((input) => {
+    const sid = input?.sessionId ?? input?.session_id ?? null
+    if (sid) {
+      const ws = workspaceOfSession(sid)
+      return ws === null ? '' : ws
+    }
+    return String(input?.workspace || '')
+  }))
+  if (batchWorkspaces.size > 1) {
+    throw Object.assign(new Error('Batch ueber mehrere Workspaces ist nicht erlaubt'), { code: 'bad_request', feld: 'workspace' })
+  }
+  const batchWorkspace = [...batchWorkspaces][0] || ''
+  const jobs = withWorkspace(batchWorkspace, () => tx(() => {
     const finalInputs = options.guard ? options.guard() : list
     // Dieselben Caps wie an der HTTP-Tuer (domain/job-input.mjs). Mission,
     // Manager und Schwarm rufen hier vorbei an server.mjs — ohne diese Pruefung
@@ -251,7 +267,7 @@ export async function enqueueBatch(inputs = [], options = {}) {
       if (acceptance) throw Object.assign(new Error(acceptance.text), { code: acceptance.code, feld: acceptance.feld })
     }
     return enqueueBatchInTx(finalInputs)
-  })
+  }))
   for (const job of jobs) await trace('job.queued', { jobId: job.id, role: job.role, threadId: job.threadId, parentId: job.parentId, workspace: job.workspace || null })
   runtime.pump()
   return jobs

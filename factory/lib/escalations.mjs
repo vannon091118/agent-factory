@@ -4,7 +4,7 @@
 // keinen Schreiber — die Akte zeigte immer `null`. `escalate` ist der einzige
 // Schreibpfad; er validiert ueber `domain/escalation.mjs`, damit kein Fall
 // ohne Owner oder naechste Aktion entsteht.
-import { all, get, run, tx } from './db.mjs'
+import { all, findRowStoreId, get, mapStores, run, tx, withWorkspace } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { DEFAULT_OWNER, escalationProblem, escalationSeverity } from './domain/escalation.mjs'
@@ -27,6 +27,11 @@ function rowToEscalation(row) {
 }
 
 export function openEscalationFor(missionId, cause) {
+  const ws = findRowStoreId('missions', 'id', missionId)
+  return withWorkspace(ws === null ? '' : ws, () => openEscalationForInStore(missionId, cause))
+}
+
+function openEscalationForInStore(missionId, cause) {
   return rowToEscalation(get(
     `SELECT * FROM escalations WHERE mission_id = ? AND cause = ? AND state = 'open'
      ORDER BY created_at DESC LIMIT 1`,
@@ -36,6 +41,11 @@ export function openEscalationFor(missionId, cause) {
 }
 
 export function openEscalationForJob(jobId, cause) {
+  const ws = findRowStoreId('jobs', 'id', jobId)
+  return withWorkspace(ws === null ? '' : ws, () => openEscalationForJobInStore(jobId, cause))
+}
+
+function openEscalationForJobInStore(jobId, cause) {
   return rowToEscalation(get(
     `SELECT * FROM escalations WHERE job_id = ? AND cause = ? AND state = 'open'
      ORDER BY created_at DESC LIMIT 1`,
@@ -45,12 +55,25 @@ export function openEscalationForJob(jobId, cause) {
 }
 
 export function getEscalation(id) {
+  const ws = findRowStoreId('escalations', 'id', id)
+  return withWorkspace(ws === null ? '' : ws, () => getEscalationInStore(id))
+}
+
+function getEscalationInStore(id) {
   return rowToEscalation(get('SELECT * FROM escalations WHERE id = ?', id))
 }
 
 // Lesesicht fuer `GET /api/escalations`. Der Export kam mit der Route zurueck:
 // vorher gab es keinen Leser ausserhalb von Tests.
 export function listEscalations({ state = 'open', limit = 50 } = {}) {
+  const capped = Math.max(1, Math.min(200, Number(limit) || 50))
+  const merged = []
+  for (const { value } of mapStores(() => listEscalationsInStore({ state, limit: capped }))) merged.push(...value)
+  merged.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+  return merged.slice(0, capped)
+}
+
+function listEscalationsInStore({ state = 'open', limit = 50 } = {}) {
   const capped = Math.max(1, Math.min(200, Number(limit) || 50))
   const rows = state === 'all'
     ? all('SELECT * FROM escalations ORDER BY created_at DESC LIMIT ?', capped)
@@ -63,7 +86,16 @@ export function listEscalations({ state = 'open', limit = 50 } = {}) {
 // nicht in jedem Aufrufer mit einer zweiten SELECT-Abfrage. `created` sagt dem
 // Aufrufer, ob er den Board-Eintrag schreiben darf — sonst entstuende bei
 // jedem erneuten Block ein zweiter Thread.
-export function escalate({
+export function escalate(input = {}) {
+  // Ein Fall gehoert zur Mission oder zum Job — und damit in deren Store.
+  const missionRef = input?.missionId || null
+  const ws = missionRef
+    ? findRowStoreId('missions', 'id', missionRef)
+    : input?.jobId ? findRowStoreId('jobs', 'id', input.jobId) : null
+  return withWorkspace(ws === null ? '' : ws, () => escalateInStore(input))
+}
+
+function escalateInStore({
   missionId = null,
   jobId = null,
   cause,
@@ -124,7 +156,12 @@ export function escalate({
 // geschlossen, und der Aufrufer erfaehrt, ob er derjenige war. Der Pfad ist
 // ueber `POST /api/escalations/:id/resolve` erreichbar; ohne ihn konnten
 // Eskalationen im Betrieb nie geschlossen werden.
-export function resolveEscalation(id, { resolvedAt = nowIso() } = {}) {
+export function resolveEscalation(id, options = {}) {
+  const ws = findRowStoreId('escalations', 'id', id)
+  return withWorkspace(ws === null ? '' : ws, () => resolveEscalationInStore(id, options))
+}
+
+function resolveEscalationInStore(id, { resolvedAt = nowIso() } = {}) {
   const info = run(
     `UPDATE escalations SET state = 'resolved', resolved_at = ? WHERE id = ? AND state = 'open'`,
     resolvedAt,

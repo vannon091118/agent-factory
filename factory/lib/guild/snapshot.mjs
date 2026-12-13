@@ -4,7 +4,9 @@
 import { existsSync } from 'node:fs'
 import { all, get, run, tx } from '../db.mjs'
 import { emitEvent } from '../events/emit.mjs'
-import { composeStage, identityFor } from '../identities.mjs'
+import { composeStage, composeStatus, identityFor } from '../identities.mjs'
+import { withGlobal as withGlobalStore } from '../db.mjs'
+import { hasTextDebris, spokenSentence } from '../../shared/ereignis-sprache.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp, syncProgression } from '../progression.mjs'
 import { providers } from '../providers.mjs'
 import { refreshRivalries } from '../relation.mjs'
@@ -95,8 +97,15 @@ function projectIdentities(rows, metrics) {
   return rows.map((row) => {
     const metric = metrics.get(row.id) || blankMetric()
     const lvl = levelForXp(metric.xp, LEVEL_THRESHOLDS_BASE)
-    const idle = latestGuildLine(row.id, 'idle') || row.idle_line || composeIdleFor(row.name, row.tone)
-    const stage = latestGuildLine(row.id, 'stage') || row.stage_text || composeStage({
+    const idle = spokenSentence(latestGuildLine(row.id, 'idle') || row.idle_line || '', '') || composeIdleFor(row.name, row.tone)
+    // Bestand wird beim Lesen verdichtet: alte Rohzeilen erscheinen nie
+    // unverdaut in der API, die Guilde liest dieselbe Sprachstelle.
+    const storedStatus = latestGuildLine(row.id, 'status') || ''
+    const status = hasTextDebris(storedStatus)
+      ? composeStatus({ name: row.name, tone: row.tone, result: storedStatus })
+      : storedStatus
+    const storedStage = latestGuildLine(row.id, 'stage') || row.stage_text || ''
+    const stage = spokenSentence(storedStage, '') || composeStage({
       name: row.name,
       tone: row.tone,
       summary: `${profileFor(row.role).label} ist bereit.`,
@@ -116,7 +125,7 @@ function projectIdentities(rows, metrics) {
       idle,
       stage,
       latest: {
-        status: latestGuildLine(row.id, 'status'),
+        status,
         idle,
         stage,
       },
@@ -199,7 +208,13 @@ function persistGuildWeights(weights) {
  * (maximal 12). Die Gewichte werden mit der Evidenzmenge nachgezogen; der
  * Modell-Router selbst bleibt unveraendert.
  */
-export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
+export function guildSnapshot(input = {}) {
+  // Die Gilde ist globaler Bestand — gelesen wird immer im globalen Store,
+  // auch aus einem Workspace-Kontext heraus (Status, Routing).
+  return withGlobalStore(() => guildSnapshotInStore(input))
+}
+
+function guildSnapshotInStore({ role = '', taskDomain = '' } = {}) {
   ensureGuildTables()
   // Kein blinder Ledger-Vollsync in einem GET: nur wenn ein terminaler Job
   // noch keine Ledger-Zeile hat. Der Normalfall ist am Jobende synchronisiert.

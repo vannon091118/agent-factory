@@ -387,7 +387,14 @@ try {
   ok('session.api.archive',
     archivedAgain.state === 'archived' && Boolean(archivedAgain.archivedAt) && Boolean(archivedAgain.expiresAt),
     `${archivedAgain.state} · ${archivedAgain.expiresAt}`)
-  const deletedResponse = await fetch(`${BASE}/api/sessions/${session.id}`, { method: 'DELETE' })
+  // Loeschen braucht die Bestaetigung im Request: ohne confirm=1 bleibt die
+  // Session (400), mit confirm=1 ist sie weg (200, danach 404).
+  const unconfirmedResponse = await fetch(`${BASE}/api/sessions/${session.id}`, { method: 'DELETE' })
+  const stillThereResponse = await fetch(`${BASE}/api/sessions/${session.id}`)
+  ok('session.api.delete_requires_confirm',
+    unconfirmedResponse.status === 400 && stillThereResponse.status === 200,
+    `DELETE ${unconfirmedResponse.status}, GET ${stillThereResponse.status}`)
+  const deletedResponse = await fetch(`${BASE}/api/sessions/${session.id}?confirm=1`, { method: 'DELETE' })
   const deletedBody = await deletedResponse.json().catch(() => ({}))
   const goneResponse = await fetch(`${BASE}/api/sessions/${session.id}`)
   ok('session.api.delete',

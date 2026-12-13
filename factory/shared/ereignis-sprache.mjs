@@ -878,3 +878,100 @@ export function eventLanguageFaults(value) {
   for (const [pattern, label] of FORBIDDEN) if (pattern.test(bare)) faults.push(label)
   return faults
 }
+
+// --- Gesprochene Zeile -----------------------------------------------------
+// Buehne, Briefe und Puls zeigen Saetze aus der Arbeit — aber nie den
+// Rohtext des Modells. Diese Stelle verdichtet jeden Fremdtext (Summary,
+// Handoff, Aufgabe) deterministisch: saubere Prosa bleibt woertlich,
+// technischer Schutt wird durch die Fakten ersetzt, die in ihm stecken —
+// geteilt, fehlt noch, wie weit die Schritte sind. Kein Modell, kein Netz:
+// dieselbe Eingabe ergibt denselben Satz, in jeder Ansicht gleich.
+
+const WORD_NUMBERS = Object.freeze([
+  'null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf',
+])
+const wordNumber = (value) => {
+  const n = Math.trunc(Number(value) || 0)
+  return n >= 0 && n < WORD_NUMBERS.length ? WORD_NUMBERS[n] : String(n)
+}
+
+// Schutt ist, was die Sprachform fuer Erzaehltexte verbietet — ohne deren
+// Satzform (Anfang, Ende, Mindestlaenge), weil Status-Teile Fragmente sind.
+const TEXT_DEBRIS = [
+  /\b(undefined|null|NaN)\b/i,
+  /[—–]/,
+  /·/,
+  /[{}[\]]/,
+  /\b(job|thread|agent|session|mission|release|escalation)-\w+/i,
+  /\b[a-z]{2,}-\d{2}\b/i,
+  /\b\d{2,5}\s?(ms|px|B)\b/,
+  /\b(Session|Token|Worker|Gate|JSON|API|DB|Port|Hash|Exit|Commit|Merge|Deploy)\b/,
+  /\b[A-Z]{3,}\b/,
+  /\.(json|mjs|cjs|js|ts|tsx|md|txt|html|css|lock|yml|yaml|toml)\b/i,
+  /\d+\s*×\s*\d+/,
+  /\//,
+  /:/,
+  /\bhttps?\b/i,
+]
+
+export function hasTextDebris(value) {
+  const bare = text(value).replace(/„[^“]*“/g, ' ')
+  if (!bare) return false
+  return TEXT_DEBRIS.some((pattern) => pattern.test(bare))
+}
+
+// Die Fakten, die ein Rohtext ueber die Arbeit verraten kann, ohne seinen
+// Wortlaut zu uebernehmen: Teilung (mit Zahl als Wort), fehlendes Blatt,
+// Stand der Schritte als Bruch oder als offene Punkte.
+function cozyFacts(raw) {
+  const t = text(raw)
+  const facts = []
+  const splitCount = t.match(/(\d+)\s*(?:Teamaufträge|Teamauftraege|Teilaufträge|Aufträge|Auftraege|Pakete|Arbeitspakete|Schritte|Jobs)/i)
+  if (/zerleg|teilt|atomiz|split/i.test(t)) {
+    facts.push(splitCount
+      ? `den Plan in ${wordNumber(splitCount[1])} kleine Pakete geteilt`
+      : 'den Plan auf dem Tisch ausgebreitet und geteilt')
+  } else if (splitCount) {
+    facts.push(`die Arbeit in ${wordNumber(splitCount[1])} kleine Pakete geteilt`)
+  }
+  if (/fehlt|ENOENT|nicht gefunden|missing|existiert nicht|no such/i.test(t)) {
+    facts.push('ein Blatt liegt noch nicht auf dem Tisch')
+  }
+  const fraction = t.match(/(\d+)\s*\/\s*(\d+)/)
+  if (fraction && Number(fraction[2]) > 0) {
+    const ratio = Number(fraction[1]) / Number(fraction[2])
+    facts.push(ratio >= 0.6
+      ? 'die meisten Schritte kennen ihren Platz'
+      : 'einige Schritte suchen noch ihren Platz')
+  } else if (/offen|open/i.test(t)) {
+    facts.push('ein paar offene Punkte warten noch am Tisch')
+  }
+  return facts
+}
+
+const joinFacts = (facts) => facts.join(', ')
+
+// Teilsatz fuer den Status-Dialog: saubere Prosa bleibt (erster Satz,
+// eigenes Ende faellt weg), Schutt wird auf die Fakten verdichtet.
+export function spokenClause(raw, fallback = '') {
+  const t = text(raw)
+  if (!t) return text(fallback)
+  if (!hasTextDebris(t)) {
+    const first = t.split(/(?<=[.!?])\s+/)[0].replace(/[.!?]+$/, '')
+    return first ? first.charAt(0).toLowerCase() + first.slice(1) : text(fallback)
+  }
+  return joinFacts(cozyFacts(t)) || text(fallback)
+}
+
+// Ganzer Satz fuer Buehne, Briefe und Puls: saubere Prosa bleibt woertlich,
+// Schutt wird zum ruhigen Satz aus den Fakten. Ohne Befund faellt der Satz
+// ehrlich auf den Rueckgabewert zurueck, statt zu erfinden.
+export function spokenSentence(raw, fallback = '') {
+  const t = text(raw)
+  if (!t) return text(fallback)
+  if (!hasTextDebris(t)) return t
+  const clause = joinFacts(cozyFacts(t))
+  if (!clause) return text(fallback)
+  const sentence = clause.charAt(0).toUpperCase() + clause.slice(1)
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
+}

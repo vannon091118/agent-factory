@@ -27,7 +27,6 @@ export function DockComposer({ store, onDockMeasure }) {
   const [context, setContext] = useState('')
   const [role, setRole] = useState('orchestrator')
   const [boardBody, setBoardBody] = useState('')
-  const [mentions, setMentions] = useState('')
 
   const isOrch = entryMode === 'orchestrator'
   const selectableRoles = isOrch && roles.includes('orchestrator') ? ['orchestrator'] : roles
@@ -156,9 +155,11 @@ export function DockComposer({ store, onDockMeasure }) {
   const handleBoardSubmit = async (e) => {
     e.preventDefault()
     try {
+      // Pings stehen im Text selbst (@rolle) — ein zweites Feld dafuer war
+      // nur ein zweiter Ort fuer dieselbe Eingabe.
+      const mentions = [...new Set((boardBody.match(/@([a-z][a-z0-9_-]*)/gi) || []).map((m) => m.slice(1).toLowerCase()))].join(', ')
       await store.postBoard({ body: boardBody, mentions })
       setBoardBody('')
-      setMentions('')
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
     }
@@ -185,7 +186,11 @@ export function DockComposer({ store, onDockMeasure }) {
               <input
                 id="task"
                 placeholder={isOrch
-                  ? (liveOrch ? 'Nachricht an den laufenden Orchestrator …' : 'Auftrag, Frage oder Mission …')
+                  ? (liveOrch ? 'Nachricht an den laufenden Orchestrator …'
+                    : previewLane === 'chat' ? `Frage an ${ORCHESTRATOR_NAME} …`
+                    : previewLane === 'quick' ? `Auftrag an ${ORCHESTRATOR_NAME} …`
+                    : previewLane === 'mission' ? `Mission für ${ORCHESTRATOR_NAME} …`
+                    : 'Auftrag, Frage oder Mission …')
                   : 'Schnellauftrag — / fokussiert'}
                 autoComplete="off"
                 required
@@ -223,16 +228,6 @@ export function DockComposer({ store, onDockMeasure }) {
                       ? `Nächster Schritt: ${laneHint}`
                       : `Neuer Auftrag · ${ORCHESTRATOR_NAME} entscheidet, was daraus wird`}
                 </span>
-                <button
-                  className="ghost dock-second-mission"
-                  type="button"
-                  id="hierarchy"
-                  disabled={busy}
-                  title="Startet bewusst eine zweite Mission — auch während eine läuft."
-                  onClick={handleHierarchy}
-                >
-                  Neue Mission
-                </button>
               </div>
             ) : null}
             <div className="cadv">
@@ -318,6 +313,16 @@ export function DockComposer({ store, onDockMeasure }) {
               </button>
               <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
               <button className="ghost" type="button" id="swarm" disabled={busy} onClick={handleSwarm}>Schwarm</button>
+              <button
+                className="ghost"
+                type="button"
+                id="hierarchy"
+                disabled={busy}
+                title="Startet bewusst eine zweite Mission — auch während eine läuft."
+                onClick={handleHierarchy}
+              >
+                Neue Mission
+              </button>
             </div>
           </form>
           <form id="boardform" onSubmit={handleBoardSubmit}>
@@ -328,13 +333,6 @@ export function DockComposer({ store, onDockMeasure }) {
               required
               value={boardBody}
               onChange={(e) => setBoardBody(e.target.value)}
-            />
-            <input
-              id="mentions"
-              placeholder="pings: crosscheck, editor"
-              autoComplete="off"
-              value={mentions}
-              onChange={(e) => setMentions(e.target.value)}
             />
             <button type="submit">Posten</button>
           </form>

@@ -161,7 +161,14 @@ async function scoreCancelled(ledgerIds, rootId, fallbackRole, reason) {
 
 // Abbruch: queued/waiting werden sofort terminal, ein laufender Job bekommt
 // ein Flag. Der stepHook liest es und beendet den Job als cancelled.
+import { findRowStoreId as findJobStoreId, withWorkspace as withJobStore } from '../../db.mjs'
+
 export async function cancelJob(id, input = {}) {
+  const ws = findJobStoreId('jobs', 'id', id)
+  return ws === null ? cancelJobInStore(id, input) : withJobStore(ws, () => cancelJobInStore(id, input))
+}
+
+async function cancelJobInStore(id, input = {}) {
   const row = get('SELECT * FROM jobs WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
   const reason = String(input.reason || 'Vom Nutzer abgebrochen').slice(0, 400)

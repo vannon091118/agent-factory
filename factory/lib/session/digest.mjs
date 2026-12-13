@@ -8,10 +8,15 @@ import { noteScore } from '../weighting.mjs'
 import { DEFAULT_BUDGET, MAX_DIGEST_BYTES, normalizeBudget } from './model.mjs'
 import { getSession } from './lifecycle.mjs'
 import { pruneSession } from './notes.mjs'
+import { withSessionStore } from './store-resolve.mjs'
 
 // Ein Digest ist absichtlich kleiner als das Session-Budget: er wird bei jedem
 // Job in den Prompt gelegt, waehrend die Notizen persistent weiterwachsen.
 export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
+  return withSessionStore(id, () => sessionDigestInStore(id, limitBytes))
+}
+
+function sessionDigestInStore(id, limitBytes = MAX_DIGEST_BYTES) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) return { text: '', bytes: 0, budget: 0, dropped: 0, notes: 0, missing: true }
   const limit = Math.max(256, Math.min(
@@ -132,7 +137,11 @@ export function parseDigestEvents(rows = []) {
 // wird auf das kleinere Modell-/Session-Limit gesetzt und die Notizen werden
 // sofort verdraengt. Damit kann ein Fallback auf ein kleineres Modell den
 // Digest nicht mit einem alten Riesenbudget weiterlaufen lassen.
-export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = null, modelCapability = null } = {}) {
+export function rebudgetSession(id, options = {}) {
+  return withSessionStore(id, () => rebudgetSessionInStore(id, options))
+}
+
+function rebudgetSessionInStore(id, { budgetBytes = null, modelContextWindow = null, modelCapability = null } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   const requested = Number(budgetBytes ?? row.budget_bytes)

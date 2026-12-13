@@ -13,9 +13,10 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { all, get, run, tx } from './db.mjs'
+import { all, get, run, tx, withGlobal } from './db.mjs'
 import { FACTORY_DIR, config, newId, nowIso } from './store.mjs'
 import { resolveDataPaths } from '../shared/runtime-mode.mjs'
+import { hasTextDebris, spokenClause, spokenSentence } from '../shared/ereignis-sprache.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { CAST_ROLES, ROLE_CAST, SUPERSEDED_NAMES, canonicalRole, roleIdentity } from '../ui/cast.js'
 
@@ -169,18 +170,20 @@ const STATUS_TEMPLATES = Object.freeze({
     : `Hey! ${name} hier, ich habe ${result}. Was spielen wir als Nächstes?`,
 })
 
-// Ton -> Buehnen-Text. Der Vertrag darf einen eigenen stageText tragen; ohne
-// ihn beschreibt die Buehne die Identitaet, nicht das Formular.
+// Ton -> Buehnen-Text. Der Vertrag darf einen eigenen stageText tragen,
+// aber nur saubere Prosa: technischer Schutt wird nie zur Buehnenzeile
+// (stageLineFrom). Die Stimme steht als eigener Satz voran, danach spricht
+// der verdichtete Fakt — kein Doppelpunkt vor dem Rohtext.
 const STAGE_TEMPLATES = Object.freeze({
-  trocken: ({ name, summary }) => `${name} tritt vor: ${summary}`,
-  bestimmt: ({ name, summary }) => `${name} nimmt die Bühne: ${summary}`,
-  knapp: ({ name, summary }) => `${name}: ${summary}`,
-  neugierig: ({ name, summary }) => `${name} lehnt sich vor und sagt: ${summary}`,
-  schnell: ({ name, summary }) => `${name} eilt herein: ${summary}`,
-  handwerklich: ({ name, summary }) => `${name} stellt es auf die Bank: ${summary}`,
-  spoettisch: ({ name, summary }) => `${name} hebt eine Augenbraue: ${summary}`,
-  ruhig: ({ name, summary }) => `${name} sagt leise: ${summary}`,
-  spielerisch: ({ name, summary }) => `${name} springt auf die Bühne: ${summary}`,
+  trocken: ({ name, summary }) => `${name} tritt vor. ${summary}`,
+  bestimmt: ({ name, summary }) => `${name} nimmt die Bühne. ${summary}`,
+  knapp: ({ name, summary }) => `${name}. ${summary}`,
+  neugierig: ({ name, summary }) => `${name} lehnt sich vor. ${summary}`,
+  schnell: ({ name, summary }) => `${name} eilt herein. ${summary}`,
+  handwerklich: ({ name, summary }) => `${name} stellt es auf die Bank. ${summary}`,
+  spoettisch: ({ name, summary }) => `${name} hebt eine Augenbraue. ${summary}`,
+  ruhig: ({ name, summary }) => `${name} sagt leise. ${summary}`,
+  spielerisch: ({ name, summary }) => `${name} springt auf die Bühne. ${summary}`,
 })
 
 function toneKey(tone) {
@@ -717,8 +720,10 @@ export function updateIdentity(role, patch = {}) {
 
 export function composeStatus({ name, tone, result, followUp }) {
   const template = STATUS_TEMPLATES[toneKey(tone)]
-  const cleanResult = cleanText(result) || 'den Turn abgeschlossen'
-  const cleanFollowUp = cleanText(followUp)
+  // Der Status spricht aus den Fakten, nie aus dem Rohtext des Modells:
+  // saubere Prosa bleibt, Schutt wird in der Sprachstelle verdichtet.
+  const cleanResult = spokenClause(result, 'den Turn abgeschlossen')
+  const cleanFollowUp = spokenClause(followUp)
   return template({ name: cleanText(name) || 'Die Factory', result: cleanResult, followUp: cleanFollowUp })
 }
 
@@ -730,12 +735,29 @@ export function composeIdle({ name, tone } = {}) {
 
 export function composeStage({ name, tone, summary, stage = '' }) {
   const template = STAGE_TEMPLATES[toneKey(tone)]
-  const cleanSummary = cleanText(summary) || 'Der nächste Zug beginnt.'
   const label = cleanText(name) || 'Die Factory'
-  return template({ name: label, summary: stage ? `${stage}: ${cleanSummary}` : cleanSummary })
+  const stageSentence = spokenSentence(stage, '')
+  const body = spokenSentence(summary, 'Der nächste Zug beginnt.')
+  const prefix = stageSentence && /[.!?]$/.test(stageSentence) && stageSentence !== body ? `${stageSentence} ` : ''
+  return template({ name: label, summary: `${prefix}${body}` })
 }
 
-export function recordLine({ role, kind, text, tone = '', source = 'runtime', jobId = null }) {
+// Ein Buehnen-Text aus dem Vertrag gilt nur, wenn er gesprochen werden kann.
+// Technischer Schutt faellt auf die verdichtete Zeile zurueck — der Aufruf
+// aus dem Turn bleibt derselbe, die Buehne zeigt nie den Rohtext.
+export function stageLineFrom({ name, tone, summary, stageText = '' } = {}) {
+  const greeted = cleanText(stageText)
+  if (greeted && !hasTextDebris(greeted)) return greeted
+  return composeStage({ name, tone, summary })
+}
+
+export function recordLine(input) {
+  // Identitaets-Zeilen sind globaler Bestand (die Gilde ist ein Team fuer
+  // alle Workspaces) — nie im Store des gerade laufenden Jobs.
+  return withGlobal(() => recordLineInStore(input))
+}
+
+function recordLineInStore({ role, kind, text, tone = '', source = 'runtime', jobId = null }) {
   ensureIdentityTables()
   const cleanRole = String(role || '').trim()
   const cleanKind = String(kind || '').trim()
@@ -766,7 +788,11 @@ export function recordLine({ role, kind, text, tone = '', source = 'runtime', jo
 // Ein Turn ist ein Status-Dialog, ein Idle-Satz und ein Buehnen-Text. Der
 // Idle-Satz wird nur einmal in den Pool gelegt (dedupe_key), der Status- und
 // Buehnen-Text jedes Mal, damit die Buehne den letzten Zug zeigt.
-export function recordTurnIdentity({ role, result, followUp = '', stageText = '', jobId = null } = {}) {
+export function recordTurnIdentity(input = {}) {
+  return withGlobal(() => recordTurnIdentityInStore(input))
+}
+
+function recordTurnIdentityInStore({ role, result, followUp = '', stageText = '', jobId = null } = {}) {
   ensureIdentityTables()
   const cleanRole = String(role || '').trim()
   if (!cleanRole) return null
@@ -774,7 +800,7 @@ export function recordTurnIdentity({ role, result, followUp = '', stageText = ''
   if (!identity) return null
   const status = composeStatus({ name: identity.name, tone: identity.tone, result, followUp })
   const idle = identity.idleLine || composeIdle({ name: identity.name, tone: identity.tone })
-  const stage = cleanText(stageText) || composeStage({ name: identity.name, tone: identity.tone, summary: result })
+  const stage = stageLineFrom({ name: identity.name, tone: identity.tone, summary: result, stageText })
   recordLine({ role: cleanRole, kind: 'status', text: status, tone: identity.tone, source: 'turn', jobId })
   recordLine({ role: cleanRole, kind: 'idle', text: idle, tone: identity.tone, source: 'seed' })
   recordLine({ role: cleanRole, kind: 'stage', text: stage, tone: identity.tone, source: 'turn', jobId })

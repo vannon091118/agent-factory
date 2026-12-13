@@ -13,6 +13,10 @@ export function columnsAndBackfill({ db, dbExisted, ensureColumn }) {
   ensureColumn('missions', 'stage_step_id TEXT')
   ensureColumn('mission_stages', 'step_id TEXT')
   ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
+  // Forum je Session: Bestand ohne Session bleibt NULL (global sichtbar),
+  // neue Threads tragen ihre Session und sind nur dort sichtbar.
+  ensureColumn('threads', 'session_id TEXT')
+  db.exec('CREATE INDEX IF NOT EXISTS threads_session ON threads(session_id, created_at)')
   ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
   ensureColumn('sessions', 'archived_at TEXT')
   ensureColumn('sessions', 'purge_after TEXT')

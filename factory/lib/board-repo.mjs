@@ -1,17 +1,30 @@
 // Board-Persistenz: Threads, Kommentare und Belege. Der Orchestrator bleibt Queue.
-import { all, get, run, tx } from './db.mjs'
+import { all, get, run, tx, withGlobal } from './db.mjs'
 import { nowIso, newId, config } from './store.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { threadFromRow } from './records.mjs'
 import { parseJson } from './records.mjs'
 
-export async function boardPostIn({ author = 'agent', role = null, title, body, mentions = [] }, enqueue) {
+export async function boardPostIn(input, enqueue) {
+  // Das Forum liegt im globalen Store, gehoert aber zur Session: eine neue
+  // Session startet mit leerem Forum. Gelesen und geschrieben wird immer
+  // global, die Sichtung filtert nach session_id.
+  return withGlobal(() => boardPostInStore(input, enqueue))
+}
+
+async function boardPostInStore({ author = 'agent', role = null, title, body, mentions = [], sessionId = null }, enqueue) {
   if (!body) throw Object.assign(new Error('body ist Pflicht'), { code: 'bad_request' })
   const wanted = [...new Set(Array.isArray(mentions) ? mentions : [])]
+  const cleanSessionId = sessionId ? String(sessionId) : null
   let thread = null
   if (wanted.length && role) {
-    thread = all(`SELECT * FROM threads WHERE status = 'open'`).find((row) =>
+    // Wiederaufnahme nur im selben Forum: eine Session erbt keine offenen
+    // Threads aus einer anderen (sonst waere ihr Forum nicht leer).
+    const openThreads = cleanSessionId
+      ? all(`SELECT * FROM threads WHERE status = 'open' AND session_id = ?`, cleanSessionId)
+      : all(`SELECT * FROM threads WHERE status = 'open' AND session_id IS NULL`)
+    thread = openThreads.find((row) =>
       parseJson(row.mentions, []).includes(role),
     )
   }
@@ -22,17 +35,18 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
     if (!thread) {
       threadId = newId('thread')
       run(
-        'INSERT INTO threads(id, title, author, role, status, mentions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO threads(id, title, author, role, status, mentions, session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         threadId,
         title || body.slice(0, 60),
         author,
         role,
         'open',
         JSON.stringify(wanted),
+        cleanSessionId,
         nowIso(),
       )
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
-      emitEvent('board.post', { threadId, author, mentions: wanted })
+      emitEvent('board.post', { threadId, author, mentions: wanted, sessionId: cleanSessionId })
     } else {
       threadId = thread.id
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
@@ -58,6 +72,7 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
   for (const target of autoReply) {
     await enqueue({
       role: target,
+      sessionId: cleanSessionId,
       task: `Antworte im Board-Thread "${title || body.slice(0, 60)}" auf den offenen Punkt. Belege mit Pfad:Zeile oder Befund.`,
       context: all('SELECT author, body FROM comments WHERE thread_id = ?', threadId)
         .map((c) => `${c.author}: ${c.body}`)
@@ -70,6 +85,10 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
 }
 
 export async function commentOnThread(threadId, author, body) {
+  return withGlobal(() => commentOnThreadStore(threadId, author, body))
+}
+
+async function commentOnThreadStore(threadId, author, body) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const hadReceipt = Boolean(thread.receipts[author])
@@ -100,6 +119,10 @@ export async function commentOnThread(threadId, author, body) {
 }
 
 export async function fetchThread(threadId, role) {
+  return withGlobal(() => fetchThreadStore(threadId, role))
+}
+
+async function fetchThreadStore(threadId, role) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const receipt = thread.receipts[role]
@@ -115,6 +138,10 @@ export async function fetchThread(threadId, role) {
 }
 
 export async function readThread(threadId, role) {
+  return withGlobal(() => readThreadStore(threadId, role))
+}
+
+async function readThreadStore(threadId, role) {
   const thread = threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
   if (!thread) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   const receipt = thread.receipts[role]
@@ -132,6 +159,10 @@ export async function readThread(threadId, role) {
 }
 
 export async function closeThread(threadId) {
+  return withGlobal(() => closeThreadStore(threadId))
+}
+
+async function closeThreadStore(threadId) {
   const row = get('SELECT * FROM threads WHERE id = ?', threadId)
   if (!row) throw Object.assign(new Error('Thread unbekannt'), { code: 'not_found' })
   run('UPDATE threads SET status = ?, closed_at = ? WHERE id = ?', 'closed', nowIso(), threadId)
@@ -139,6 +170,16 @@ export async function closeThread(threadId) {
   return threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
 }
 
-export function threads() {
-  return all('SELECT * FROM threads ORDER BY created_at ASC, rowid ASC').map(threadFromRow)
+export function threads(sessionId = null) {
+  return withGlobal(() => threadsStore(sessionId))
+}
+
+function threadsStore(sessionId = null) {
+  // Mit Session: nur deren Threads (eine neue Session ist leer). Ohne:
+  // der globale Bestand wie bisher.
+  const scope = sessionId ? String(sessionId) : null
+  const rows = scope
+    ? all('SELECT * FROM threads WHERE session_id = ? ORDER BY created_at ASC, rowid ASC', scope)
+    : all('SELECT * FROM threads ORDER BY created_at ASC, rowid ASC')
+  return rows.map(threadFromRow)
 }

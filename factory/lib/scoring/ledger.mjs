@@ -1,6 +1,6 @@
 // Score-Ledger: die persistierte Zeile ist aus den Job-Ergebnissen abgeleitet.
 // Reine Auslagerung aus model-router.mjs, keine Semantik geaendert.
-import { all, get, run, tx } from '../db.mjs'
+import { all, findRowStoreId, get, run, tx, withGlobal, withWorkspace } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { aggregateOutcomes, jobOutcomes } from '../job-ledger.mjs'
 import {
@@ -14,6 +14,10 @@ import {
 } from '../routing-policy.mjs'
 
 export function loadScores(scope) {
+  return withGlobal(() => loadScoresInStore(scope))
+}
+
+function loadScoresInStore(scope) {
   const out = {}
   // Veraltete Zeilen bleiben lesbar (`modelScores`), ranken aber nicht mit:
   // vor der Markierung waren sie geloescht, und ein Rebuild soll die Rangfolge
@@ -43,7 +47,11 @@ export function loadScores(scope) {
 // Der gelernte Vektor eines Modells fuer einen Scope. Reine Lesefunktion: der
 // Battle-Pin braucht genau diesen Vektor, ohne den ganzen Score-Katalog zu
 // laden. Fehlt eine Zeile, bleibt der neutrale Default sichtbar.
-export function learnedVectorFor({ scope, provider, model } = {}) {
+export function learnedVectorFor(input = {}) {
+  return withGlobal(() => learnedVectorForInStore(input))
+}
+
+function learnedVectorForInStore({ scope, provider, model } = {}) {
   const fallback = normalizeVector(DEFAULT_VECTOR)
   if (!scope || !provider || !model) {
     return {
@@ -165,7 +173,11 @@ export function recordModelOutcome({
 // S4: Die Zeile ist abgeleitet, nicht fortgeschrieben. Geschrieben wird der
 // absolute Stand des Ledgers, damit ein Rebuild nach jedem Schreibfehler wieder
 // denselben Wert erzeugt.
-function writeLedgerScore({ scope, provider, model, aggregate }) {
+function writeLedgerScore(input) {
+  return withGlobal(() => writeLedgerScoreInStore(input))
+}
+
+function writeLedgerScoreInStore({ scope, provider, model, aggregate }) {
   const vector = normalizeVector({
     quality: aggregate.quality,
     reliability: aggregate.reliability,
@@ -212,7 +224,10 @@ function writeLedgerScore({ scope, provider, model, aggregate }) {
 // bilden. Ein Provider-Versuch ohne Job schreibt hier nichts.
 export function recordJobOutcome(jobId) {
   if (!jobId) return null
-  const row = get('SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage FROM jobs WHERE id = ?', jobId)
+  // Der Job lebt in seinem Workspace-Store; der Score ist globaler Bestand.
+  // Lesen dort, schreiben (ueber refreshModelScore) hier oben global.
+  const storeId = findRowStoreId('jobs', 'id', jobId)
+  const row = storeId === null ? null : withWorkspace(storeId, () => get('SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage FROM jobs WHERE id = ?', jobId))
   if (!row || !row.provider || !row.model) return null
   return refreshModelScore({
     scope: classifyTask(row.role, row.task),
@@ -232,6 +247,10 @@ export function refreshModelScore({ scope, provider, model }) {
 // Stand nicht auf null setzen. Sie bekommen `stale = 1` und ranken danach nicht
 // mehr mit (loadScores), bleiben aber als Wert lesbar.
 export function rebuildModelScores() {
+  return withGlobal(() => rebuildModelScoresInStore())
+}
+
+function rebuildModelScoresInStore() {
   const groups = new Map()
   for (const outcome of jobOutcomes()) {
     const key = scoreKey(outcome.scope, outcome.provider, outcome.model)
@@ -256,6 +275,10 @@ export function rebuildModelScores() {
 }
 
 export function modelScores(scope = null) {
+  return withGlobal(() => modelScoresInStore(scope))
+}
+
+function modelScoresInStore(scope = null) {
   const rows = scope
     // Deterministisch nach Schluessel, nicht nach Schreibzeit: ein Rebuild
     // schreibt dieselben Zeilen in neuer Reihenfolge, und `updated_at DESC`
