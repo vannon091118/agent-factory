@@ -2,12 +2,9 @@
 //   - plan is read-only,
 //   - execution requires factory_trusted=1,
 //   - every rebase happens in a throwaway worktree,
-//   - only a new factory/integration/<branch> ref is pushed,
+//   - only a new agent/integration/<branch> ref is pushed,
 //   - main is never merged or force-pushed,
 //   - a conflict is a team escalation, not a guessed edit.
-import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { DATA_DIR, all, get, run, tx } from '../db.mjs'
 import { config, newId, nowIso } from '../store.mjs'
 import { escalate } from '../escalations.mjs'
@@ -17,7 +14,9 @@ import { chat } from '../llm.mjs'
 import { repoById, worktreeSlug } from './store.mjs'
 import { branchOverview, createPullRequest } from './service.mjs'
 
-const execFileAsync = promisify(execFile)
+// Einziger Push-Namensraum der Pipeline: agent/* (Sandbox-Schema des
+// Tokens). Force-Pushes sind nur hier erlaubt und werden protokolliert.
+export const INTEGRATION_PREFIX = 'agent/integration/'
 
 export const RISK_LEVELS = Object.freeze([
   { level: 0, key: 'read_only', label: 'Lesen', auto: true },
@@ -60,12 +59,12 @@ export function repoTrust(repoId) {
 export async function modelReview(run) {
   const task = [
     'Pruefe den folgenden Git-QA-Plan vor einem Push.',
-    'Quellbranches duerfen beliebige gueltige Git-Namen haben. Gepusht wird nur der neue Zielbranch factory/integration/<branch>; danach wird ein PR gegen die Basis geoeffnet.',
+    `Quellbranches duerfen beliebige gueltige Git-Namen haben. Gepusht wird nur der neue Zielbranch ${INTEGRATION_PREFIX}<branch>; danach wird ein PR gegen die Basis geoeffnet.`,
     'Ein Push in einen neuen Integrationsbranch und ein PR loeschen keine Daten. main bleibt unveraendert.',
     'Blockiere nur, wenn der Push selbst unvermeidbar Daten loescht oder die Richtung trotz Kontext unklar ist. Ein Konflikt allein ist kein Datenverlust.',
     'Antworte ausschliesslich mit JSON: {"approved":boolean,"reason":"...","risks":["..."]}.',
     JSON.stringify({ base: run.baseBranch, branches: run.branches.map((row) => ({
-      source: row.branch, target: `factory/integration/${row.branch}`,
+      source: row.branch, target: `${INTEGRATION_PREFIX}${row.branch}`,
       ahead: row.ahead, behind: row.behind, changedFiles: row.changedFiles,
       deletedFiles: row.deletedFiles, conflict: Boolean(row.conflict), risk: row.risk_level,
     })) }),

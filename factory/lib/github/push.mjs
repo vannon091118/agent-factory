@@ -76,7 +76,7 @@ export function pushTargetFor(id, { branch = '', explicit = false } = {}) {
 }
 
 // Ein Push aus dem Fabrik-Klon geht nur auf das gesetzte Ziel. Getrennt von der
-// Git-QA-Pipeline: die pusht eigene `factory/integration/<branch>`-Refs.
+// Git-QA-Pipeline: die pusht eigene `agent/integration/<branch>`-Refs.
 export async function pushRepoBranch(id, { branch = '', explicit = false, confirm = false } = {}) {
   const repo = repoById(id)
   if (confirm !== true) throw conflict('Push muss ausdruecklich bestaetigt werden')

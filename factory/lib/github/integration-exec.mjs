@@ -11,7 +11,7 @@ import { trace } from '../trace.mjs'
 import { repoById, worktreeSlug } from './store.mjs'
 import { createPullRequest } from './service.mjs'
 import {
-  getIntegrationRun, modelReview, parallelCap, reviewIntegrationRun, riskSpec, waveSegments,
+  INTEGRATION_PREFIX, getIntegrationRun, modelReview, parallelCap, reviewIntegrationRun, riskSpec, waveSegments,
 } from './integration.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -45,7 +45,7 @@ function setBranch(runId, branch, patch) {
 // Welche Integrations-Refs existieren schon auf dem Remote? Ein zweiter Lauf
 // wuerde sie ueberschreiben; das ist ein Force-Push und braucht Zustimmung.
 async function remoteIntegrationRefs(runRow, repo) {
-  const names = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  const names = runRow.branches.map((row) => `${INTEGRATION_PREFIX}${row.branch}`)
   if (!names.length) return []
   const result = await git(['ls-remote', '--heads', 'origin', ...names], repo.local_path, { allowFailure: true })
   if (!result.ok) return []
@@ -69,7 +69,7 @@ export function approveForcePush(id, { branch, approvedBy = '' } = {}) {
     )
   }
   const wanted = String(branch || '').trim()
-  const allowed = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  const allowed = runRow.branches.map((row) => `${INTEGRATION_PREFIX}${row.branch}`)
   if (!allowed.includes(wanted)) {
     throw Object.assign(
       new Error(`Branch ${wanted || '(leer)'} gehoert nicht zu diesem Lauf`),
@@ -101,9 +101,17 @@ async function prepareBranch({ run, repo, branch, token, fetchImpl, forceBranche
     return { branch: branch.branch, state: 'needs_team', error: 'Konflikt gegen die Basis; Teamentscheidung noetig' }
   }
   const temp = path.join(DATA_DIR, 'github', 'qa', run.id, worktreeSlug(branch.branch))
-  const integrationBranch = `factory/integration/${branch.branch}`
+  const integrationBranch = `${INTEGRATION_PREFIX}${branch.branch}`
   const added = await git(['worktree', 'add', '--detach', temp, `origin/${branch.branch}`], repo.local_path, { allowFailure: true })
   if (!added.ok) return { branch: branch.branch, state: 'failed', error: added.stderr || 'Worktree konnte nicht angelegt werden' }
+  // Sauberkeits-Gate vor dem Rebase: der Wegwerf-Worktree muss leer sein.
+  // Ein Rebase auf vermuteter Basis wuerde sonst fremde Aenderungen still
+  // verschlucken; der Branch bleibt sichtbar bei needs_team stehen.
+  const dirty = await git(['status', '--porcelain'], temp, { allowFailure: true })
+  if (!dirty.ok || dirty.stdout) {
+    await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
+    return { branch: branch.branch, state: 'needs_team', error: `Wegwerf-Worktree nicht sauber (${dirty.ok ? 'Aenderungen vorhanden' : dirty.stderr || 'Status unklar'}); kein Rebase auf vermuteter Basis` }
+  }
   // `getIntegrationRun` liefert camelCase; die Zeile aus SQL traegt snake_case.
   // Vorher stand hier nur `run.base_branch` — die Ausfuehrung rebaste gegen
   // `origin/undefined` und meldete das als Konflikt.
@@ -123,6 +131,12 @@ async function prepareBranch({ run, repo, branch, token, fetchImpl, forceBranche
   // Remote-Branch und laeuft nur, wenn `approveForcePush` genau diesen Ref
   // namentlich freigegeben hat.
   const force = forceBranches.includes(integrationBranch)
+  if (force) {
+    await trace('github.qa.force_push', {
+      runId: run.id, branch: branch.branch, ref: integrationBranch,
+      approvedBy: run.review?.forcePushBy || null,
+    })
+  }
   const push = await git(
     force
       ? ['push', '--force-with-lease', 'origin', `HEAD:refs/heads/${integrationBranch}`]

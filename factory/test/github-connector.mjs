@@ -297,7 +297,7 @@ ok('qa.wave_executes_every_planned_branch',
 await git(['config', 'user.email', 'test@example.invalid'], repaired.local_path)
 await git(['config', 'user.name', 'Test'], repaired.local_path)
 const remoteRefs = async () => {
-  const { stdout } = await git(['ls-remote', '--heads', 'origin', 'refs/heads/factory/integration/*'], repaired.local_path)
+  const { stdout } = await git(['ls-remote', '--heads', 'origin', 'refs/heads/agent/integration/*'], repaired.local_path)
   return Object.fromEntries(String(stdout).trim().split('\n').filter(Boolean).map((line) => {
     const [hash, ref] = line.split('\t')
     return [ref.replace('refs/heads/', ''), hash]
@@ -309,7 +309,7 @@ const remoteRefs = async () => {
 for (const ref of Object.keys(await remoteRefs())) {
   await git(['push', '-q', 'origin', '--delete', ref], work)
 }
-await git(['push', '-q', 'origin', 'main:refs/heads/factory/integration/feature/clean'], work)
+await git(['push', '-q', 'origin', 'main:refs/heads/agent/integration/feature/clean'], work)
 const beforeForce = await remoteRefs()
 let forceError = null
 const forceRun = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch })
@@ -323,7 +323,7 @@ const blockedRun = integration.getIntegrationRun(forceRun.id)
 const afterBlocked = await remoteRefs()
 ok('qa.force_requires_named_approval',
   forceError?.code === 'github_force_approval_required' && blockedRun.state === 'needs_approval' &&
-  /origin\/factory\/integration\/feature\/clean/.test(String(forceError.message)) &&
+  /origin\/agent\/integration\/feature\/clean/.test(String(forceError.message)) &&
   blockedRun.branches.every((row) => ['planned', 'needs_team', 'needs_review', 'skipped'].includes(row.state)) &&
   JSON.stringify(beforeForce) === JSON.stringify(afterBlocked),
   JSON.stringify({ code: forceError?.code, state: blockedRun.state, message: forceError?.message, untouched: JSON.stringify(beforeForce) === JSON.stringify(afterBlocked) }))
@@ -334,18 +334,18 @@ for (const ref of blockedRun.review?.needsApproval || []) {
 ok('qa.force_approval_stored',
   approvedRun.state === 'approved' &&
   (blockedRun.review?.needsApproval || []).length === 1 &&
-  approvedRun.review.forcePush.includes('factory/integration/feature/clean') &&
+  approvedRun.review.forcePush.includes('agent/integration/feature/clean') &&
   approvedRun.review.forcePushBy === 'operator-test',
   JSON.stringify({ state: approvedRun.state, forcePush: approvedRun.review?.forcePush }))
 let foreignApproval = ''
-try { integration.approveForcePush(forceRun.id, { branch: 'factory/integration/fremd' }) } catch (error) { foreignApproval = error.code }
+try { integration.approveForcePush(forceRun.id, { branch: 'agent/integration/fremd' }) } catch (error) { foreignApproval = error.code }
 ok('qa.force_approval_bounded', foreignApproval === 'bad_request', `code=${foreignApproval}`)
 const forced = await integration.startIntegrationRun(forceRun.id, { fetchImpl: pullFetch })
 const afterForce = await remoteRefs()
 ok('qa.force_push_runs_after_approval',
   forced.state === 'partial' && forced.branches.find((row) => row.branch === 'feature/clean')?.state === 'complete' &&
-  afterForce['factory/integration/feature/clean'] !== beforeForce['factory/integration/feature/clean'],
-  JSON.stringify({ state: forced.state, vorher: beforeForce['factory/integration/feature/clean'], nachher: afterForce['factory/integration/feature/clean'] }))
+  afterForce['agent/integration/feature/clean'] !== beforeForce['agent/integration/feature/clean'],
+  JSON.stringify({ state: forced.state, vorher: beforeForce['agent/integration/feature/clean'], nachher: afterForce['agent/integration/feature/clean'] }))
 let reviewedPlan = null
 let reviewError = ''
 try {
@@ -360,7 +360,7 @@ ok('qa.model_review_gate', reviewError === 'github_review_required' && reviewedP
 ok('qa.model_review_stored', denied.state === 'needs_review' && denied.review?.reason === 'Testverweigerung',
   `state=${denied.state}, reason=${denied.review?.reason || ''}`)
 // Ein abgeschlossener Lauf darf nicht per Review wieder auf approved springen;
-// sonst waere ein zweiter Push auf factory/integration/<branch> moeglich.
+// sonst waere ein zweiter Push auf agent/integration/<branch> moeglich.
 const { run: sqlRun } = await import('../lib/db.mjs')
 sqlRun("UPDATE github_integration_runs SET state = 'complete' WHERE id = ?", run.id)
 let replayError = ''
