@@ -64,7 +64,10 @@ function heartbeatSync() {
 export function startHeartbeat() {
   if (state.heartbeatTimer) return
   heartbeat()
-  const every = Math.max(5000, Number(config.heartbeatMs || 30000))
+  // Explizit gesetzte Werte gelten (die Testdaemons fahren 500 ms); die
+  // Untergrenze schuetzt nur vor versehentlichem Dauerfeuer. Ohne gesetzten
+  // Wert bleibt der Produktionswert 30000 unberuehrt.
+  const every = Math.max(250, Number(config.heartbeatMs || 30000))
   state.heartbeatTimer = setInterval(heartbeat, every)
   state.heartbeatTimer.unref?.()
 }
