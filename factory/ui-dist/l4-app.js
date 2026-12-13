@@ -13130,6 +13130,20 @@ var W = (e, t = "Die Gilde") => tr(e) || t, nr = (e) => typeof e == "string" ? e
 		})
 	},
 	{
+		test: (e) => e === "queue.pump_error",
+		say: () => ({
+			was: "Die Fabrik konnte in diesem Takt keine neue Arbeit starten.",
+			warum: "Der Fehler steht im Ablauf; der nächste Takt versucht es erneut."
+		})
+	},
+	{
+		test: (e) => e === "heartbeat.error",
+		say: () => ({
+			was: "Der Taktgeber der Fabrik hat in diesem Durchlauf gefehlt.",
+			warum: "Der Fehler steht im Ablauf; der nächste Takt versucht es erneut."
+		})
+	},
+	{
 		test: (e) => e === "llm.request",
 		say: (e) => ({ was: `${W(e.role)} hat das Modell um Rat gefragt.` })
 	},

@@ -8,9 +8,9 @@ Zweig `main`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 59 Punkte, 52
-`beauftragt`, 7 `Eigentümer`, 57 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 16, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
+`beauftragt`, 7 `Eigentümer`, 56 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -24,14 +24,6 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-13
 
-- [ ] `beauftragt` `P1` **`delegation` bleibt rot, der Default ist gruen** (2026-12-13).
-  Lauf vom 13.12.2026: `loop.e2e — TypeError: fetch failed`; der Daemon stirbt
-  nach `loop.no_silent_supersede_blocked`, danach laeuft die Suite 28 von 39
-  Pruefungen. Die Suite ist deshalb aus der Standardlinie in die Tiefenlinie
-  gewandert (`0.0.17o`) — das nimmt den roten Push weg, nicht den Defekt.
-  Abnahme: `npm run test:deep` faehrt `delegation` wieder 39/39 gruen, und der
-  Daemon ueberlebt den Supersede-Fall; danach darf die Suite zurueck in den
-  Pflichtblock.
 - [ ] `beauftragt` `P2` **Tiefen-Teile haben noch kein Pruefmanifest** (2026-12-13).
   `factory/test/checks.mjs` wurde aus einem Lauf gefuellt, der nur die
   Standardlinie fuhr. Tiefen-Teile, die nie unter dem Manifest liefen, tragen
