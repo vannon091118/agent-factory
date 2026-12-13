@@ -31,6 +31,29 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17n — 2026-12-13 — Missionslauf 16 ist belegt, der Zweig traegt keinen Code mehr
+
+Zweig `feat/dice-mission` (`a15e7da`, Merge-Basis `2b73ccb`) gegen `main`
+(`9acc153`) geprueft. Portiert sind die drei Protokolle, nicht der Code.
+
+- **Wille des Zweigs.** `plan-review.mjs` schrieb den Plan vor dem Review in
+  `mission_steps` und als `.factory/mission-plan.json`; ein fehlender CONTRACT
+  war Befund statt Exit 95. `readers.mjs` liess Stufenjobs den Plan von
+  Missionsgeschwistern lesen.
+- **Warum verworfen.** `0.0.17h` haelt den Plan bis zum gruenen Gate aus
+  `mission_steps` (`factory/lib/mission/advance.mjs:98`, `:104`, `:336`) und gibt
+  ihn dem Pruefer im Prompt (`factory/lib/mission/schedule.mjs:62`, `:82`, dazu
+  `factory/lib/mission/stages.mjs:117`). `0.0.17i` setzt `jobSucceeded`
+  (`factory/lib/job-ledger.mjs:14`) und `assertStageOrderable`
+  (`factory/lib/mission/schedule.mjs:23`) als je eine Regel; der Zweig kennt keins
+  von beiden. Ein Port waere eine neue Entscheidung.
+- **Beleg.** `artifacts/dice-mission/protokoll-mission-*.json` traegt die Laeufe
+  12, 13 und 16 mit Stufen, Jobs und Trace, im README dort gefuehrt.
+- `todo.md`: der P1-Punkt zur Missionskette bleibt offen; seine Abnahme verlangt
+  `mission_steps` vor dem Review, und `main` hat das Gegenteil entschieden.
+
+Nachweis: `npm test` GATE pass (1132/1132, not_run=0), `test:docs` Exit 0, `test:missions` 63/63, Chromium ohne root.
+
 ## 0.0.17m — 2026-12-13 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
 
 Portiert aus `feat/fremde-repos-klon` (`9c3c878`) auf `main` (`a8bef3b`),

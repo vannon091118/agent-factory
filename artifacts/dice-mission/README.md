@@ -1,6 +1,8 @@
 # Würfelspiel aus dem Daemon — Belege
 
-Stand: 2026-12-12, Zweig `feat/dice-mission` von `516a8fc`.
+Stand: 2026-12-13, `main` ab `9acc153`. Der Code des Zweigs `feat/dice-mission`
+(`a15e7da`) ist nicht uebernommen; die Protokolle der Missionslaeufe sind es.
+Der Grund steht unten unter „Was aus dem Zweig nicht mitkam“.
 
 ## Was hier liegt
 
@@ -10,6 +12,9 @@ Stand: 2026-12-12, Zweig `feat/dice-mission` von `516a8fc`.
 | `spiel-desktop-1440.png` | echte Chromium-Instanz, 1440 × 900, nach einem Wurf |
 | `spiel-mobil-390.png` | echte Chromium-Instanz, 390 × 844, nach einem Wurf |
 | `shots.json` | Viewports, sichtbarer Text, Knöpfe, Konsole und Seitenfehler beider Ansichten |
+| `protokoll-mission-mxkrkuj0-356398.json` | Lauf 12: Mission, Stufen, Jobs, Trace, Ende `blocked` in `plan` |
+| `protokoll-mission-mxks7wtg-5dd976.json` | Lauf 13: derselbe Weg, Ende `blocked` mit Contract-Status `partial` |
+| `protokoll-mission-mxku8rkr-f8756c.json` | Lauf 16: `plan` complete, `plan-review` liest `.factory/mission-plan.json` Revision 2 |
 
 Der Screenshot zeigt Würfel, Ergebnis `4 + 4 = 8`, die Knöpfe „Würfeln" und
 „Neustart". Konsole und Seitenfehler: 0 in beiden Ansichten.
@@ -40,3 +45,29 @@ Der Screenshot zeigt Würfel, Ergebnis `4 + 4 = 8`, die Knöpfe „Würfeln" und
 Die Missionskette endet damit nach zwei von sieben Stufen. Der Job oben ist der
 belegte Ausweichpfad über dieselbe HTTP-Tür, denselben Daemon und denselben
 Provider — nicht die Mission.
+
+## Die Missionsläufe 12, 13 und 16
+
+Drei Protokolle, je aus der Lauf-DB gezogen. Sie tragen Ziel, Abnahme,
+Workspace, Session, Modell-Pool, alle sieben Stufen, die Jobs des Laufs und den
+Trace. Keine absoluten Pfade, keine Schlüssel, keine Zugangsdaten: `workspace`
+ist der Name (`dice`), die Pfade darin beginnen bei `factory/workspaces/tmp/`,
+die Daemon-Zeile nennt `127.0.0.1` und eine Temp-DB.
+
+| Lauf | Mission | Ende | Was der Trace sagt |
+|---|---|---|---|
+| 12 | `mission-mxkrkuj0-356398` | `blocked` in `plan`, Exit 2 | Stufe `plan` mit Exit 96, ein Baumfehler |
+| 13 | `mission-mxks7wtg-5dd976` | `blocked` in `plan`, Exit 2 | `Contract-Status partial ist keine Abnahme` |
+| 16 | `mission-mxku8rkr-f8756c` | Treiber mit Ctrl+C beendet, Exit 130 | `plan` complete, `plan-review` laeuft und liest den Plan als Datei |
+
+Lauf 16 ist der einzige Lauf, in dem eine Mission die Stufe 2 erreicht hat. Sein
+Prüfer nennt `.factory/mission-plan.json` Revision 2 — den Plan, den der Zweig
+`feat/dice-mission` vor dem Review geschrieben hat.
+
+## Was aus dem Zweig nicht mitkam
+
+Der Plan fällt auf `main` erst nach grünem Gate in `mission_steps`
+(`factory/lib/mission/advance.mjs:98`, `:104`, `:336`); der Prüfer liest ihn als
+JSON im Prompt (`factory/lib/mission/schedule.mjs:82`), nicht als Datei. Das ist
+die Entscheidung aus `0.0.17h` und bleibt. Die Protokolle belegen den Lauf, der
+Code bleibt draußen.
