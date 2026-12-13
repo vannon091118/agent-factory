@@ -13,7 +13,7 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   erste `x.y.zz`, die nächste bekommt `x.y.zzb`, dann `x.y.zzc`. Der Suffix ist
   Teil der Version und wird hier genannt. Niemand renumeriert im Nachhinein.
   Nach `z` ist die Buchstabenreihe zu Ende: der nächste Schnitt ist die nächste
-  Patchstelle (`0.0.14`), kein Doppelbuchstabe, keine dritte Stelle.
+  Patchstelle (sie zählt um eins hoch), kein Doppelbuchstabe, keine dritte Stelle.
 - **Kein GitHub Actions.** Prüfungen laufen lokal. Ein Workflow ist kein Beleg
   und wird hier nicht als Etappe geführt.
 - **Kein Datum raten.** Ein Eintrag nennt den Tag, an dem der Nachweis lief.
@@ -55,8 +55,7 @@ von Hand.
   (`warm`, `kante`, `flach`, `signal`, `tinte`, `moor`, `nacht`) im
   Umschalter mit Persistenz, Factory-Symbol als Browser-Favicon.
 - **Hygiene:** Repo privat; Lizenztext zuerst (GitHub erkennt die AGPL
-  wieder); Docker nur noch optionale Verpackung — kanonisch ist die
-  Workspace-Sandbox mit Patch-System; Todo-Kopf neu vermessen;
+  wieder); kanonisch ist die Workspace-Sandbox mit Patch-System; Todo-Kopf neu vermessen;
   Anker-Sweep über beide Dokumente; Fixture-Daemons erben keine Live-Keys.
 
 ## 0.0.18 — 2026-12-13 — Release: sechzehn Zwischenschnitte werden ein Anker
@@ -166,8 +165,7 @@ Die Testlinie hat sich selbst gemessen. `testrun_pass` und
 `SUMMARY`-Zeile, und `loadMetrics()` erzwang
 `pass + fail + not_run === expected`. Ein Einbruch konnte dort nicht sichtbar
 werden. Dazu kamen Sollzahlen (`EXPECTED`, `REGISTRY_MIN`, `skills: 49`), die der
-naechste Lauf per `registry:record` nachzog. Inventar:
-[`docs/audits/testlinie-inventar-2026-12-13.md`](docs/audits/testlinie-inventar-2026-12-13.md).
+naechste Lauf per `registry:record` nachzog.
 
 - **Namens-Manifest.** `factory/test/checks.mjs` (82 Teile, 1.192 Namen, erzeugt
   von `npm run checks:record` aus einem echten Lauf) tritt an die Stelle der

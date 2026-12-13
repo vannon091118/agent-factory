@@ -21,11 +21,9 @@ Pflichtreihenfolge: AGENTS.md → (nur bei einem Review: 0-REVIEW-VECTOR-MATRIX.
 | [`CHANGELOG.md`](../CHANGELOG.md) | abgeschlossene Arbeit je Version | je Version | `docs-kanon.mjs` (Cut, Version, Reihenfolge) |
 | [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md) | Changelog-Überlauf, persistent | beim Cut bei 300 Zeilen | `docs-kanon.mjs` (existiert, verlinkt) |
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Pfade, Anker, Fassade, kein zweiter Messstand) |
-| [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | der letzte Messstand, datiert: Datum, Commit, Dauer, PASS, FAIL, fehlende Pflichtfälle | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
 | [`docs/audits/testkette/runner-messung.md`](audits/testkette/runner-messung.md) | **der eine** Messblock: Datum, Commit, Dauer, PASS/FAIL/fehlend, Rotation | nach einem vollständigen Lauf (`npm run metrics:record`) | `docs-metrics.mjs --check` (Quelle, Block, Frische) |
-| [`docs/archiv/**`](archiv/README.md) | verdichtete Phasen-Audits: Beleg mit Datum, keine Pflichtwahrheit | beim Schnitt, wenn ein Audit abgeschlossen ist | kein Gate; offene Arbeit gehört nach `todo.md` |
-| `docs/audits/**` | nur noch Messquellen und laufende Audits: `runner-messung.md`, `metrics.json`, `cvar-stichprobe.md`, `governance/2026-12-12.md`, `statik-2026-12-12.md` mit den Rohbelegen unter `statik-teile/`, Pflichtziele aus Verträgen | eingefroren, nur Nachtrag | kein Gate außer den Quellen, die ein Gate liest |
+| `docs/audits/testkette/` | nur die Messquellen, die ein Gate liest: `metrics.json`, `runner-messung.md`, `runner-final.log`/`runner-final.time`, `merge-verify.log`/`merge-verify.time` | eingefroren, nur Nachtrag | `docs-metrics.mjs --check` |
 | [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
 
 ## Regeln
@@ -45,7 +43,7 @@ Pflichtreihenfolge: AGENTS.md → (nur bei einem Review: 0-REVIEW-VECTOR-MATRIX.
    Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
    `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`,    `0.0.10i`, `0.0.10j`. Der Suffix steht nur im Changelog; die Roadmap
    führt keine zweite Chronik. Niemand renumeriert hinterher. Nach `z` ist die Reihe zu Ende: die
-   nächste Version ist die nächste Patchstelle (`0.0.14`), kein Doppelbuchstabe,
+   nächste Version ist die nächste Patchstelle (sie zählt um eins hoch), kein Doppelbuchstabe,
    keine dritte Stelle.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
    CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale

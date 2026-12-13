@@ -57,6 +57,41 @@ check('compression.report_shape', Boolean(interim?.compression?.id === row.id &&
 // Die Testnachrichten enthalten einen Fehler (context overflow), also
 // failed_check; hasSubstance muss im Code gesetzt sein.
 check('compression.substance_failed_check', interim.compression.hasSubstance === true && interim.compression.substanceReasons.includes('failed_check'), JSON.stringify(interim.compression.substanceReasons))
+// Nichts geht verloren: jeder abgedeckte Volltext steht in der Buchhaltung,
+// und die Abdeckung ist als Zahl am Digest vermerkt (kein stale Stand).
+check('compression.dropped_texts_kept', (() => {
+  try {
+    const detail = JSON.parse(row.detail || '{}')
+    const joined = (detail.droppedTexts || []).join('')
+    return Array.isArray(detail.droppedTexts) && detail.droppedTexts.length > 0
+      && joined.includes('context overflow') && joined.length > 2000
+      && Number(detail.coveredMessages || 0) > 0
+  } catch { return false }
+})(), 'dropped texts or coverage missing in bookkeeping')
+
+// Zweite Runde auf demselben Array (Digest + Rest): der alte Digest wird
+// nicht erneut verdichtet; seine Belege wandern in den neuen Digest, und
+// die Abdeckung waechst, statt stale zu werden.
+messages.push(
+  { role: 'tool', content: 'factory/lib/neu.mjs:7 -> neuer Befund\n' + 'w'.repeat(2000) },
+  { role: 'assistant', content: 'Neuer Zwischenstand.' },
+  { role: 'tool', content: 'factory/lib/neu2.mjs:9 -> zweiter Befund\n' + 'v'.repeat(2000) },
+  { role: 'assistant', content: 'Weiterer Zwischenstand.' },
+  { role: 'tool', content: 'factory/lib/neu3.mjs:11 -> dritter Befund\n' + 'u'.repeat(2000) },
+  { role: 'user', content: 'Weiter.' },
+)
+const second = await compressMessages(messages, {
+  sessionId: session.id, jobId: 'job-compress-1', level: 'agent', inputBytes: 2000, force: true,
+})
+const row2 = get(`SELECT * FROM context_compressions WHERE session_id = ? ORDER BY rowid DESC LIMIT 1`, session.id)
+const detail2 = (() => { try { return JSON.parse(row2?.detail || '{}') } catch { return {} } })()
+const detail1 = (() => { try { return JSON.parse(row.detail || '{}') } catch { return {} } })()
+check('compression.second_round_carries_evidence',
+  second.compressed === true && /context overflow/.test(String(detail2.digest || '')) && /neuer Befund/.test(String(detail2.digest || '')),
+  JSON.stringify({ compressed: second.compressed, digest: String(detail2.digest || '').slice(0, 400) }))
+check('compression.coverage_grows',
+  Number(detail2.coveredMessages || 0) > Number(detail1.coveredMessages || 0),
+  `covered ${detail1.coveredMessages} -> ${detail2.coveredMessages}`)
 const calmMessages = [
   { role: 'system', content: 'Du bist ein Agent.' },
   { role: 'assistant', content: 'Ich lese eine Datei und fasse sie zusammen.' },
@@ -82,7 +117,7 @@ check('report.inserted', Number(report?.seq) === 1, JSON.stringify(report))
 const html = sessionReportHtml(session.id)
 check('report.html', /Projekt-Report/.test(html) && /RUNDE 1/.test(html) && /Kompression/.test(html), 'report sections missing')
 // Zwei Verdichtungen in der Buchhaltung (erste mit Substanz, zweite ruhig ohne).
-check('report.stats', compressionStats(session.id).total === 2, JSON.stringify(compressionStats(session.id)))
+check('report.stats', compressionStats(session.id).total === 3, JSON.stringify(compressionStats(session.id)))
 
 deleteSession(session.id, { force: true })
 check('compression.session_delete', all('SELECT * FROM context_compressions WHERE session_id = ?', session.id).length === 0, 'compression orphan after delete')

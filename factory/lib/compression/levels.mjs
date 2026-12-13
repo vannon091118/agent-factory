@@ -9,5 +9,4 @@ export const COMPRESSION_LEVELS = Object.freeze({
 })
 
 export const DEFAULT_SESSION_BUDGET = 64000
-export const MAX_RESULT_CHARS = 16000
 export const MAX_DIGEST_CHARS = 9000

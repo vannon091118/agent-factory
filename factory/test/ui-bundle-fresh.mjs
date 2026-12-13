@@ -1,7 +1,7 @@
 // Der eingecheckte Build muss der Build des Quellstands sein.
 //
-// `server/static.mjs:81` liefert `factory/ui-dist/l4-app.js` aus. Das Dockerfile
-// baut die UI nicht. Ist der Commit-Build aelter als `factory/web/*` oder
+// `server/static.mjs:81` liefert `factory/ui-dist/l4-app.js` aus.
+// Ist der Commit-Build aelter als `factory/web/*` oder
 // `factory/ui/*`, bekommen Nutzer Code, den kein Test gesehen hat. Dieser Lauf
 // baut in ein Temp-Verzeichnis und vergleicht die Bytes; der Baum bleibt sauber.
 //

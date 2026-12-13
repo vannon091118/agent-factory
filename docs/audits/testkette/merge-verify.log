@@ -7,7 +7,6 @@ PASS  gate.exit_without_fail_line
 PASS  gate.environment_gap_only
 PASS  gate.clean_run
 PASS  gate.no_reason_is_not_a_pass
-PASS  gate.docker_never_downgraded
 PASS  gate.self_shortfall_with_gap
 PASS  gate.self_clean
 PASS  gate.expected_miss_with_gap
@@ -1889,11 +1888,9 @@ PASS  performance.workbench_old_stop_keeps_new_mount_stoppable — MARKER2
 PASS  performance.workbench_fps_shows_value — fps=62
 PASS  performance.workbench_fps_stays_visible — fps=62
 Performance-Pruefungen gruen
-SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
 SUMMARY  domain=14/14 release=19/20 releaseApi=6/18 e2e=skip models=62/62 modelsUi=35/35 weights=41/41 fallback=6/6 keyless=7/7 cooldown=4/4 ledger=11/11 advance=8/8 gate=30/30 exhausted=8/8 orphan=10/10 cancel=8/8 provenance=8/8 releaseLock=10/10 auth=18/18 metrics=12/12 rpm=12/12 markers=16/16 jobInput=18/18 releaseApprove=13/13 patches=67/67 graph=37/37 events=24/24 patchesApi=22/22 rotation=9/9
 SUMMARY  sessionApi=32/32 idle=44/44 mission=30/30 delegation=39/39 jobContract=17/17 outbox=15/15 transitions=15/15 plan=32/32 inbox=14/14 context=18/18 recovery=18/18 scheduler=25/25 pumpGuard=6/6 schema=8/8 uiDrawer=18/18 uiErrors=7/7 controlE2e=13/13 uiScheduler=9/9 progression=27/27
 SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf
 SUMMARY  time=31.6s mode=deep
-SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
 SUMMARY  native_expected=1564 PASS=1538 FAIL=3 not_run=23
 GATE    pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)

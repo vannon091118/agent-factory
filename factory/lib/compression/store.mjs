@@ -4,7 +4,7 @@
 import { all, get, run } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { capabilityInputBytes } from '../model-capabilities.mjs'
-import { COMPRESSION_LEVELS, DEFAULT_SESSION_BUDGET, MAX_RESULT_CHARS } from './levels.mjs'
+import { COMPRESSION_LEVELS, DEFAULT_SESSION_BUDGET } from './levels.mjs'
 
 export function sessionRow(sessionId) {
   return sessionId ? get('SELECT * FROM sessions WHERE id = ?', String(sessionId)) : null
@@ -66,8 +66,8 @@ export function recordCompression({
     Math.max(0, Number(beforeBytes) || 0),
     Math.max(0, Number(afterBytes) || 0),
     Math.max(0, (Number(beforeBytes) || 0) - (Number(afterBytes) || 0)),
-    JSON.stringify(detail || {}).slice(0, 20000),
-    String(result || '').slice(0, MAX_RESULT_CHARS),
+    JSON.stringify(detail || {}),
+    String(result || ''),
     nowIso(),
   )
   return get('SELECT * FROM context_compressions WHERE id = ?', id)

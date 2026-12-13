@@ -61,25 +61,46 @@ function chooseMethod(oldMessages = [], text = '') {
   return 'evidence-sieve'
 }
 
-export function compactMessages(messages = [], { level = 'agent' } = {}) {
+export function isDigestMessage(message) {
+  return message?.role !== 'system'
+    && String(message?.content || '').startsWith('[KONTEXT VERDICHTET')
+}
+
+export function compactMessages(messages = [], { level = 'agent', priorCovered = 0 } = {}) {
   const spec = COMPRESSION_LEVELS[level] || COMPRESSION_LEVELS.agent
   const list = Array.isArray(messages) ? messages : []
   const system = list.filter((message) => message?.role === 'system')
-  const turns = list.filter((message) => message?.role !== 'system')
-  if (!turns.length) return { messages: [...system], old: [], recent: [], method: spec.method }
+  const allTurns = list.filter((message) => message?.role !== 'system')
+  // Ein Digest aus der Vorrunde ist kein neuer Sachverhalt: er wird nicht
+  // erneut verdichtet (Kompression auf Kompression verliert mit jeder Runde
+  // Substanz und macht den Stand stale), sondern seine Belege wandern in
+  // den neuen Digest. Sein Volltext steht in der Buchhaltung der Vorrunde.
+  const priorDigests = allTurns.filter(isDigestMessage)
+  const turns = allTurns.filter((message) => !isDigestMessage(message))
+  if (!turns.length) return { messages: [...system, ...priorDigests], old: [], recent: [], priorDigests, method: spec.method }
   const recent = turns.slice(-spec.keepRecent)
   const old = turns.slice(0, Math.max(0, turns.length - recent.length))
-  if (!old.length) return { messages: [...system, ...recent], old, recent, method: spec.method }
+  if (!old.length) return { messages: [...system, ...priorDigests, ...recent], old, recent, priorDigests, method: spec.method }
   const method = chooseMethod(old, old.map(messageText).join('\n'))
-  const evidence = evidenceFrom(old)
+  const priorEvidence = priorDigests.flatMap((message) => messageText(message).split(/\r?\n/))
+    .map((line) => cleanLine(line.startsWith('- ') ? line.slice(2) : line))
+    .filter((line) => line && line.length >= 4 && isAnchor(line))
+  const seenEvidence = new Set()
+  const evidence = [...priorEvidence, ...evidenceFrom(old)].filter((line) => {
+    const clippedLine = line.slice(0, 260)
+    if (seenEvidence.has(clippedLine)) return false
+    seenEvidence.add(clippedLine)
+    return true
+  }).slice(0, 40)
   const toolCount = old.filter((message) => message?.role === 'tool').length
   const assistantCount = old.filter((message) => message?.role === 'assistant').length
+  const covered = Math.max(0, Number(priorCovered) || 0) + old.length
   const digestLines = [
     `[KONTEXT VERDICHTET · ${spec.label} · ${method}]`,
-    `${old.length} aeltere Nachricht(en) zusammengefasst (${toolCount} Tool-Ergebnis(se), ${assistantCount} Assistant-Antwort(en)).`,
+    `${covered} Nachricht(en) abgedeckt (Stand dieser Verdichtung; ${old.length} neu zusammengefasst: ${toolCount} Tool-Ergebnis(se), ${assistantCount} Assistant-Antwort(en)). Neuere Nachrichten stehen unverdichtet dahinter.`,
     evidence.length ? 'Belege und Entscheidungen:' : 'Keine belastbaren Belege in den alten Nachrichten gefunden.',
     ...evidence.map((line) => `- ${line}`),
-    'Die vollstaendigen Daten bleiben in SQLite und sind per Session-Notiz oder Job-Ergebnis nachlesbar. Nichts hiervon ist eine neue Behauptung.',
+    'Die vollstaendigen Daten bleiben in SQLite (Buchhaltung je Verdichtung) und sind per Session-Notiz oder Job-Ergebnis nachlesbar. Nichts hiervon ist eine neue Behauptung.',
   ]
   let digest = digestLines.join('\n')
   if (digest.length > MAX_DIGEST_CHARS) digest = `${digest.slice(0, MAX_DIGEST_CHARS - 80)}\n[gekuerzt: weitere Belege per Session-Notiz nachlesen]`
@@ -87,23 +108,36 @@ export function compactMessages(messages = [], { level = 'agent' } = {}) {
     messages: [...system, { role: 'user', content: digest }, ...recent],
     old,
     recent,
+    priorDigests,
     method,
     digest,
   }
 }
 
 export function fitMessages(messages, budgetBytes) {
-  let out = messages
+  let out = [...messages]
+  const dropped = []
   let guard = 0
   while (messagesBytes(out) > budgetBytes && guard < 8) {
     guard += 1
-    const nonSystem = out.filter((message) => message?.role !== 'system')
-    if (nonSystem.length <= 1) break
-    // Keep the newest turn and remove the oldest after the digest.
     const system = out.filter((message) => message?.role === 'system')
     const turns = out.filter((message) => message?.role !== 'system')
-    turns.splice(1, 1)
+    if (turns.length <= 1) break
+    // Die aelteste Nachricht nach dem Digest faellt aus dem Kontext — aber
+    // sie wird gebucht (Rueckgabe `dropped`; der Volltext landet in der
+    // Verdichtungs-Buchhaltung) und ihre Belege falten sich in den Digest.
+    // Nichts verschwindet still, und kein Text wird mittendrin abgeschnitten.
+    const [removed] = turns.splice(1, 1)
+    if (removed) dropped.push(removed)
     out = [...system, ...turns]
   }
-  return out
+  if (dropped.length) {
+    const digest = out.find((message) => message?.role !== 'system' && isDigestMessage(message))
+    if (digest) {
+      const existing = String(digest.content || '')
+      const extra = evidenceFrom(dropped).filter((line) => !existing.includes(line))
+      if (extra.length) digest.content = `${existing}\n${extra.map((line) => `- ${line}`).join('\n')}`
+    }
+  }
+  return { messages: out, dropped }
 }

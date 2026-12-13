@@ -97,12 +97,12 @@ function closure(start, graph, depth = 6) {
   return seen
 }
 
-// Teure Suiten (Browser, Daemon, Docker, echte Netze) sind als Beweis nicht
+// Teure Suiten (Browser, Daemon, echte Netze) sind als Beweis nicht
 // besser, nur langsamer. Sie werden nur genommen, wenn es nichts anderes gibt —
 // sonst dauert die Probe Stunden und wird deshalb nie gefahren.
 const HEAVY = new Set([
-  'e2e.mjs', 'responsive-ui.mjs', 'docker-user-e2e.mjs', 'docker-empty-workspace-e2e.mjs',
-  'pipeline-docker.mjs', 'control-plane-e2e.mjs', 'battle-path.mjs', 'release-api.mjs',
+  'e2e.mjs', 'responsive-ui.mjs',
+  'control-plane-e2e.mjs', 'battle-path.mjs', 'release-api.mjs',
   'release-approve.mjs', 'mission.mjs', 'delegation-loop.mjs', 'session-api.mjs',
   'events-pipeline.mjs', 'intake.mjs', 'model-pool.mjs', 'routing-live.mjs',
   'auth-read-default.mjs', 'pool-ui.mjs', 'github-connector.mjs',   'escalation-close.mjs',

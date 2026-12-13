@@ -1,5 +1,5 @@
 // Interne Hooks: Rollenmatrix, Pfadgrenzen, Runtime-Schutz, Freigaben,
-// Job-Template-Payloads und der optionale IDE-Adapter. Kein Modell, kein Docker.
+// Job-Template-Payloads und der optionale IDE-Adapter. Kein Modellaufruf.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmod, mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'

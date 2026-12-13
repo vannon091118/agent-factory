@@ -3,8 +3,7 @@
 // `metrics.json` ist die Quelle; `runner-messung.md` enthaelt genau einen
 // generierten Block. `--check` prueft Quelle, Block, Frische und doppelte
 // Zahlen in den aktuellen Markdown-Dateien. `--from-log` parst die Rohlogs
-// und schreibt Quelle + Block. Evidenz (`docs/audits/**`, `docs/evidence/**`)
-// und das Archiv (`MILESTONES.md`) sind ausgenommen.
+// und schreibt Quelle + Block.
 //
 // Die Quelle muss versioniert sein: ein Log, das nur im Arbeitsbaum liegt, ist
 // fuer jeden anderen Klon keine Messung, sondern eine Behauptung.

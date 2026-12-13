@@ -216,9 +216,8 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 - [ ] `beauftragt` `P1` **Der Strom nennt den Ereignistyp als Rohwert** (2026-12-12).
   Die Detailspalte ist seit `8edeb44` Sprache (`shared/ereignis-sprache.mjs`),
   die Typenspalte zeigt weiter `job.end`, `routing.pick`, `stage.timing`.
-  `docker-user-e2e.mjs:227` und `:389` warten auf genau diesen Text im Strom;
-  eine Uebersetzung bricht den Lauf ohne Ersatz. Abnahme: Typ als Wort in der
-  Spalte, Docker-E2E auf `data-kind` umgestellt, Lauf mit Protokoll.
+  der Browserlauf wartet auf genau diesen Text im Strom.
+  Abnahme: Typ als Wort in der Spalte, Lauf mit Protokoll.
 - [ ] `beauftragt` `P2` **`worker.parallel` und `job.no_key_not_executed` ohne Lauf**
   (2026-12-12). Beide stehen in `e2e.mjs:1091` und `:1341`, also im Browserlauf
   außerhalb des Gates. `job.no_key_not_executed` widerspricht `llm/keys.mjs:12-13`

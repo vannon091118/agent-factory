@@ -18,13 +18,6 @@ node factory/server.mjs --ensure
 `--ensure` startet den Daemon detached, falls er nicht läuft, und wartet auf `/api/health`.
 Kein `npm install`, keine Abhängigkeiten, kein Git.
 
-Im Container:
-
-```bash
-npm run pipeline:docker
-COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml --profile mcp run --rm -T mcp
-```
-
 ## Zugriff
 
 **MCP** (bevorzugt): Server `factory` starten mit

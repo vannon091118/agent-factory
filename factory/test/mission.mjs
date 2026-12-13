@@ -561,6 +561,74 @@ try {
   } finally {
     config.planFalsification = true
   }
+  // Plan aus dem Kind-Ergebnis (zweiter Zug): der Manager-Contract traegt
+  // keinen Plan, das Kind schon — die Runtime leitet ihn ab, statt beides
+  // in einem Zug zu verlangen.
+  const derivedSession = sessionFor('Plan aus Kind')
+  const derived = await startMission({ goal: 'Mission mit abgeleitetem Plan.', sessionId: derivedSession.id })
+  // planContract traegt role 'orchestrator' (Manager-Vertrag); im Kindbaum
+  // muss die Rolle zum Job passen, sonst zaehlt der Baum Gate-Fehler.
+  const childPlanContract = JSON.stringify({ ...JSON.parse(planContract(planOf('implement:kind'))), role: 'department-manager' })
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-plan-derived-child', 'department-manager', 'Planung', 'complete', 0, ?, ?, ?, ?, ?)`,
+    childPlanContract, stamp(), derived.job.id, derivedSession.id, stamp())
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`,
+    contractFor(), stamp(), derived.job.id)
+  await advanceMissions()
+  const derivedNow = getMission(derived.mission.id)
+  const derivedSteps = all('SELECT id FROM mission_steps WHERE mission_id = ? ORDER BY ordinal ASC', derived.mission.id)
+  ok('plan.derived_from_child',
+    derivedNow.stage === 'plan-review' && derivedSteps.length === 1 && String(derivedSteps[0].id).endsWith('implement:kind'),
+    `${derivedNow.stage}/${derivedSteps.map((s) => s.id).join(',')}`)
+
+  // Blockierter Contract ohne Plan, Kind mit Plan: abgeleitet statt erneut
+  // gefordert (das Dice-Muster aus den Laeufen oben).
+  const blockedPlanSession = sessionFor('Plan trotz Blockade')
+  const blockedPlan = await startMission({ goal: 'Mission mit blockiertem Plan-Contract.', sessionId: blockedPlanSession.id })
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-plan-blocked-child', 'department-manager', 'Planung', 'complete', 0, ?, ?, ?, ?, ?)`,
+    childPlanContract, stamp(), blockedPlan.job.id, blockedPlanSession.id, stamp())
+  const blockedContract = JSON.stringify({ ...JSON.parse(contractFor()), status: 'blocked' })
+  run(`UPDATE jobs SET state = 'blocked', exit = 96, contract = ?, finished_at = ? WHERE id = ?`,
+    blockedContract, stamp(), blockedPlan.job.id)
+  await advanceMissions()
+  const blockedNow = getMission(blockedPlan.mission.id)
+  const blockedSteps = all('SELECT id FROM mission_steps WHERE mission_id = ? ORDER BY ordinal ASC', blockedPlan.mission.id)
+  ok('plan.derived_despite_blocked_contract',
+    blockedNow.stage === 'plan-review' && blockedSteps.length === 1 && String(blockedSteps[0].id).endsWith('implement:kind'),
+    `${blockedNow.stage}/${blockedNow.state}/${blockedSteps.map((s) => s.id).join(',')}`)
+
+  // Weder Manager- noch Kind-Plan, Contract blockiert: der mechanische
+  // Split rettet die Stufe (nur im Rettungspfad, nicht im Normalfluss).
+  const mechSession = sessionFor('Plan aus Mechanik')
+  const mech = await startMission({ goal: 'Baue eine API mit Login und eine Seite mit Liste auf.', sessionId: mechSession.id })
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-mech-child', 'department-manager', 'Planung', 'complete', 0, ?, ?, ?, ?, ?)`,
+    contractFor('department-manager'), stamp(), mech.job.id, mechSession.id, stamp())
+  run(`UPDATE jobs SET state = 'blocked', exit = 96, contract = ?, finished_at = ? WHERE id = ?`,
+    blockedContract, stamp(), mech.job.id)
+  await advanceMissions()
+  const mechNow = getMission(mech.mission.id)
+  const mechSteps = all('SELECT id FROM mission_steps WHERE mission_id = ? ORDER BY ordinal ASC', mech.mission.id)
+  ok('plan.derived_from_mechanical', mechNow.stage === 'plan-review' && mechSteps.length >= 1,
+    `${mechNow.stage}/steps=${mechSteps.length}`)
+
+  // Entschaerft: delegiert und Baum sauber, aber weder Kind-Plan noch
+  // mechanischer Split (vages Ziel) — die feste Folge traegt die Stufe,
+  // kein Retry, keine Blockade.
+  const carriedSession = sessionFor('Plan getragen')
+  const carried = await startMission({ goal: 'Verbessere es.', sessionId: carriedSession.id })
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-carried-child', 'department-manager', 'Planung', 'complete', 0, ?, ?, ?, ?, ?)`,
+    contractFor('department-manager'), stamp(), carried.job.id, carriedSession.id, stamp())
+  run(`UPDATE jobs SET state = 'blocked', exit = 96, contract = ?, finished_at = ? WHERE id = ?`,
+    blockedContract, stamp(), carried.job.id)
+  await advanceMissions()
+  const carriedNow = getMission(carried.mission.id)
+  ok('plan.carried_without_plan_source',
+    carriedNow.stage === 'plan-review' && carriedNow.state === 'running',
+    `${carriedNow.stage}/${carriedNow.state}`)
+
   // Stufen-Wahrheit: `startMission({ battle: true })` schreibt
   // `missions.stage = 'team-meeting'`, und `MISSION_STAGES` kennt die ID nicht.
   // Ein Battle, der am Meeting haengt, war damit "Stufe unbekannt" — ein 400

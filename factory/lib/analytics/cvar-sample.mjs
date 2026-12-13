@@ -3,8 +3,8 @@
 //
 // Werkzeug (`factory/tools/cvar-sample-size.mjs`) und Abnahme
 // (`factory/test/analytics-risk.mjs`) benutzen dieselbe Reihe. Zwei Kopien
-// wuerden auseinanderlaufen, und dann pruefte der Test eine andere Mischung als
-// der Beleg in `docs/audits/analytics/cvar-stichprobe.md`.
+// wuerden auseinanderlaufen, und dann pruefte der Test eine andere Mischung,
+// als das Werkzeug sie erzeugt.
 //
 // Jeder vierte Lauf ist schlecht, im Wechsel: gesperrt ohne Contract, Warnung
 // mit Contract, fehlgeschlagen. Von den guten Laeufen hat jeder siebte nur

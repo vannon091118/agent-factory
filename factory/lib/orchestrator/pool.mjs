@@ -147,6 +147,11 @@ function startJob(row) {
       // wird die Outbox direkt nach dem Job-Ende geleert; der Heartbeat
       // bleibt das Sicherheitsnetz fuer verpasste Zustaellungen.
       void dispatchOutbox().catch((error) => trace('event.dispatch_error', { fehler: error.message }).catch(() => {}))
+      // Ein freier Slot startet sofort den naechsten Job. Ohne diesen Anstoss
+      // wartete die Kette bis zum Heartbeat-Takt (mit `active > 0` laenger),
+      // obwohl die Arbeit bereit lag — die Delegationskette zahlte pro Hop
+      // bis zu einem vollen Takt Wartezeit.
+      void pump()
       // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
       // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
       void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))

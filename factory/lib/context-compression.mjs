@@ -21,7 +21,7 @@ import { assessCompressionSubstance } from './report-substance.mjs'
 import { COMPRESSION_LEVELS } from './compression/levels.mjs'
 import { compactMessages, evidenceFrom, fitMessages, messageText, messagesBytes } from './compression/messages.mjs'
 import {
-  compressionBudget, compressionStatus, inputBytesForModel, recordCompression,
+  compressionBudget, compressionStatus, inputBytesForModel, latestCompression, recordCompression,
 } from './compression/store.mjs'
 
 export { COMPRESSION_LEVELS } from './compression/levels.mjs'
@@ -56,11 +56,15 @@ export async function compressMessages(messages, {
   if (!force && beforeBytes <= budgetBytes) {
     return { compressed: false, status: 1, level, beforeBytes, afterBytes: beforeBytes, budgetBytes, reason: 'unter Schwelle' }
   }
-  const compacted = compactMessages(messages, { level })
+  const priorRow = latestCompression(sessionId, level, jobId)
+  let priorCovered = 0
+  try { priorCovered = Number(JSON.parse(priorRow?.detail || '{}').coveredMessages || 0) || 0 } catch { priorCovered = 0 }
+  const compacted = compactMessages(messages, { level, priorCovered })
   if (!compacted.old.length) {
     return { compressed: false, status: 1, level, beforeBytes, afterBytes: beforeBytes, budgetBytes, reason: 'keine aelteren Nachrichten' }
   }
-  const fitted = fitMessages(compacted.messages, budgetBytes)
+  const { messages: fitted, dropped: fitDropped } = fitMessages(compacted.messages, budgetBytes)
+  const droppedAll = [...(compacted.old || []), ...(compacted.priorDigests || []), ...fitDropped]
   const afterBytes = messagesBytes(fitted)
   // Der Aufrufer arbeitet mit demselben Array weiter. Eine Kopie waere ein
   // zweiter Kontext; genau das soll diese Ebene verhindern.
@@ -71,7 +75,7 @@ export async function compressMessages(messages, {
   // Substanzprüfung im Code: Ohne Entscheidung, Befund, Hindernis, gekippte
   // Prüfung oder Abnahme im Verdichteten gibt es keinen Zwischenbericht.
   const substance = assessCompressionSubstance({
-    evidence: evidenceFrom(compacted.old),
+    evidence: evidenceFrom([...(compacted.old || []), ...fitDropped]),
     digest: compacted.digest || '',
     messages: compacted.old,
   })
@@ -85,8 +89,16 @@ export async function compressMessages(messages, {
       budgetBytes,
       inputBytes,
       keptRecent: compacted.recent.length,
-      droppedMessages: compacted.old.length,
-      evidenceLines: evidenceFrom(compacted.old).length,
+      droppedMessages: (compacted.old?.length || 0) + fitDropped.length,
+      // Frische: wie viele Nachrichten diese Verdichtung (kumulativ, ueber
+      // die Runden) abdeckt. Alles danach steht unverdichtet im Kontext —
+      // ein Digest ohne diese Zahl waere eine stale Behauptung.
+      coveredMessages: priorCovered + (compacted.old?.length || 0) + fitDropped.length,
+      // Volltext jeder abgedeckten Nachricht: nichts geht durch Verdichtung
+      // oder Budget-Fit verloren. Der Kontext sieht den Digest, die
+      // Buchhaltung behaelt alles.
+      droppedTexts: droppedAll.map((message) => JSON.stringify(message)),
+      evidenceLines: evidenceFrom([...(compacted.old || []), ...fitDropped]).length,
       originalMessages,
       // Der Zwischenbericht ist der Verdichtungs-Digest plus die Belege, die
       // im Kontext bleiben. Er wird nicht aus dem Modell neu erzeugt: genau
@@ -95,7 +107,7 @@ export async function compressMessages(messages, {
       substanceReasons: substance.reasons,
       substanceLines: substance.lines,
       digest: compacted.digest || '',
-      evidence: evidenceFrom(compacted.old),
+      evidence: evidenceFrom([...(compacted.old || []), ...fitDropped]),
       status: 1,
     },
     result: resultText,

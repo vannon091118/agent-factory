@@ -3,9 +3,6 @@
 // haelt die Unterschiede fest: DB-Pfad, Fehlerausgabe, Bindung, CORS,
 // Testhaken. Keine Konstante, kein Vergleich zweier Strings — jede Pruefung
 // beobachtet einen laufenden Prozess oder seine Ausgabe.
-//
-// Was hier NICHT geprueft wird: das Container-Image. Ohne Docker gibt es
-// keinen Beleg, und ein Beleg wird nicht erfunden.
 import path from 'node:path'
 import net from 'node:net'
 import { spawn, spawnSync } from 'node:child_process'

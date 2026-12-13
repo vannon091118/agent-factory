@@ -39,8 +39,6 @@ const add = (file, entry) => {
 for (const suite of suites.NATIVE_SUITES) add(suite.script, `suite:${suite.key}`)
 for (const suite of suites.SELF_SUITES) add(suite.script, `suite:${suite.key}`)
 add(suites.ROTATION_SUITE.script, 'rotation')
-add(suites.DOCKER_SUITE.script, 'docker')
-add(suites.DOCKER_EMPTY_SUITE.script, 'docker-empty')
 for (const [name, command] of Object.entries(pkg.scripts || {})) {
   for (const match of String(command).matchAll(/factory\/test\/([\w.-]+\.mjs)/g)) add(match[1], `script:${name}`)
   for (const match of String(command).matchAll(/docs\/audits\/[\w/.-]+\.mjs/g)) add(match[0], `script:${name}`)
@@ -48,7 +46,7 @@ for (const [name, command] of Object.entries(pkg.scripts || {})) {
 
 // --- 2. Messung aus dem Log ------------------------------------------------
 // Je Teil ein Block: `### <label> <ms>ms exit=<code>`, dann PASS-Zeilen.
-// Rotation und Docker schreiben keinen eigenen Block je Fall im Gate; sie
+// Rotation schreibt keinen eigenen Block je Fall im Gate; sie
 // fehlen dann mit `—` und sind als nicht gefahren markiert.
 const measured = new Map()
 if (LOG && fs.existsSync(LOG)) {

@@ -14,7 +14,7 @@ export const MISSION_STAGES = [
   {
     id: 'plan',
     title: 'Planung',
-    instruction: 'Zerlege das Ziel zuerst mechanisch mit der Runtime (`atomizer.mjs`): explizite Listen, Dateien und belegte Sätze. Nur wenn die Runtime keine belastbare Zerlegung liefert, darf der Atomizer semantisch ergänzen — nur mit Budget. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit. Liefere den Plan zusätzlich maschinenlesbar im Contract als `plan.steps[]`: id (mit Stufen-Präfix, z.B. `implement:api`), title, purpose, depends_on[] (IDs), expected_result, acceptance. Ohne Plan läuft die alte Sieben-Stufen-Folge.',
+    instruction: 'Zerlege das Ziel zuerst mechanisch mit der Runtime (`atomizer.mjs`): explizite Listen, Dateien und belegte Sätze. Dein erster Zug delegiert die Planung an einen Abteilungsmanager — nur Delegation, noch kein Plan-Contract. Den maschinenlesbaren Plan liest die Runtime danach aus dem Kind-Ergebnis (oder aus dem mechanischen Split); dein Abschluss-Contract nach der Rückkehr des Kindes darf ihn als `plan.steps[]` spiegeln (id mit Stufen-Präfix, z.B. `implement:api`, title, purpose, depends_on[], expected_result, acceptance), muss es aber nicht. Kein Code, kein Edit. Ohne Kind gibt es keinen Plan: ohne Delegation endet die Stufe als Fehlversuch.',
   },
   {
     id: 'plan-review',
@@ -22,7 +22,7 @@ export const MISSION_STAGES = [
     // Die Quelle steht unten im Prompt: der Plan aus dem Contract der
     // Planstufe. Vorher bekam der Pruefer nur den gekuerzten Verlaufstext,
     // also genau das, was er falsifizieren sollte, nicht.
-    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Der maschinenlesbare Plan (`plan.steps[]`) steht unten im Prompt, gelesen aus dem Contract der Planstufe — er ist die Quelle, nicht der Verlaufstext. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe. Fehlt der Plan im Prompt, meldest du das als `finding` mit `verdict: pass_with_notes`: ein fehlender Plan ist ein Befund, kein Block und kein Stufenfehler — dann traegt die feste Stufenfolge den Lauf allein. Verdict `block` ist genau fuer Falsifikationen da, nicht fuer eine fehlende Quelle.',
+    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Der maschinenlesbare Plan (`plan.steps[]`) steht unten im Prompt, gelesen aus dem persistierten Plan der Planstufe — er ist die Quelle, nicht der Verlaufstext. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe. Fehlt der Plan im Prompt, meldest du das als `finding` mit `verdict: pass_with_notes`: ein fehlender Plan ist ein Befund, kein Block und kein Stufenfehler — dann traegt die feste Stufenfolge den Lauf allein. Verdict `block` ist genau fuer Falsifikationen da, nicht fuer eine fehlende Quelle.',
   },
   {
     id: 'implement',
@@ -176,12 +176,11 @@ export function promptFor(mission, index, previous = [], step = null, { plan = u
     'MECHANISCHER SPLIT DER RUNTIME (deterministisch, ohne Modell):',
     ...mechanical.steps.map((step) => `- ${step.id}: ${step.title}${step.depends_on.length ? ` (nach ${step.depends_on.join(', ')})` : ''}`),
     `Herkunft: ${mechanical.confidence}. Nutze diesen Split, wenn er das Ziel abdeckt.`,
-    'Nur wenn er nachweislich nicht reicht, darf der Atomizer semantisch ergänzen — nur mit Budget.',
     '',
   ] : [
     '',
     `MECHANISCHER SPLIT: keine belastbare Zerlegung (${mechanical.reason}).`,
-    'Der Atomizer darf nur mit Budget semantisch ergänzen. Ohne Budget bleibt die Zerlegung offen.',
+    'Die Zerlegung bleibt offen; delegiere die Planung an den Abteilungsmanager.',
     '',
   ]
   // Rechte stehen als Zustand direkt nach dem Ziel: bevor der Agent ueber
@@ -223,7 +222,15 @@ export function promptFor(mission, index, previous = [], step = null, { plan = u
 }
 
 export function stageRows(missionId) {
-  return all('SELECT * FROM mission_stages WHERE mission_id = ? ORDER BY rowid ASC', missionId)
+  // Das Ergebnis der Vorstufe steht am Job, nicht an der Stufe: ohne den
+  // Join las der Prompt-Verlauf `p.result` aus einer Spalte, die es nie gab
+  // — die Vorstufen-Ergebnisse fehlten still in jedem Folge-Prompt.
+  return all(
+    `SELECT ms.*, j.result AS result FROM mission_stages ms
+     LEFT JOIN jobs j ON j.id = ms.job_id
+     WHERE ms.mission_id = ? ORDER BY ms.rowid ASC`,
+    missionId,
+  )
 }
 
 export function stageOutputs(jobId) {

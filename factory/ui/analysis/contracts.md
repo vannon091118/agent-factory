@@ -59,8 +59,8 @@ Freigabe   release-modal:212 release-title:217 release-close:219 release-queue:2
 Testgeprüft sind davon: `config`, `drawer`, `drawer-body`, `toast` (model-pool-ui.mjs:404),
 `m-model` (Boot, ebd. ~407), `role`, `session`, `task`, `jobform`, `chats`, `chat-name`, `jobs`,
 `drawer.open`, `drawer-title` (release-api.mjs:101–131), `release-modal/-open/-queue/-evidence/-close`
-(release-api.mjs:62–96), `workspace` (docker-empty-workspace-e2e.mjs:168–189), `filters`, `events`,
-`swarm`, `chats` (docker-user-e2e.mjs:174–228), `graph`, `net-hint` (graph.mjs:22–24).
+(release-api.mjs:62–96), `filters`, `events`,
+`swarm`, `chats`, `graph`, `net-hint` (graph.mjs:22–24).
 Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op, kein Testfehler.
 
 ## 3. `data-*`, Klassen und Zustände
@@ -69,11 +69,10 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 |---|---|
 | `#jobs [data-job]` | release-api.mjs:117,129; Klick-Handler app.js |
 | `#graph [data-agent]` | graph.js:187; app.js:213–216; Zählung graph.mjs:81 |
-| `#filters [data-f]` | app.js:367–370; docker-user-e2e.mjs:227 |
+| `#filters [data-f]` | app.js:367–370 |
 | `[data-rel-action]` | release.js:28–41; release-api.mjs:83 |
 | `[data-session]`, `[data-turn]`, `[data-thread]`, `[data-retired]`, `[data-release-id]` | app.js / release.js (Klickziele) |
 | `#drawer.open`, `#release-modal.open` | release-api.mjs:73,89–96,129 |
-| `#events .ev .type`, `#events .ev .msg` | docker-user-e2e.mjs:626–627 |
 | `.pool-row[data-id][data-pool]`, `.pool-state`, `.pool-meta` | config.js:55–58; model-pool-ui.mjs:374–383 |
 | `button.pool-add`, `button.pool-remove` | config.js:61–62; model-pool-ui.mjs:417–430 |
 | `.pool-section[data-section]`, `.cfg-pool-group[data-section][data-group]` | config.js:67,74; model-pool-ui.mjs:420–427 |
@@ -166,7 +165,6 @@ Stand hat denselben Code (danach nur Doku).
 | `npm run test:graph` | 22 PASS | verify.mjs:43–57 |
 | `npm run test:release:api` | 18 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
 | `npm run test:ui:responsive` | 8 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
-| `npm run test:docker:all` | 8 Docker-Fälle + 1 Empty-Fall, nativ `skip` | verify.mjs:29–38, 56–57 |
 | `npm run test:ui:install` | installiert Chromium für die Browser-Fälle | package.json |
 
 Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 18, responsive 8,
@@ -190,8 +188,7 @@ rotation 9, self 5 + 2
 - Bis 899 px sichert `responsive-ui.mjs` nur die Kopfleiste: Signatur sichtbar
   (390, 899 px), kein horizontaler Überlauf; ab 900 px in einer Zeile, 12,5 px,
   Kopfhöhe 61. Panels und
-  Inhalte darunter haben weiter keine Viewport-Prüfung; der einzige Docker-E2E mit
-  1440×1000 läuft nativ nicht (docker-user-e2e.mjs:160).
+  Inhalte darunter haben weiter keine Viewport-Prüfung.
 - `release-api.mjs` und `responsive-ui.mjs` brauchen Chromium; ohne installierte
   Playwright-Browser ist der native Lauf nicht vollständig (beide gelten dann als
   Umgebungslücke, nicht als grün).

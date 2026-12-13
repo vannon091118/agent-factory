@@ -21,7 +21,7 @@ const ok = (name, condition, detail = '') => {
 const at = (seconds) => new Date(Date.UTC(2026, 11, 7, 10, 0, seconds)).toISOString()
 
 try {
-  const { closeDb, get, all, run } = await import('../lib/db.mjs')
+  const { closeDb, get, all, run, enterWorkspaceStore, registerStoreIds, closeStore } = await import('../lib/db.mjs')
   const {
     nextCandidate, dependencyState, candidateProblem,
     acquireWorkspaceLock, releaseWorkspaceLock, capacityWorkers,
@@ -46,6 +46,18 @@ try {
   ok('scheduler.priority_order',
     order[0] === 'job-high' && order.indexOf('job-tie-a') < order.indexOf('job-tie-b'),
     order.join(','))
+
+  // Kandidat aus einem Workspace-Store traegt dessen ID auf der Zeile:
+  // ohne den Stempel lief der Turn im globalen Store, und die Delegation
+  // fand ihren Parent-Job dort nicht ("Parent-Job unbekannt").
+  enterWorkspaceStore('schedws')
+  registerStoreIds(['schedws'])
+  job('job-ws-store', { created: 9 })
+  enterWorkspaceStore('')
+  const wsRow = nextCandidate({ limit: 50 }).find((row) => row.id === 'job-ws-store')
+  ok('scheduler.candidate_carries_store', Boolean(wsRow) && wsRow.workspace === 'schedws',
+    wsRow ? `workspace=${wsRow.workspace}` : 'kein Kandidat')
+  closeStore('schedws')
 
   // 2. Abhaengigkeit: laufender Vorgaenger = warten, gescheiterter = blocken.
   job('dep-run', { state: 'running', created: 2 })

@@ -585,12 +585,9 @@ nie direkt angefasst. Änderungen entstehen als Patches und werden nur mit
 Freigabe übernommen — automatisch bei definiertem Schreibrecht im
 Workspace oder per expliziter Freigabe des Nutzers (Opt-in).
 
-Verpackung (optional): `docker-compose.yml` legt denselben Daemon in
-einen Container (`npm run pipeline:docker`); der Container ist
-Auslieferungsform, nicht der Arbeitsweg. Testläufe erhalten eine
-bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Historie, Datenbank
-oder `node_modules`; Provider-Keys werden nicht an den Testprozess
-vererbt.
+Testläufe erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets,
+Git-Historie, Datenbank oder `node_modules`; Provider-Keys werden nicht
+an den Testprozess vererbt.
 
 Die Sandbox begrenzt den Arbeitsbaum, nicht den Host vor Prozessen, denen der
 Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
@@ -640,9 +637,8 @@ der Messung: `cvarStability` rechnet mit einem eigenen Mindest-n
 Pfad und misst je n, wie weit sich der Tail beim nächsten Lauf bewegt; der Lauf
 vom 11.12.2026 wird ab n = 37 stabil, bei `CVAR_STABILITY_EPSILON = 0.01`.
 Die frühere Aussage „stabil ab 36“ war zirkulär: die Reihe begann erst bei 36
-und konnte deshalb nur 36 bestätigen. Die Tabelle mit dem erzeugenden Lauf steht
-in [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md);
-die Schwelle 37 ist der kleinste Wert, den dieser Lauf deckt. 36 wäre eine
+und konnte deshalb nur 36 bestätigen. Die Schwelle 37 ist der kleinste
+Wert, den dieser Lauf deckt. 36 wäre eine
 Schwelle, die sich selbst bestätigt; eine 32 aus einem Fremdlauf ohne Beleg im
 Repo ist verworfen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
 `risk` in Rangliste und Snapshot; die gewichtete Summe in `guild/ranking.mjs`
@@ -704,9 +700,7 @@ Betriebsart gilt, steht in [`AGENTS.md`](../AGENTS.md#zwei-betriebsarten).
 aus, weil der Daemon `Host` und `Origin` gegen dieselbe Allowlist prueft; den
 Dev-Port traegt `FACTORY_EXTRA_ORIGINS` ein. `npm run test:ui:klick`
 (`factory/test/ui-klick.mjs`) startet einen eigenen Wegwerf-Daemon, klickt jeden
-Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot. Die
-Abhakliste steht in
-[`docs/audits/ui-klick/2026-12-12-inventar.md`](audits/ui-klick/2026-12-12-inventar.md).
+Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot.
 
 **Zeitbudget.** Das Gesamtbudget steht in `factory/test/budgets.mjs`
 (`totalBudget`) und wächst mit den gemessenen Dauern der Teile, die wirklich
@@ -838,7 +832,7 @@ nur, wann welcher Lauf gefahren wird:
 | Bereichslauf | `npm run test:scope -- <bereich>` bzw. `npm run test:scope:auto` | während der Arbeit am Zweig, Sekunden statt Minuten |
 | Tiefenlauf | `npm run test:deep`, allein `npm run test:separated` | Release-Abnahme: alle registrierten Suiten, Browser nur mit E2E |
 | Browser | `npm run test:e2e`, `npm run test:deep:e2e`, `npm run test:ui:klick` | manuell/opt-in, braucht Chromium |
-| Eigene Abnahme | `npm run test:e2e:live`, `npm run test:docker:all`, `npm run benchmark:weights -- --yes` | echter Provider, Container oder echte Gewichte; nie Teil der Standardlinie |
+| Eigene Abnahme | `npm run test:e2e:live`, `npm run benchmark:weights -- --yes` | echter Provider oder echte Gewichte; nie Teil der Standardlinie |
 | Einzel-Suiten | alle übrigen `test:*`-Skripte | manuell zur Fehlersuche; rot oder grün hier ist kein Gate-Urteil |
 
 Die lange Kommandoliste darunter ist das Nachschlagewerk zu den Einzel-Suiten,
@@ -882,9 +876,6 @@ npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
 npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
 npm run test:e2e:live                 # echter Job gegen den echten Provider (eigene Abnahme)
-npm run test:docker                   # rotierender Container-Fall
-npm run test:docker:all               # alle Container-Fälle
-npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
 npm run hooks:install                 # lokale Hooks aktivieren
 ```
 
@@ -978,14 +969,7 @@ Eine Suite mit eigenem Fixture nimmt nur einen eigenen Testdaemon
 (`ownOnly`): `test:release:api` seedet eine Release-Zeile in ihre DB und lehnt
 `FACTORY_URL` ab, weil sie sonst eine andere DB prüfte als ihr Fixture.
 
-### Container ist optional
-
-Container-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.
-`--docker`), kein Bestandteil von `npm test` oder `test:deep`. Ohne
-Container-Laufzeit (Docker) meldet der Lauf `SKIP docker_e2e`; das ist kein Fehlschlag und
-kein offener Punkt. Wer Container prüfen will, startet sie bewusst; wer sie
-nicht braucht, lässt sie aus. Der Gewichts-Benchmark ist ebenfalls eine echte,
-optionale Probe.
+Der Gewichts-Benchmark ist ebenfalls eine echte, optionale Probe.
 
 Der vorgeschaltete Doku-Check prüft Architekturangaben, Modulzahlen,
 UI-Module, Importbeziehungen, Zeilenanker, den Messblock und den Doku-Kanon.
@@ -1036,8 +1020,6 @@ nacheinander wiederholen.
 ## Technische Nachträge
 
 Behobene Fehler stehen mit Datum, Ursache und Lauf in
-[`CHANGELOG.md`](../CHANGELOG.md); vollständige Auftragsberichte im
-[`MILESTONES.md`](../MILESTONES.md); verdichtete Phasen-Audits in
-[`docs/archiv/`](archiv/README.md). Offene technische Punkte führt `todo.md`,
+[`CHANGELOG.md`](../CHANGELOG.md). Offene technische Punkte führt `todo.md`,
 nicht dieses Handbuch. Ein Satz, der einen Zustand behauptet, ohne Lauf, ist
 Prosa (`docs/DEFINITIONEN.md`).

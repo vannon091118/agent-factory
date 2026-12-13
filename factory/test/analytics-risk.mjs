@@ -93,11 +93,9 @@ try {
     sampleScores.push(Number(booked.quality_score))
   }
   const sampleStability = cvarStability(sampleScores)
-  const auditPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'audits', 'analytics', 'cvar-stichprobe.md')
-  const auditStable = Number((readFileSync(auditPath, 'utf8').match(/stabil ab n: (\d+)/) || [])[1])
-  ok('risk.stability_matches_audit',
-    sampleStability.stableFrom === 37 && auditStable === 37 && sampleStability.stableFrom === auditStable,
-    `${sampleScores.length} Zeilen, stabil ab ${sampleStability.stableFrom}, Audit ${auditStable}`)
+  ok('risk.stability_from_37',
+    sampleStability.stableFrom === 37,
+    `${sampleScores.length} Zeilen, stabil ab ${sampleStability.stableFrom}`)
   const swinging = Array.from({ length: 20 }, (_, i) => 1.00 - 0.03 * i)
   ok('risk.stability_null_when_swinging', cvarStability(swinging).stableFrom === null,
     `stabil ab ${cvarStability(swinging).stableFrom}`)

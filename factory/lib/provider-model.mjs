@@ -38,7 +38,6 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
   const id = valid ? requested : fallback
   const record = models.find((model) => model.id === id) || null
   const capability = capabilityFor(p, id)
-  // Docker: lokale Provider brauchen host.docker.internal statt Container-Loopback.
   const scopedBase = env[`${p.id.toUpperCase().replace(/-/g, '_')}_BASE_URL`]
   const globalBase = allowGlobalBase ? env.FACTORY_BASE_URL : ''
   return {

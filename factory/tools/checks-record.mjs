@@ -47,10 +47,9 @@ for (const block of blocks) {
     console.error(`uebersprungen: ${label} (exit=${exit}, FAIL vorhanden)`)
     continue
   }
-  // Rotation und Docker laufen als Fall je Prozess; der Label traegt den Fall.
+  // Rotation laeuft als Fall je Prozess; der Label traegt den Fall.
   const rotation = /^rotation (.+)$/.exec(label)
-  const docker = /^docker (.+)$/.exec(label)
-  const key = rotation ? `rotation.${rotation[1]}` : docker ? `docker.${docker[1]}` : label
+  const key = rotation ? `rotation.${rotation[1]}` : label
   seen.set(key, [...new Set(names)].sort())
 }
 

@@ -50,7 +50,7 @@ eingefügten Zahlen — versioniert unter
 Der Stand `0.0.17` bleibt als Historie stehen:
 
 ![Leitstand 0.0.17: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.17/01-leitstand.png)
-*Der Stand `0.0.17`: Bühne, Cast und Büro in einer Aufnahme. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Der Schnitt dieser Version liegt im Gate: Wartepfad, Windows-Checkout und Docker-Status; die Oberfläche ist unverändert.*
+*Der Stand `0.0.17`: Bühne, Cast und Büro in einer Aufnahme. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Der Schnitt dieser Version liegt im Gate: Wartepfad und Windows-Checkout; die Oberfläche ist unverändert.*
 
 Der Stand `0.0.15` bleibt als Historie stehen:
 
@@ -185,7 +185,7 @@ npm install
 npm start
 ```
 
-Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Docker, Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker); Keys gehören in lokale Konfiguration, nie in Git.
+Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten); Keys gehören in lokale Konfiguration, nie in Git.
 
 <p align="center"><img src="docs/banners/05-start.webp" alt="Kapitel 05: Start und Käfig — Vannon sitzt mit Kopfhörern neben der geöffneten Serverluke, warmes Amberlicht, Kabel, Pflanzen und ein schlafender Kater" width="100%"></p>
 
@@ -223,8 +223,7 @@ Dieses Repository wurde mit KI erzeugt. Das steht hier als Transparenz, nicht al
 - [Zahlen-CSV](docs/metrics/factory-metrics.csv) — datierte Kennzahlen, Aufbau in [docs/metrics](docs/metrics/README.md).
 - [Screenshots](docs/screenshots/README.md) — Versionierung und Aufnahmeregeln der Bühnenbilder.
 - [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md) — Bewertungsmaßstab für unabhängige Reviews.
-- [Meilensteine](MILESTONES.md) — Tiefenarchiv der Aufträge vor dem Changelog.
-- [Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider und Docker.
+- [Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank und Provider.
 - [Interne Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
 - [Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
 - [Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text.

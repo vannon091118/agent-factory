@@ -420,6 +420,13 @@ const RULES = [
     }),
   },
   {
+    test: (t) => t === 'mission.plan_derived',
+    say: (d) => ({
+      was: `Die Etappe ${stageWord(d.stage)} hat die Runtime getragen. Der Plan kam aus Kind-Ergebnis, Mechanik oder fester Folge.`,
+      warum: 'Delegiert wurde zuerst; den Rest liest die Runtime danach, statt ihn vom Modell im selben Zug zu verlangen.',
+    }),
+  },
+  {
     test: (t) => t === 'mission.plan_missing',
     say: (d) => ({
       was: `Der Auftrag ist ohne lesbaren Plan in die Etappe ${stageWord(d.stage)} gegangen.`,

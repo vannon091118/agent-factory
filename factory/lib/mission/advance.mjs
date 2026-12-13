@@ -13,8 +13,9 @@ import { blockMission, completeMission } from './markers.mjs'
 import { applyBaselineBeforeStage } from './baseline.mjs'
 import { withMissionLock } from './lock.mjs'
 import {
-  completeStepsForStage, loadPlan, nextStage, planFromContract, planStageJob, validatePlan, writePlan,
+  completeStepsForStage, nextStage,
 } from './plan.mjs'
+import { planCandidate } from './plan-candidate.mjs'
 import { falsificationDecision, falsificationEnabled, recordFalsification } from './falsification.mjs'
 import { stageRetryCount, stageRetryLimit } from './stage-retry.mjs'
 
@@ -93,50 +94,6 @@ async function runPendingRelease({ missionId }) {
     if (!giveUp) return
     // Zaehler bleibt stehen: der Block ist der Beweis, nicht der Wunsch.
     await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`)
-  }
-}
-
-// Der Plan ist ein Vertrag, kein Versprechen: er wird erst uebernommen, wenn
-// das Gate der Stufe gruen ist — nicht davor. Der Kandidat wird hier geprueft
-// und erst mit dem Stufenabschluss geschrieben (dieselbe Transaktion). Vorher
-// stand er schon in `mission_steps`, waehrend die Mission blockiert war.
-// Ein ungueltiger Plan blockt nicht die Mission — er wird verworfen und im
-// Trace benannt; dann laeuft der alte Pfad weiter (kein stiller Fallback).
-async function planCandidate(mission, stage, job) {
-  // Der Plan wird beim Abschluss PERSISTIERT (Audit Missionskette): ohne
-  // Zeile in mission_steps las die Pruefstufe nur den fluechtigen Contract.
-  // Geschrieben wird weiter erst mit dem Stufenabschluss (Vertrag unten).
-  if (stage !== 'plan-review' && stage !== 'plan') return null
-  const revision = Number(mission.revision) || 1
-  if (loadPlan(mission.id, revision)) return null
-  const source = stage === 'plan' ? job : planStageJob(mission)
-  const plan = planFromContract(source)
-  if (!plan) {
-    // Fehlender Plan degradiert sichtbar statt still (Audit): die Pruefung
-    // laeuft ohne Quelle weiter, aber der Trace nennt es.
-    await trace('mission.plan_missing', {
-      missionId: mission.id, stage, revision,
-      jobId: source?.id || job?.id || null,
-      role: source?.role || job?.role || null,
-    })
-    return null
-  }
-  const issue = validatePlan(plan)
-  if (issue) {
-    await trace('mission.plan_rejected', {
-      missionId: mission.id,
-      revision,
-      error: String(issue).slice(0, 200),
-    })
-    return null
-  }
-  return {
-    plan,
-    write: () => writePlan(mission.id, revision, plan, {
-      scope: mission.scope,
-      acceptance: mission.acceptance,
-      author: source?.role || 'orchestrator',
-    }),
   }
 }
 
@@ -314,7 +271,27 @@ async function advanceMissionsInner() {
       }
     }
     const gate = stageGate(job, current.stage, evidenceRoot(mission))
-    if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
+    // Planstufe im zweiten Zug, entschaerft: delegiert wurde, der eigene
+    // Contract traegt die Abnahme aber nicht (Status, Exit oder Gate).
+    // Solange der Kindbaum sauber ist, traegt die Runtime die Stufe: Plan
+    // aus dem Kind-Ergebnis, sonst mechanischer Split, sonst die feste
+    // Folge ohne Plan (Kandidat ohne Schritte). Kein Retry, keine Blockade
+    // — nur die fehlende Delegation selbst bleibt ein Fehlversuch, weil
+    // ohne Kind nichts abzuleiten ist.
+    let derivedPlan
+    if (current.stage === 'plan' && tree.failed === 0 && tree.gateFailed === 0
+      && (gate || Number(job.exit) !== 0)) {
+      const delegated = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', job.id)?.n || 0) > 0
+      if (delegated) {
+        derivedPlan = await planCandidate(mission, 'plan', job, { mechanical: true })
+          || { plan: null, write: () => {} }
+        await trace('mission.plan_derived', {
+          missionId: mission.id, stage: 'plan', jobId: job.id,
+          schritte: derivedPlan.plan?.steps?.length || 0,
+        })
+      }
+    }
+    if (!derivedPlan && (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate)) {
       const error = `Stufe ${current.stage} fehlgeschlagen (Job exit ${job.exit}, Baumfehler ${tree.failed}, Gatefehler ${tree.gateFailed}, ${gate || 'ok'})`
       // Fehlversuch ist kein Grabstein: begrenzt neu starten, dann erst blocken.
       const retries = stageRetryCount(mission.id, current.stage)
@@ -322,7 +299,7 @@ async function advanceMissionsInner() {
       if (retries < maxRetries) {
         try {
           await enqueueStage(mission, current.stage, current.step_id || null, {
-            retryNote: `Wiederholung ${retries + 1} von ${maxRetries} fuer Stufe ${current.stage}. Vorversuch ${job.id} endete ohne Abnahme: ${error}. Behebe genau diesen Punkt — bei der Planstufe heisst das: delegiere die Arbeit und liefere den Plan maschinenlesbar im Contract.`,
+            retryNote: `Wiederholung ${retries + 1} von ${maxRetries} fuer Stufe ${current.stage}. Vorversuch ${job.id} endete ohne Abnahme: ${error}. Behebe genau diesen Punkt — bei der Planstufe heisst das: delegiere die Arbeit zuerst an Kind-Jobs; den Plan liest die Runtime danach aus dem Kind-Ergebnis, er muss nicht im selben Zug stehen.`,
           })
           await trace('mission.stage_retry', { missionId: mission.id, stage: current.stage,
             jobId: job.id, versuch: retries + 1, maxVersuche: maxRetries, fehler: error })
@@ -339,7 +316,7 @@ async function advanceMissionsInner() {
     // (Gate, Prompt, Job) zu verdoppeln. Ohne Plan bleibt der alte Pfad. Der
     // Kandidat entscheidet jetzt schon die Wegewahl mit; geschrieben wird er
     // erst unten, zusammen mit dem Stufenabschluss.
-    const candidate = await planCandidate(mission, current.stage, job)
+    const candidate = derivedPlan || await planCandidate(mission, current.stage, job)
     const next = nextStage(mission.id, mission.revision, current.stage, {
       completedStage: current.stage,
       plan: candidate?.plan || null,
@@ -369,7 +346,7 @@ async function advanceMissionsInner() {
       run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
       completeStepsForStage(mission.id, Number(mission.revision) || 1, current.stage, job.id)
     })
-    if (candidate) {
+    if (candidate?.plan) {
       await trace('mission.plan', {
         missionId: mission.id,
         revision: Number(mission.revision) || 1,

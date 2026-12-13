@@ -2,9 +2,8 @@
 // Reine Daten, keine Logik. `verify.mjs` konsumiert sie; die Suiten selbst
 // bleiben unveraendert. Welche Faelle Pflicht sind, steht in `checks.mjs`.
 //
-// `estMs` ist die gemessene Wandzeit — Grundlage ist der Messlauf vom 06.12.2026
-// (`docs/audits/testkette/timing.json`); spaetere Nachmessungen stehen direkt an
-// der Suite. Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
+// `estMs` ist die gemessene Wandzeit, je Suite direkt an der Suite vermerkt.
+// Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
 // zuerst), nie eine Behauptung ueber Laufzeit und nie ein Testergebnis. Fehlt
 // die Zahl, startet die Suite mit einem neutralen Gewicht.
 
@@ -26,18 +25,8 @@ export const ROTATION_CASES = [
   'mission-blocked-child',
 ]
 
-export const DOCKER_CASES = [
-  'docker-user-session-job-routing',
-  'docker-user-swarm-batch',
-  'docker-user-orchestrator-batch-tool',
-  'docker-user-ui-router',
-  'docker-user-workspace-selection',
-  'docker-user-mission-start',
-  'docker-user-contract-v1-v2-routing',
-  'docker-user-multiturn-routing-fallback',
-]
 
-// Gemessene Einzelzeiten der Rotationsfaelle (timing.json). Nur Startreihenfolge.
+// Gemessene Einzelzeiten der Rotationsfaelle. Nur Startreihenfolge.
 export const ROTATION_EST_MS = {
   'routing-hot-peak-pinned': 1512,
   'routing-provider-model-candidates': 1436,
@@ -244,7 +233,7 @@ export const NATIVE_SUITES = [
   { key: 'sessionLifecycle', script: 'session-lifecycle.mjs', estMs: 8200 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', estMs: 3540, lock: 'tmp-root' },
-  // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
+  // 2. Die reine Domaenenschicht vor allen Prozessfaellen.
   { key: 'domain', script: 'domain.mjs', estMs: 744, fast: true },
   // 2b. Ereignis -> Satz: jeder Typ aus dem Baum, Sprachform, echte Zeilen.
   { key: 'ereignisSprache', script: 'ereignis-sprache.mjs', estMs: 781, fast: true },
@@ -495,15 +484,6 @@ export const ROTATION_SUITE = {
   kind: 'rotation',
 }
 
-// Docker ist die ausdrueckliche Container-Abnahme ausserhalb des Pools; ihr
-// Fenster bleibt als Bau-/Laufzeit der Container stehen (kein Pool-Teil).
-export const DOCKER_SUITE = { script: 'docker-user-e2e.mjs', timeoutMs: 600000, kind: 'docker' }
-export const DOCKER_EMPTY_SUITE = {
-  script: 'docker-empty-workspace-e2e.mjs',
-  timeoutMs: 600000,
-  kind: 'docker-empty',
-  passLine: /^PASS  docker_e2e\.docker-user-workspace-empty /m,
-}
 
 // Testzeit-Regel: `npm test` ist das Gate. Der Pool mit `gate: true` bleibt
 // unter 60 Sekunden; die `separated`-Kerntests laufen direkt danach seriell

@@ -72,7 +72,7 @@ function decodeMountPath(value) {
 }
 
 function readOnlyMount(root) {
-  // Docker/Linux: /proc/self/mountinfo nennt die effektiven Mount-Optionen.
+  // Linux: /proc/self/mountinfo nennt die effektiven Mount-Optionen.
   // Ohne diese Quelle wird nichts als read-only verkauft.
   try {
     const lines = readFileSync('/proc/self/mountinfo', 'utf8').split(/\r?\n/)

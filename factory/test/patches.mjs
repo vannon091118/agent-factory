@@ -1,5 +1,5 @@
 // Vertrag der atomaren Patch-Schnittstelle. Kein Netz, kein Provider, kein
-// Docker: nur Dateien in temporaeren Roots. Die drei echten Bundles werden
+// Nur Dateien in temporaeren Roots. Die drei echten Bundles werden
 // ausschliesslich strukturell geladen — ihr Anwendungsstand ist nicht Teil
 // dieses Vertrags.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'

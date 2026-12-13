@@ -6,7 +6,7 @@
 //   - ohne Token / fremder Origin: 403 (Auth und Origin sind nicht optional),
 //   - Doppel-Approve: 200, gleicher Zustand, kein zweiter Push.
 // Aufbau wie release-lock.mjs: Temp-Repo, Bare-Remote, echter Daemon, echter
-// Stub-Provider. Kein Chromium, kein Docker, kein Netz nach aussen.
+// Stub-Provider. Kein Chromium, kein Netz nach aussen.
 import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'

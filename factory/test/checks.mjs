@@ -48,7 +48,7 @@ export const REQUIRED = {
     "risk.cvar_reason_names_min",
     "risk.cvar_threshold_36_vs_37",
     "risk.rank_exposes",
-    "risk.stability_matches_audit",
+    "risk.stability_from_37",
     "risk.stability_measures_independently",
     "risk.stability_null_when_swinging",
     "risk.stability_reports_12",
@@ -300,33 +300,6 @@ export const REQUIRED = {
     "loop.wait_timeout",
     "loop.wait_timeout_cleanup",
     "loop.wake_reason",
-  ],
-  "docker-empty": [
-    "docker_e2e.docker-user-workspace-empty",
-  ],
-  "docker.docker-user-contract-v1-v2-routing": [
-    "docker_e2e.docker-user-contract-v1-v2-routing",
-  ],
-  "docker.docker-user-mission-start": [
-    "docker_e2e.docker-user-mission-start",
-  ],
-  "docker.docker-user-multiturn-routing-fallback": [
-    "docker_e2e.docker-user-multiturn-routing-fallback",
-  ],
-  "docker.docker-user-orchestrator-batch-tool": [
-    "docker_e2e.docker-user-orchestrator-batch-tool",
-  ],
-  "docker.docker-user-session-job-routing": [
-    "docker_e2e.docker-user-session-job-routing",
-  ],
-  "docker.docker-user-swarm-batch": [
-    "docker_e2e.docker-user-swarm-batch",
-  ],
-  "docker.docker-user-ui-router": [
-    "docker_e2e.docker-user-ui-router",
-  ],
-  "docker.docker-user-workspace-selection": [
-    "docker_e2e.docker-user-workspace-selection",
   ],
   "domain": [
     "domain.clamp",

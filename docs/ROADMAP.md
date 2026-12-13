@@ -45,8 +45,7 @@ im Gate.
 | **E5 · Arbeitsstände** | persistente Projektion für Arbeitsstände, adaptive Kompression | Wiederherstellungsprobe nach Neustart |
 
 E1 ist der aktuelle Anker, weil ein rotes Tiefen-Gate jede weitere Etappe zu
-einer Behauptung macht. Docker ist eine optionale Betriebsart: kein Gate und
-keine Etappen-Abnahme verlangt einen Containerlauf.
+einer Behauptung macht.
 
 ### Ist-Stand am 13.12.2026
 
@@ -74,8 +73,6 @@ zweite Zahlenfassung.
 - Hierarchische Delegation mit persistierten Jobs, Contracts und Evidenz.
 - Adaptives Routing über mehrere Provider und getrennte Key-Pools.
 - Nachvollziehbare Struktur: Architektur-Anker, Zahlen-CSV, lokales Gate.
-- Docker als optionale Betriebsart; Containerfälle laufen nur auf ausdrückliche
-  Anforderung und sind kein Abnahmekriterium.
 - Eine Dokumentation, die den Ist-Zustand beschreibt und offene Arbeit ehrlich
   als offen führt.
 
@@ -103,9 +100,8 @@ automatisch“, sondern nur mit einem eigenen Auftrag und eigener Abnahme:
 
 Versionen sind Anker für abgeschlossene Pakete, keine Commit-Zähler. Die
 einzige lebende Chronik ist [`CHANGELOG.md`](../CHANGELOG.md); ältere Stände
-liegen unverändert im [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md), das
-Tiefenarchiv in [`MILESTONES.md`](../MILESTONES.md) ist eingefroren und wird
-nicht gepflegt. Diese Datei führt keine zweite Historie.
+liegen unverändert im [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md).
+Diese Datei führt keine zweite Historie.
 
 Aktuelle Version: `0.0.17q` (Basis-Version ohne Suffix steht in
 `package.json`).
