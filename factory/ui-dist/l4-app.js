@@ -14038,6 +14038,20 @@ var W = (e, t = "Die Gilde") => rr(e) || t, ir = (e) => typeof e == "string" ? e
 		say: () => ({ was: "Das Team-Meeting hat eine Runde abgeschlossen." })
 	},
 	{
+		test: (e) => e.startsWith("github.integration_line") && e !== "github.integration_line",
+		say: () => ({
+			was: "Die Prüfung des Zweigs ist nicht abgeschlossen worden.",
+			warum: "Der Befund bleibt offen, die übrige Arbeit läuft weiter."
+		})
+	},
+	{
+		test: (e) => e === "github.integration_line",
+		say: () => ({
+			was: "Die Fabrik hat den Zweig gegen den Hauptstand gelegt und geprüft.",
+			warum: "Ein Zweig gilt erst als sauber, wenn er diesen Vergleich besteht."
+		})
+	},
+	{
 		test: (e) => e.startsWith("github.qa."),
 		say: (e) => ({ was: e.approved === !1 ? "Die Prüfung des Zweigs wurde abgelehnt." : "Die Prüfung des Zweigs ist gelaufen." })
 	},

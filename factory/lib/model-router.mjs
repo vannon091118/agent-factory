@@ -12,6 +12,7 @@ import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
 import { classifyTask, rankCandidates, scoreKey } from './routing-policy.mjs'
 import { loadScoresCached } from './scoring/ledger.mjs'
+import { modelHealthMap } from './routing/model-health.mjs'
 import { weightsFor } from './scoring/weights.mjs'
 import { isReviewRole, pickIndependentRoute, submissionRoutesFor } from './review-independence.mjs'
 
@@ -165,7 +166,7 @@ export function chooseRoute({
     }
   }
 
-  const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow, weights: weightsFor(scope) })
+  const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow, weights: weightsFor(scope), health: modelHealthMap(now), now })
   if (!ranked.length) return null
   // Fremdpruefung: wer prueft, darf nicht derselbe sein, der eingereicht hat.
   // Die Zuweisung ist eine Runtime-Entscheidung; der Prompt bittet nicht darum

@@ -1,6 +1,7 @@
 // Eine Antwort, die kein Erfolg ist: klassifizieren, buchen, entweder wechseln
 // oder begruendet abbrechen. Der Aufrufer wiederholt die Schleife danach.
 import { keyId, observe } from '../router.mjs'
+import { noteModelCall } from '../routing/model-health.mjs'
 import { trace } from '../trace.mjs'
 import { badRequest } from './errors.mjs'
 
@@ -12,6 +13,9 @@ export async function handleHttpError({
   // das parkte der Key 1500 ms, `pickKey` warf `keys_busy`, und der Job
   // starb nach einem einzigen Request an einem transienten 503.
   await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
+  // Ein 5xx ist ein Urteil ueber das Modell, nicht nur ueber den Key: der
+  // naechste Job soll diese Route nicht wieder als Sieger waehlen.
+  noteModelCall({ provider: route.providerId, model: route.model.id, status, error: rawBody.slice(0, 200) })
   failedAttempt(route, status, started)
   const body = rawBody.slice(0, 300)
   await trace('llm.fehler', {
