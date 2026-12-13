@@ -566,7 +566,7 @@ function runPool(units, limit) {
   return finished
 }
 
-// Lange Teile zuerst: sonst startet `delegation` (37 s) als letztes und der
+// Lange Teile zuerst: sonst startet der laengste Gate-Teil als letztes und der
 // Pool steht die halbe Zeit vor einem einzigen Kind. `--jobs 1` behaelt die
 // historische Reihenfolge, damit ein Vergleich mit dem alten Lauf moeglich ist.
 function schedule(units, limit) {

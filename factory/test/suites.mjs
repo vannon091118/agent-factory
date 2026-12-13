@@ -163,7 +163,9 @@ export const EXPECTED = {
   // Temp-Fixtures (Import-Graph, Lock). Kein Daemon, kein Netz. 24 statt 23:
   // jede Suite muss einem Bereich gehoeren oder als Vollauf markiert sein,
   // nicht nur die Gate-Suiten.
-  gateBudgetScope: 24,
+     // 25 = 24 plus `budget.note_names_ceiling`: greift der Deckel, nennt die
+   // Zeile den Deckel statt "3x" (13.12.2026, mit dem neuen `estMs`).
+   gateBudgetScope: 25,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -490,7 +492,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2712 -> 2723 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
 // 13.12.2026, registry:record: nativeSum 2725 -> 2737 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2737 }
+// 13.12.2026, registry:record: nativeSum 2737 -> 2738 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2738 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 // 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
 // Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
@@ -827,9 +830,13 @@ export const NATIVE_SUITES = [
   // ins Zeitlimit (37/39, kein FAIL) — die Suite war nicht rot, sie war nicht fertig.
   // Seit 12.12.2026 im Pflicht-Gate: der Kern des Systems ist die Delegation,
   // und ein Kern, den nur die Tiefenabnahme faehrt, hat keinen Pflichtnachweis.
-  // Die ~37 s gemessene Wandzeit liegen unter `GATE_SUITE_LIMIT_MS` (60 s); das
-  // Gesamtbudget waechst mit `totalBudget` aus den `estMs` der Gate-Teile.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814', gate: true },
+  // 13.12.2026 nachgemessen, nicht uebernommen: `estMs` 36958 stammte vom
+  // 06.12. Ein Lauf braucht hier 209 s allein — und 221 s auf `origin/main`
+  // ohne meine Aenderungen. Die Suite wurde also nicht langsamer, der Rechner
+  // ist es. 3x 209000 ms waeren 627 s, es greift der Deckel `BUDGET_MAX_MS`
+  // (300 s). Kein Timeout wird dadurch stiller: ueber 300 s bleibt ein
+  // Timeout ein Timeout, und `budgetNote` nennt den Deckel beim Namen.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, lock: 'port-7814', gate: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },

@@ -84,5 +84,9 @@ export function budgetNote(estMs) {
   const measured = Number(estMs) || 0
   const budget = suiteBudget(measured)
   if (measured <= 0) return `${budget} ms (ohne Messung)`
+  const factorMs = Math.round(measured * BUDGET_FACTOR)
+  // Greift der Deckel, ist "3x N ms" eine falsche Auskunft: sie behauptet ein
+  // Limit, das nie gilt. Dann stehen beide Zahlen und der Deckel da.
+  if (factorMs > BUDGET_MAX_MS) return `${budget} ms (3x ${measured} ms = ${factorMs} ms, Deckel ${BUDGET_MAX_MS} ms)`
   return `${budget} ms (${BUDGET_FACTOR}x ${measured} ms)`
 }
