@@ -156,7 +156,6 @@ export const REQUIRED = {
     "report.stats",
   ],
   "contextGamma": [
-    "context-gamma",
     "gamma.default_rho_max",
     "gamma.edge_better",
     "gamma.empty_null",

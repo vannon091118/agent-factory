@@ -373,12 +373,31 @@ export function planProblem(plan, stageIds = [], stepFields = planStepFields()) 
       return `${at}.id "${id}": Stufe "${prefix}" ist unbekannt (erwartet: ${[...known].join(', ')})`
     }
   }
+  // Stufenrang aus der Liste, die der Aufrufer hereingibt: ein Schritt darf
+  // nur auf Schritte derselben oder einer frueheren Stufe zeigen. nextStage
+  // laeuft nur vorwaerts — eine Rueckwaerts-Abhaengigkeit waere dort nie
+  // bereit und blockierte die Mission erst im Advance. Ohne Praefix gehoert
+  // der Schritt zur Implementierung (siehe Kommentar oben). Leere Liste
+  // heisst: kein Stufenwissen hereingegeben, keine Rangpruefung.
+  const stageRankOf = (id) => {
+    if (!known.size) return null
+    const text = String(id || '')
+    const prefix = text.includes(':') ? text.slice(0, text.indexOf(':')) : null
+    const stage = prefix && known.has(prefix) ? prefix : (known.has('implement') ? 'implement' : null)
+    if (!stage) return null
+    return { stage, rank: stageIds.indexOf(stage) }
+  }
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i]
     for (const dep of step.depends_on) {
       if (typeof dep !== 'string' || !dep.trim()) return `plan.steps[${i}].depends_on enthaelt keinen String`
       if (dep === step.id) return `plan.steps[${i}].depends_on nennt sich selbst`
       if (!ids.has(dep)) return `plan.steps[${i}].depends_on nennt unbekannte id "${dep}"`
+      const own = stageRankOf(step.id)
+      const other = stageRankOf(dep)
+      if (own && other && own.rank < other.rank) {
+        return `plan.steps[${i}].depends_on nennt "${dep}" (Stufe "${other.stage}") — Schritt "${step.id}" gehoert zu Stufe "${own.stage}", die davor liegt; Abhaengigkeit auf eine spaetere Stufe ist nicht ausfuehrbar`
+      }
     }
   }
   const byId = new Map(steps.map((step) => [step.id, step]))

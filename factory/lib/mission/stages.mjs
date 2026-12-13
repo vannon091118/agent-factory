@@ -72,13 +72,13 @@ export function stageDefinition(stageId) {
 export const PUSH_GATE_TEXT = 'Release-Gate: Push nur mit konfiguriertem Git-Remote und ausdruecklicher Freigabe. Kein Modelljob.'
 
 // Das Team-Meeting ist ein optionaler Vorlauf, kein achter Pflichtschritt.
-// Die sieben Stufen und ihre Indizes bleiben stabil; ein Aufrufer, der den
-// Battle will, startet ihn ueber `missionStartStage({ battle: true })` und
-// `buildTeamMeetingJob` aus `battle.mjs`. `promptFor` bleibt fuer die
-// Pflichtstufen zustaendig.
-export function missionStartStage({ battle = false } = {}) {
-  return battle ? BATTLE_STAGE : MISSION_STAGES[0]
-}
+// Die sieben Stufen und ihre Indizes bleiben stabil. Ein Aufrufer, der den
+// Battle will, startet ihn ueber `startMission({ battle: true })` in
+// `mission.mjs` — dort stehen Katalog-Guard, Pin-Plan und das Einordnen des
+// Team-Meeting-Jobs. `promptFor` bleibt fuer die Pflichtstufen zustaendig.
+// Frueher stand hier eine Funktion `missionStartStage`, die genau das
+// versprach, aber keinen Aufrufer hatte; geloescht statt verdrahtet, weil
+// `startMission` die Entscheidung schon traegt.
 
 // Welche Spezialisten eine Stufe tatsaechlich braucht. Vorher war das nur ein
 // Satz Prosa ("adversarial pruefen") bei identischer Rollenmenge fuer alle

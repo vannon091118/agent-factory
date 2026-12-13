@@ -710,9 +710,10 @@ Abhakliste steht in
 [`docs/audits/ui-klick/2026-12-12-inventar.md`](audits/ui-klick/2026-12-12-inventar.md).
 
 **Zeitbudget.** Das Gesamtbudget steht in `factory/test/budgets.mjs`
-(`TOTAL_MIN_MS`) und wächst mit den gemessenen Dauern der Teile, die wirklich
+(`totalBudget`) und wächst mit den gemessenen Dauern der Teile, die wirklich
 an sind; es ist keine feste Zahl aus einem alten Lauf. Die Grenze je Teil ist
-2x die gemessene Dauer (Untergrenze 30 s, Deckel 300 s). Ein gerissenes Budget
+2x die gemessene Dauer — ohne feste Untergrenze und ohne Deckel; ein Teil ohne
+eigene Messung bekommt den Median der gemessenen Teile. Ein gerissenes Budget
 endet als namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit
 `--no-verify` umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern
 eine Ausrede.
@@ -892,9 +893,9 @@ Fehler benannt. Was nicht Teil der Linie ist, wird als nicht ausgeführt
 ausgewiesen und nicht als grüner Test gezählt.
 
 Die Zeitgrenze je Suite kommt aus der Messung: `factory/test/budgets.mjs` setzt
-sie auf 2x `estMs` (Untergrenze 30 s, Deckel 300 s, 120 s ohne Messung), das
-Gesamtbudget auf den letzten vollständigen Lauf dieser Maschine (2x, in
-`factory/test/.tmp/gate-budget.json`), mindestens 120 s. Ein Timeout nennt
+sie auf 2x `estMs`; ohne eigene Messung gilt der Median der gemessenen Teile.
+Das Gesamtbudget folgt dem letzten vollständigen Lauf dieser Maschine (2x, in
+`factory/test/.tmp/gate-budget.json`) und der Summe der Teile. Ein Timeout nennt
 diese Messung und heißt „Grenze falsch bemessen“, nicht „Code kaputt“; ein
 Budgetriss bei fremden Läufen zählt als Last, nicht als Code-Fehler.
 

@@ -78,6 +78,54 @@ ok('plan.stage_prefix_known',
   typeof unknownStage === 'string' && unknownStage.includes('deploy'),
   unknownStage || 'unbekannte Stufe passierte')
 
+// --- 2b. Stufenrang: ein Schritt darf nur auf fruehere oder gleiche Stufe zeigen.
+// nextStage laeuft nur vorwaerts; eine Rueckwaerts-Abhaengigkeit ist im
+// Executor nie bereit und blockierte die Mission erst im Advance, statt im
+// Contract abgelehnt zu werden.
+const backward = planProblem({
+  steps: [
+    step({ id: 'implement:a', depends_on: ['harden:b'] }),
+    step({ id: 'harden:b', depends_on: [] }),
+  ],
+}, stages)
+ok('plan.backward_stage_dep_rejected',
+  typeof backward === 'string' && backward.includes('implement:a') && backward.includes('harden:b'),
+  backward || 'Rueckwaerts-Abhaengigkeit passierte')
+
+const forward = planProblem({
+  steps: [
+    step({ id: 'implement:a', depends_on: [] }),
+    step({ id: 'harden:b', depends_on: ['implement:a'] }),
+  ],
+}, stages)
+ok('plan.forward_stage_dep_ok', forward === null, forward || 'gueltig')
+
+const sameStage = planProblem({
+  steps: [
+    step({ id: 'implement:a', depends_on: [] }),
+    step({ id: 'implement:b', depends_on: ['implement:a'] }),
+  ],
+}, stages)
+ok('plan.same_stage_dep_ok', sameStage === null, sameStage || 'gueltig')
+
+// Ohne Praefix gehoert der Schritt zur Implementierung (DEFAULT_STEP_STAGE):
+// er darf nicht von harden abhaengen, harden darf von ihm abhaengen.
+const noPrefixBackward = planProblem({
+  steps: [
+    step({ id: 'api', depends_on: ['harden:fix'] }),
+    step({ id: 'harden:fix', depends_on: [] }),
+  ],
+}, stages)
+const noPrefixForward = planProblem({
+  steps: [
+    step({ id: 'api', depends_on: [] }),
+    step({ id: 'harden:fix', depends_on: ['api'] }),
+  ],
+}, stages)
+ok('plan.no_prefix_counts_as_implement',
+  typeof noPrefixBackward === 'string' && noPrefixBackward.includes('api') && noPrefixForward === null,
+  `${noPrefixBackward || 'kein Fehler'} · vorwaerts: ${noPrefixForward || 'gueltig'}`)
+
 // --- 3. Befunde: Vokabular ist nicht Pflicht ---------------------------------
 const baseContract = (patch = {}) => ({
   version: 1,

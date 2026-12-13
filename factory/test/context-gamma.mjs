@@ -9,16 +9,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), 'factory-gamma-'))
 process.env.FACTORY_DATA_DIR = TMP
 process.env.FACTORY_DB = path.join(TMP, 'gamma.db')
 
-let checks = 0
-let failed = 0
-const ok = (name, condition, detail = '') => {
-  checks += 1
-  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
-  else {
-    failed += 1
-    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { ok, done } = await import('./harness.mjs').then((m) => m.createRunner())
 
 const {
   GAMMA_RHO_MAX,
@@ -144,5 +135,4 @@ try {
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 
-console.log(`${failed ? 'FAIL' : 'PASS'}  context-gamma (${checks} Pruefungen, ${failed} Fehler)`)
-process.exitCode = failed ? 1 : 0
+process.exitCode = done('context-gamma') ? 0 : 1

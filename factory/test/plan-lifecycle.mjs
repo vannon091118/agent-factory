@@ -96,10 +96,18 @@ try {
   ok('plan.chain_ready_after_stage', nextStageIndex(missionId, 1, 0, { completedStage: 'plan' }) === 2, String(nextStageIndex(missionId, 1, 0, { completedStage: 'plan' })))
   writePlan(missionId, 1, base)
 
-  // --- 4. Abhaengigkeit in spaeterer Stufe blockt, statt blind zu ziehen ---
+  // --- 4. Abhaengigkeit in spaeterer Stufe: Schreiben abgelehnt, Executor blockt ---
+  // Frueher wurde dieser Plan persistiert und nextStage lieferte null. Jetzt
+  // lehnt die Schreibgrenze ihn ab (planProblem, Stufenrang). Der Executor
+  // selbst bleibt defensiv: ein so alter/pending Plan liefert weiterhin
+  // null, statt blind die naechste Stufe zu ziehen.
   const blockedByLaterStage = { steps: [step('implement:late', ['harden:fix']), step('harden:fix')] }
-  writePlan(missionId, 1, blockedByLaterStage)
-  ok('plan.deadlock_returns_null', nextStageIndex(missionId, 1, 1) === null, String(nextStageIndex(missionId, 1, 1)))
+  let writeRejected = null
+  try { writePlan(missionId, 1, blockedByLaterStage) } catch (error) { writeRejected = error }
+  const deadlockStillNull = nextStage(missionId, 1, 'plan-review', { plan: blockedByLaterStage }) === null
+  ok('plan.backward_dep_rejected_and_blocks',
+    writeRejected?.code === 'invalid_plan' && /spaetere Stufe/.test(writeRejected.message) && deadlockStillNull,
+    `${writeRejected?.message || 'kein Fehler'} · Executor: ${deadlockStillNull ? 'null' : 'nicht null'}`)
   writePlan(missionId, 1, base)
 
   // --- 5. Abgenommene Stufe schliesst ihre Schritte ------------------------

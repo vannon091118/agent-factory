@@ -14,7 +14,8 @@ const TMP = path.join(ROOT, 'factory', 'test', '.edit-approval')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let failed = 0
-const ok = (name, condition, detail = '') => {
+let checks = 0
+const baseOk = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
@@ -26,6 +27,8 @@ async function freePort() {
   await new Promise((resolve) => probe.close(resolve))
   return port
 }
+
+const ok = (name, condition, detail = '') => { checks += 1; baseOk(name, condition, detail) }
 
 const waitFor = async (url, tries = 100) => {
   for (let i = 0; i < tries; i++) {
@@ -41,6 +44,8 @@ const waitFor = async (url, tries = 100) => {
 
 await rm(TMP, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
+const WS_E = path.join(TMP, 'ws-e')
+await mkdir(WS_E, { recursive: true })
 const port = await freePort()
 const base = `http://127.0.0.1:${port}`
 const env = {
@@ -50,6 +55,7 @@ const env = {
   FACTORY_DATA_DIR: path.relative(ROOT, TMP),
   FACTORY_DB: path.relative(ROOT, path.join(TMP, 'factory.db')),
   FACTORY_WORKERS: '0',
+  FACTORY_WORKSPACES: `E=${WS_E}|rw`,
   FACTORY_API_KEY: '',
   AGENT_KEYS: '',
   AGENT_KEYS_FILE: '',
@@ -98,6 +104,24 @@ try {
 
   const hook = await preToolUse({ tool: 'release_job', args: { job_id: editorId, scope: 'edit' }, context: { role: 'team-lead', jobId: 'job-parent' } })
   ok('edit.hook_allows', hook.allow === true, JSON.stringify(hook))
+
+  // Auto-Freigabe im Workspace: der Betreiber hat E als schreibbar registriert
+  // (`|rw`). Ein Editor-Job dort bekommt `edit` ohne release-Aufruf; ein
+  // Denker im selben Workspace und ein Editor ohne Workspace bekommen nichts.
+  const wsEditor = await post('/api/jobs', { role: 'editor', task: 'edit-approval: auto workspace', workspace: 'E' })
+  ok('edit.workspace_auto_edit', Array.isArray(wsEditor.data?.approvals) && wsEditor.data.approvals.includes('edit'), JSON.stringify(wsEditor.data?.approvals))
+  const wsThinker = await post('/api/jobs', { role: 'thinker', task: 'edit-approval: kein editor', workspace: 'E' })
+  ok('edit.workspace_auto_no_edit_for_non_writer', !(wsThinker.data?.approvals || []).includes('edit'), JSON.stringify(wsThinker.data?.approvals))
+  const plainEditor = await post('/api/jobs', { role: 'editor', task: 'edit-approval: standardbaum' })
+  ok('edit.workspace_auto_absent_default', !(plainEditor.data?.approvals || []).includes('edit'), JSON.stringify(plainEditor.data?.approvals))
+
+  // Agenten-gesteuerte Freigabe: `release_job` ist ein Manager-Werkzeug. Ein
+  // Denker darf nicht freigeben, ein Team-Lead schon — und danach darf der
+  // Editor mit der persisted Freigabe schreiben.
+  const agentDeny = await preToolUse({ tool: 'release_job', args: { job_id: editorId, scope: 'edit' }, context: { role: 'thinker', jobId: 'job-x' } })
+  ok('edit.agent_release_denied_for_non_manager', agentDeny.allow === false, JSON.stringify(agentDeny))
+  const writeAfter = await preToolUse({ tool: 'write_file', args: { path: 'a.txt' }, context: { role: 'editor', workspaceRoot: TMP, factoryWorktree: TMP, approvals: reread.data?.approvals || [] } })
+  ok('edit.write_after_agent_release', writeAfter.allow === true, JSON.stringify(writeAfter))
 } catch (error) {
   failed += 1
   console.log('FAIL  edit.exception — ' + (error.stack || error.message))
@@ -108,5 +132,5 @@ try {
   await rm(TMP, { recursive: true, force: true })
 }
 
-console.log(failed === 0 ? '\nPASS  edit-approval (8 Pruefungen, 0 Fehler)' : `\nFAIL  edit-approval (${failed} Fehler)`)
+console.log(failed === 0 ? `\nPASS  edit-approval (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  edit-approval (${failed} Fehler)`)
 process.exit(failed === 0 ? 0 : 1)
