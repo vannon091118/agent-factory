@@ -392,6 +392,14 @@ Fehlt diese Zustimmung, bleibt der Lauf in `needs_approval`, nennt
 Danach wird ein PR geöffnet. `main` wird nie gemerged, kein Remote-Branch
 gelöscht und kein fremder Branch force-gepusht.
 
+Automatisch läuft die Linie am Session-Ende (`runIntegrationLine` in
+`lib/github/integration-line.mjs`, gedrosselt auf zehn Minuten): Fetch je
+Repo, bei vertrauten Repos Plan- und Ausfuehrungslauf nur nach Review.
+Fehler landen laut im Trace (`github.integration_line_error`) und im
+letzten Lauf-Stand der Uebersicht (`integrationLine`) — ein stiller
+Abbruch nach dem Fetch waere ein veralteter Stand, den der naechste
+Agent unbemerkt erbt.
+
 Die sechs Stufen sind: 0 lesen, 1 analysieren, 2 Rebase im Wegwerf-Worktree,
 3 Integrationsbranch + PR, 4 Merge/Force/Löschen (nie automatisch) und
 5 unvermeidbarer Datenverlust mit unklarer Richtung. Vor Stufe 3 prüft ein

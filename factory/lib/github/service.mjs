@@ -9,6 +9,7 @@ import {
   checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT,
 } from './store.mjs'
 import { createPullRequest as githubCreatePullRequest, listPulls, repoInfo } from './api.mjs'
+import { get } from '../db.mjs'
 import { conflict } from '../domain/errors.mjs'
 import { git } from './git.mjs'
 import { ensureFactoryBranch } from './push.mjs'
@@ -111,6 +112,17 @@ async function currentWorktrees(repo) {
   return map
 }
 
+// Letzter Lauf der automatischen Integrationslinie (Session-Ende).
+// Nur Anzeige: die Uebersicht bleibt read-only und schreibt nie.
+function readIntegrationLine() {
+  try {
+    const raw = get(`SELECT value FROM meta WHERE key = 'integration_last_line'`)?.value
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
 // Read-only overview. A GET must not fetch, rebase or write: the sync route is
 // the only place that touches the remote. The table shows local and remote
 // branches because a branch that only exists on GitHub is still integration
@@ -203,6 +215,7 @@ export async function branchOverview(id, { token = connectionToken(), fetchImpl 
     branches: rows,
     pulls: pulls.slice(0, 100),
     truncated: branches.size > 100,
+    integrationLine: readIntegrationLine(),
   }
 }
 

@@ -346,6 +346,22 @@ ok('qa.force_push_runs_after_approval',
   forced.state === 'partial' && forced.branches.find((row) => row.branch === 'feature/clean')?.state === 'complete' &&
   afterForce['agent/integration/feature/clean'] !== beforeForce['agent/integration/feature/clean'],
   JSON.stringify({ state: forced.state, vorher: beforeForce['agent/integration/feature/clean'], nachher: afterForce['agent/integration/feature/clean'] }))
+// --- 3d. Integrationslinie: Fetch je Repo, Lauf laut, Stand in der Uebersicht
+const line = await import('../lib/github/integration-line.mjs')
+const lineResult = await line.runIntegrationLine({
+  reason: 'test', fetchImpl: pullFetch,
+  reviewFn: async () => ({ approved: true, reason: 'Testfreigabe' }),
+})
+ok('qa.integration_line_fetches',
+  Array.isArray(lineResult.repos) && lineResult.repos.length >= 1 && lineResult.repos[0].fetched === true && !lineResult.repos[0].error,
+  JSON.stringify(lineResult).slice(0, 300))
+const overviewAfterLine = await service.branchOverview(repo.id, { fetchImpl: pullFetch })
+ok('qa.integration_line_status_lands',
+  overviewAfterLine.integrationLine?.reason === 'test' && Array.isArray(overviewAfterLine.integrationLine?.repos),
+  JSON.stringify(overviewAfterLine.integrationLine || null).slice(0, 240))
+ok('qa.integration_line_no_double_prefix',
+  !JSON.stringify(lineResult).includes('agent/integration/agent/integration'),
+  JSON.stringify(lineResult).slice(0, 240))
 let reviewedPlan = null
 let reviewError = ''
 try {

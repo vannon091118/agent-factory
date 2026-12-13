@@ -6,6 +6,7 @@ import { newId, nowIso } from '../store.mjs'
 import { getWorkspace } from '../workspaces.mjs'
 import { archiveDeadline, auditSession, normalizeBudget, sessionFromRow, validIso } from './model.mjs'
 import { forgetSessionWorkspace, rememberSessionWorkspace, withSessionStore } from './store-resolve.mjs'
+import { trace } from '../trace.mjs'
 
 // Eine Session ist die einzige Bindung. Job-API und Orchestrator benutzen
 // dieselbe Regel; ein leerer Session-Workspace ist /project und darf nicht
@@ -149,6 +150,14 @@ function archiveSessionInStore(id) {
     at, purgeAfter, nowIso(), id,
   )
   auditSession('session.archive', { sessionId: id, archivedAt: at, expiresAt: purgeAfter, repaired: wasArchived })
+  // Integrationslinie nach der Session: Fetch je Repo, bei vertrauten Repos
+  // Plan- und Ausfuehrungslauf. Fire-and-forget mit eigenem Fehler-Trace:
+  // der Abschluss darf nicht blockieren, ein stiller Abbruch aber auch
+  // nicht passieren - sonst arbeitet der naechste Agent auf veraltetem
+  // Stand, ohne es zu sehen. Die Linie drosselt sich selbst (10 Minuten).
+  void import('../github/integration-line.mjs')
+    .then((mod) => mod.runIntegrationLine({ reason: 'session-end', sessionId: id }))
+    .catch((error) => trace('github.integration_line_error', { sessionId: id, error: String(error?.message || error) }))
   return getSession(id)
 }
 

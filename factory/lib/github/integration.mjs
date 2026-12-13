@@ -229,7 +229,9 @@ export async function buildIntegrationPlan(repoId, { maxParallel = 3, token, fet
   const overview = await branchOverview(repoId, { token, fetchImpl })
   // Local-only branches cannot be rebased from origin/<branch>. They stay in
   // the overview, but the pipeline plan only contains remote material.
-  const candidates = overview.branches.filter((branch) => !branch.isBase && branch.hasRemote && Number(branch.ahead) > 0)
+  // Integrations-Branches sind Ausgabe der Pipeline, keine Quelle: ohne
+  // diese Sperre planten sie sich selbst (agent/integration/agent/...).
+  const candidates = overview.branches.filter((branch) => !branch.isBase && branch.hasRemote && Number(branch.ahead) > 0 && !branch.name.startsWith(INTEGRATION_PREFIX))
   const planned = candidates.map((branch) => branchRow('', branch, 'plan'))
   // Clean work first, then conflicts. The order is deterministic: repository
   // owners can read it, and the push sequence is not a side effect of SQL.
