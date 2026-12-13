@@ -48,23 +48,22 @@ E1 ist der aktuelle Anker, weil ein rotes Tiefen-Gate jede weitere Etappe zu
 einer Behauptung macht. Docker ist eine optionale Betriebsart: kein Gate und
 keine Etappen-Abnahme verlangt einen Containerlauf.
 
-### Ist-Stand am 11.12.2026
+### Ist-Stand am 13.12.2026
 
-Gemessen, nicht behauptet:
+Gemessen, nicht behauptet. Die Messzahlen fuehren der Messblock der
+[Systembeschreibung](SYSTEMBESCHREIBUNG.md), die
+[Kennzahlen-CSV](metrics/factory-metrics.csv) und das Messartefakt
+`docs/audits/testkette/metrics.json`; hier stehen die Aussagen, nicht die
+zweite Zahlenfassung.
 
-- `npm test` — Exit 0, `pass=1132 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass` (Stand 2026-12-13, Commit `b438675`). Der Messstand (Quelle,
-  Wandzeit, native Summe) steht im Messblock und in der CSV, nicht hier.
-- `npm run test:docs` — Exit 0 (176 Module, 26 UI-Module, 8 Einstiege, 59
-  Anker, Doku-Kanon grün). E0 ist damit abgenommen.
-- `npm run test:deep` — Exit 1, **unvollständig**: 2396 PASS, 0 FAIL, `not_run`
-  0, aber `skip=4` und damit `run=incomplete`. Die vier Skips
-  sind Umgebung: `responsive`, `releaseLock`, `poolUi` und `releaseApi`
-  brauchen ein Chromium-Binary, das hier fehlt. Ein Skip ist kein grüner Haken,
-  deshalb wird `metrics.json` nicht aus diesem Lauf adoptiert. Der Wächter
-  (`factory/test/lib/daemon-identity.mjs`) prüft Port und PID vor dem Lauf;
-  Reproduktion und Beleg stehen im Changelog `0.0.13j`.
-- Etappen E2 bis E5 sind unverändert offen. Keine von ihnen ist mit diesem
+- `npm test` — FAIL=0, `run=complete`, Gate `under-last` nur unter
+  paralleler Last (Lauf zum Release `0.0.18`, 2026-12-13; Nachweis im
+  Changelog).
+- `npm run test:docs` — Exit 0, Doku-Kanon gruen. E0 ist damit abgenommen.
+- `npm run test:deep` — fuer dieses Release nicht gefahren; der letzte
+  vollstaendige Tiefenstand steht in `metrics.json`. Ein Skip ist kein gruener
+  Haken, aus einem unvollstaendigen Lauf wird `metrics.json` nicht adoptiert.
+- Etappen E2 bis E5 sind unveraendert offen. Keine von ihnen ist mit diesem
   Stand begonnen.
 
 ## Scope

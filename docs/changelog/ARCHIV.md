@@ -9,6 +9,7 @@ Das Archiv ist keine Aufgabenliste und keine Roadmap. Es ist die Chronik
 dessen, was bereits abgeschlossen war.
 
 ## Inhalt
+Stand 2026-12-13: `0.0.17k` ist hier, weil `0.0.18` den Changelog ueber 300 Zeilen schob.
 Stand 2026-12-13: `0.0.17h` ist hier, weil `0.0.17o` den Changelog ueber 300 Zeilen schob.
 Stand 2026-12-12: `0.0.13t` traegt zwei Arbeiten (Rechte, Chromium); beide stehen unter einem Anker und sind dort getrennt beschrieben, damit keine Versionsnummer doppelt im Archiv liegt. `0.0.13y` lag zweimal und `0.0.13x` dreimal hier; je eine Fassung bleibt, bei `0.0.13x` die mit der Commit-Angabe `4ab1c16`. `0.0.13z` und `0.0.13y` sind aus dem Changelog ausgezogen, weil ihre Fassung hier schon steht.
 Stand 2026-12-12: `0.0.15` und `0.0.14` sind nachgerueckt, weil `0.0.17c` den Changelog ueber 300 Zeilen schob.
@@ -2683,3 +2684,35 @@ Neuer Fall in `factory/test/mission.mjs`: Orchestrator -> Abteilungsmanager ->
 `evil-twin` in der DB, dann `advanceMissions()`. Mission laeuft in den Replan,
 kein `mission.blocked`, und `mission_steps` traegt danach den Plan der zweiten
 Runde. 56/56 Missionspruefungen gruen.
+
+## 0.0.17k — 2026-12-12 — Das Terminalkind hat kein HOME und keine Credentials
+
+**Zweig `fix/terminal-ohne-credentials`**, von `origin/main` @ `afafcca` (#163).
+Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
+
+- **Der Defekt.** `runFactoryCommand` startete jedes Kommando als Login-Shell
+  (`-lc`) mit dem echten `HOME`; damit lagen `~/.gitconfig`, `~/.ssh`,
+  `~/.netrc` und jeder dort eingetragene Credential-Helper im Zugriff des
+  Agenten. Der Textfilter `gitPublishVerb` ist kein Ersatz: `git -c
+  alias.p=push p origin main`, `echo push | xargs git`, `V=push; git $V origin
+  main`, `git send-pack` und `node -e "execSync('git push')"` kamen durch.
+- **Die Wand.** `safeEnv` erbt `HOME`/`USERPROFILE` nicht mehr. Jeder Aufruf
+  bekommt ein leeres Verzeichnis (`createIsolatedHome`), das `finish()` wieder
+  loescht. `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM` zeigen auf `/dev/null`
+  (`NUL` unter Windows), `GIT_CONFIG_NOSYSTEM=1`; `GIT_ASKPASS`,
+  `SSH_AUTH_SOCK` und `GIT_SSH_COMMAND` stehen in keiner Liste.
+- **`-lc` ist `-c`.** PATH steht in `env`, die Login-Shell loeste nichts auf;
+  sie las nur `/etc/profile` und `~/.profile` — die Dateien mit Key-Setups.
+  Der Textfilter bleibt unveraendert: er ist der Guertel, nicht die Wand.
+- **Neue Faelle in `safeEnv` (11 -> 16).** `safeenv.home_override`,
+  `terminal.env_no_user_home`, `terminal.git_config_global_empty`,
+  `terminal.push_has_no_credentials` (lokaler 401-Server: Exit 128, "could not
+  read Username", kein Filtertext) und `terminal.normal_command_still_works`.
+- **Rueckfallprobe, gemessen.** HOME im Kind wieder auf `process.env.HOME`
+  gesetzt: `terminal.env_no_user_home` ist rot (HOME gleich Benutzer-HOME,
+  4 Dateien). Zurueckgedreht: gruen. Das ist der Nachweis, keine Behauptung.
+- **Belege.** `npm ci` Exit 0, `npm run test:docs` Exit 0, `npm test` `GATE
+  pass` mit `pass=1105 fail=0 skip=0 not_run=0 run=complete` (115,8 s),
+  `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
+  Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
+  `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.

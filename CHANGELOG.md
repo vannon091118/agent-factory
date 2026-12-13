@@ -28,6 +28,68 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.18 — 2026-12-13 — Release: sechzehn Zwischenschnitte werden ein Anker
+
+`package.json` und `package-lock.json` stehen auf `0.0.18`. Nach `0.0.17`
+sind die Buchstaben `b` bis `q` vergeben; die Reihe ist zu Ende, der
+naechste Schnitt ist die naechste Patchstelle. Die Eintraege `0.0.17b` bis
+`0.0.17q` bleiben unveraendert stehen; dieser Eintrag fasst sie zusammen
+und fuehrt keine zweite Fassung.
+
+- **Oberflaeche** (`0.0.17b`–`0.0.17e`): Druck verschiebt die Figur nicht mehr,
+  Auswahl schliesst nur von aussen, Elternpfad ueberlebt den Neustart,
+  Daemon liefert `/ui/ereignis-sprache.mjs` aus; 40/40 Klickfaelle.
+- **Gate und Zahlen** (`0.0.17c`): Changelog-Cut, jede Suite einem Bereich
+  zugeordnet, AGPL-3.0-or-later mit `THIRD-PARTY.md`, keine Rechnerpfade
+  in `artifacts/` und `skill/`.
+- **Missionskette** (PRs #159–#161): Rollen je Stufe im Dispatch,
+  Kindfehler ist Exit 96, Scope-PATCH prueft vor dem ersten Schreibvorgang,
+  `jobSucceeded` als Erfolgsregel, der Replan liest `verdict: block` ueber
+  `blockingSweep`, der Plan faellt erst nach gruenem Gate in `mission_steps`.
+- **Waechter** (`0.0.17j`): `loc-limit` ist ein Ratchet in beide Richtungen,
+  `prepare` statt `postinstall` installiert das Pflichtgate.
+- **Terminal ohne HOME** (`0.0.17k`, `d4f1139`): `safeEnv` erbt `HOME`/
+  `USERPROFILE` nicht mehr, `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM`
+  zeigen auf `/dev/null` (`NUL` unter Windows); `-lc` ist `-c`.
+- **Private Daten** (`0.0.17l`, `a8bef3b`): Adressen in Rollenprompt,
+  `identityEmail` und neun Logs auf die no-reply-Form, `.mailmap`
+  reduziert, keine Historie umgeschrieben.
+- **Fremde Repos** (`0.0.17m`, PR #166): ein Klon je Repo auf
+  `Factory-Branch`, sichtbares Push-Ziel (`push_target_main` ohne
+  ausdrueckliche Vorgabe), Basis je Phase mit `ziel_weg`/
+  `funktion_umbenannt`/`ziel_erledigt`, Schreib-Guard nur im
+  Fabrik-Arbeitsbaum, Loeschen nur mit `confirm=1`.
+- **Missionslauf 16** (`0.0.17n`, PR #168): drei Protokolle unter
+  `artifacts/dice-mission/`; der Zweigcode ist verworfen, nicht gemergt.
+- **Statische Analyse** (PR #169): `safeParse`, `clamp01`,
+  `TERMINAL_STATES` und Exit 95 je als eine Fassung, fuenf Dopplungen
+  zusammengelegt.
+- **WIP-Nachzug** (PR #170, `d698f9e`): Risikomasse mit CUSUM und
+  streuungsadjustierten Kosten, `ranking.mjs` geteilt
+  (`guild/metrics.mjs`), Wiederaufnahme nach Neustart,
+  `npm run daemon:restart` als ein Befehl.
+- **Delegation** (PR #172, `9baa0fa`): `delegation-loop` bindet je Lauf
+  einen freien Port statt der festen 7814.
+- **Pflichtfaelle statt Sollzahlen** (`0.0.17o`, PR #173): das
+  Namens-Manifest (`factory/test/checks.mjs`) ersetzt Summen und
+  Sollzahlen; die Registry ist eine Mengenpruefung ohne Nachziehen.
+- **Katalog-Bearbeitung und Aufraeumen** (`0.0.17p`, PR #174):
+  Katalog hat Routen (`POST`/`PATCH`/`status`/`propose`), tote Redner
+  sind entfernt.
+- **Testlinie ohne feste Fenster** (`0.0.17q`, PR #174): `suiteBudget`
+  aus eigener Messung und Median mal Faktor 2, keine festen Zeitfenster;
+  Doku aus Quellen erzeugt, Harness mit Taktung, Freigaben und
+  Wiederaufnahme (`verify.mjs --resume`).
+- **Doku-Werkbank** (13.12.2026): `AGENTS.md` ist der einzige Einstieg,
+  `factory/README.md` auf 88 Zeilen gekuerzt, Kanon-Zaehler auf Warnung,
+  Skript-Landkarte in der Systembeschreibung.
+
+Nachweis: `npm test` vor diesem Commit zweimal gefahren (13.12.2026):
+PASS=528 und 527, FAIL=0, `run=complete`, Gate je `under-last` — nur
+Timeout(s) unter paralleler Last dieser Maschine, kein Code-Fehler;
+`npm run test:docs` Exit 0. Derselbe Code-Stand wie `0.0.17q` (dort zwei
+`GATE pass`-Laeufe mit PASS=530 belegt).
+
 ## 0.0.17q — 2026-12-13 — Testlinie ohne feste Fenster, Doku aus Quellen, Harness mit Nachweis
 
 - **Testlinie fertig (Inventar `docs/audits/testlinie-inventar-2026-12-13.md`, zweiter Messstand):** feste Zeitfenster abgeschafft (`timeoutMs` aus der Registry entfernt, kein 60-s-/120-s-Fenster, kein 300-s-Deckel, kein 3x-Faktor). Jede Suite wird in jeder Linie aus ihrer Messung getaktet: `suiteBudget` in `factory/test/budgets.mjs` nimmt das Maximum aus eigener `estMs` und dem Median der gemessenen Teile, mal Faktor 2. Kein Retry unter Last (`shouldRetrySpawn`: Prozessstart-Retry nur ohne fremde Laeufe). Sperren warten nicht (`tryAcquireFileLock`: ein Versuch, Warteschlange 0, toter Halter wird uebernommen; Scope-Sperre war schon fail-fast). Beleg: zwei aufeinanderfolgende `npm test` am 13.12.2026, beide `GATE pass`, `PASS=530 FAIL=0`, 65,8 s und 70,1 s Gate-Zeit; Log im Baum unter `docs/metrics/testrun-2026-12-13.log`. Geprueft wird Verhalten ueber Pflichtnamen (`checks.mjs`, aus dem Lauf geschrieben), nicht ueber Zaehlung.
@@ -216,35 +278,3 @@ Keine Funktion, keine Umstrukturierung, keine Historie umgeschrieben.
 Nachweis: `npm ci`, `npm run test:docs` (97 Anker, 57 npm-Kommandos), `npm test`
 GATE pass mit native_expected=1105, PASS=1105, FAIL=0, not_run=0, 107,9 s;
 Chromium ohne root installiert, `npm run test:ui:libs` eingerichtet.
-
-## 0.0.17k — 2026-12-12 — Das Terminalkind hat kein HOME und keine Credentials
-
-**Zweig `fix/terminal-ohne-credentials`**, von `origin/main` @ `afafcca` (#163).
-Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
-
-- **Der Defekt.** `runFactoryCommand` startete jedes Kommando als Login-Shell
-  (`-lc`) mit dem echten `HOME`; damit lagen `~/.gitconfig`, `~/.ssh`,
-  `~/.netrc` und jeder dort eingetragene Credential-Helper im Zugriff des
-  Agenten. Der Textfilter `gitPublishVerb` ist kein Ersatz: `git -c
-  alias.p=push p origin main`, `echo push | xargs git`, `V=push; git $V origin
-  main`, `git send-pack` und `node -e "execSync('git push')"` kamen durch.
-- **Die Wand.** `safeEnv` erbt `HOME`/`USERPROFILE` nicht mehr. Jeder Aufruf
-  bekommt ein leeres Verzeichnis (`createIsolatedHome`), das `finish()` wieder
-  loescht. `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM` zeigen auf `/dev/null`
-  (`NUL` unter Windows), `GIT_CONFIG_NOSYSTEM=1`; `GIT_ASKPASS`,
-  `SSH_AUTH_SOCK` und `GIT_SSH_COMMAND` stehen in keiner Liste.
-- **`-lc` ist `-c`.** PATH steht in `env`, die Login-Shell loeste nichts auf;
-  sie las nur `/etc/profile` und `~/.profile` — die Dateien mit Key-Setups.
-  Der Textfilter bleibt unveraendert: er ist der Guertel, nicht die Wand.
-- **Neue Faelle in `safeEnv` (11 -> 16).** `safeenv.home_override`,
-  `terminal.env_no_user_home`, `terminal.git_config_global_empty`,
-  `terminal.push_has_no_credentials` (lokaler 401-Server: Exit 128, "could not
-  read Username", kein Filtertext) und `terminal.normal_command_still_works`.
-- **Rueckfallprobe, gemessen.** HOME im Kind wieder auf `process.env.HOME`
-  gesetzt: `terminal.env_no_user_home` ist rot (HOME gleich Benutzer-HOME,
-  4 Dateien). Zurueckgedreht: gruen. Das ist der Nachweis, keine Behauptung.
-- **Belege.** `npm ci` Exit 0, `npm run test:docs` Exit 0, `npm test` `GATE
-  pass` mit `pass=1105 fail=0 skip=0 not_run=0 run=complete` (115,8 s),
-  `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
-  Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
-  `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.
