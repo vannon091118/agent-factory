@@ -70,7 +70,7 @@ export const NATIVE_SUITES = [
   { key: 'runtimeMode', script: 'runtime-mode.mjs', estMs: 9000 },
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
-  { key: 'pathsGuard', script: 'paths-guard.mjs', fast: true, estMs: 617 },
+  { key: 'pathsGuard', script: 'paths-guard.mjs', fast: true, estMs: 838 },
   // Fremde Repos: Klon, Zweig, Push-Ziel, Basis und Schreib-Guard. Braucht git
   // und ein Temp-Repo, aber kein Netz und kein Modell. Gate, weil hier die
   // Grenze zwischen Fabrik-Arbeitsbaum und Hauptbaum belegt wird.
@@ -78,26 +78,26 @@ export const NATIVE_SUITES = [
   // Der Schnitt haelt sich selbst: kein Name verschwindet, kein Zyklus, keine
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
-  { key: 'orchestratorModule', script: 'orchestrator-module.mjs', estMs: 1127, fast: true },
+  { key: 'orchestratorModule', script: 'orchestrator-module.mjs', estMs: 994, fast: true },
   // Der Delegationspfad selbst: Werkzeugliste der Stufe 1, Kind-Anlage, Warte-
   // zustand, Ablehnungen und der Abbruch zwischen Setup und Exchange. Gate,
   // weil hier der Fehler sitzt, der eine Mission auf `partial` festhaelt.
   { key: 'gapsOrchestrator', script: 'gaps-orchestrator.mjs', estMs: 9000 },
   // Die Grenze selbst ist pruefbar: Messung -> Limit, Pfad -> Bereich,
   // Bereich -> Suite, toter Marker -> keine Last. Reine Rechnung.
-  { key: 'gateBudgetScope', script: 'gate-budget-scope.mjs', estMs: 116, fast: true },
+  { key: 'gateBudgetScope', script: 'gate-budget-scope.mjs', estMs: 773, fast: true },
   // Harness-E2E: Taktung, Tempo, Sperre ohne Warteschlange und Resume nach Absturz mit echten Prozessen.
-  { key: 'harnessE2e', script: 'harness-e2e.mjs', estMs: 3000, fast: true },
+  { key: 'harnessE2e', script: 'harness-e2e.mjs', estMs: 1315, fast: true },
   // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
   // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
-  { key: 'catchHygiene', script: 'catch-hygiene.mjs', estMs: 240, fast: true },
+  { key: 'catchHygiene', script: 'catch-hygiene.mjs', estMs: 818, fast: true },
   // Die drei Stellen, die vorher still fingen: Store-Abonnent, kaputter
   // Event-Frame, gescheiterte Scoring-Probe. Je Stelle ein geloggter Fehler.
-  { key: 'catchLogs', script: 'catch-logs.mjs', estMs: 3458, fast: true },
+  { key: 'catchLogs', script: 'catch-logs.mjs', estMs: 3115, fast: true },
   // Kleine Dateien bleiben nur klein, wenn ein Lauf es prueft. Grenze 400,
   // Bestand in `loc-baseline.json`, Wachstum eines Eintrags ist rot. Gate,
   // weil eine Grenze ohne Gate beim naechsten Feature nur eine Bitte ist.
-  { key: 'locLimit', script: 'loc-limit.mjs', estMs: 169, fast: true },
+  { key: 'locLimit', script: 'loc-limit.mjs', estMs: 807, fast: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   // Seit 12.12.2026 haelt sie auch das leere HOME und die leere
@@ -115,18 +115,18 @@ export const NATIVE_SUITES = [
   // Pruefung fuer uniqueItems/multipleOf/minProperties, Fixture bleibt gruen.
   { key: 'contractSchema', script: 'contract-schema-strict.mjs', estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
-  { key: 'graph', script: 'graph.mjs', estMs: 134, fast: true },
+  { key: 'graph', script: 'graph.mjs', estMs: 741, fast: true },
   // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
   // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
-  { key: 'stageDialog', script: 'stage-dialog.mjs', estMs: 136, fast: true },
+  { key: 'stageDialog', script: 'stage-dialog.mjs', estMs: 749, fast: true },
   // Cast-Zuweisung: Rolle, Sitz, Eindeutigkeit, Legacy-Grenze. Gate, weil der
   // Sitzfehler zuletzt nur in einer Suite ausserhalb des Runners sichtbar war.
   //     10.12.2026 nachgemessen: 50 ms.
-  { key: 'portraits', script: 'portraits.mjs', estMs: 228, fast: true },
+  { key: 'portraits', script: 'portraits.mjs', estMs: 785, fast: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
-  { key: 'projection', script: 'projection.mjs', estMs: 84, fast: true },
+  { key: 'projection', script: 'projection.mjs', estMs: 800, fast: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
-  { key: 'performance', script: 'performance.mjs', estMs: 119, fast: true },
+  { key: 'performance', script: 'performance.mjs', estMs: 803, fast: true },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
   //     07.12.2026 nachgemessen: 11,1–12,1 s (Replay-Block, Herzschlag, Deckel-Signal).
   { key: 'events', script: 'events-pipeline.mjs', estMs: 11700 },
@@ -180,35 +180,35 @@ export const NATIVE_SUITES = [
   { key: 'analyticsRisk', script: 'analytics-risk.mjs', estMs: 200 },
   // Tail-Beweis: CVaR gegen Median, Wilson gegen rohe Quote, gemischter Tail.
   { key: 'analyticsTail', script: 'analytics-tail.mjs', estMs: 250 },
-  { key: 'rankingQualityRisk', script: 'ranking-quality-risk.mjs', estMs: 4082, fast: true },
-  { key: 'rankingCostRisk', script: 'ranking-cost-risk.mjs', estMs: 4386, fast: true },
-  { key: 'analyticsCusum', script: 'analytics-cusum.mjs', estMs: 4293, fast: true },
-  { key: 'contextGammaGuard', script: 'context-gamma-guard.mjs', estMs: 4302, fast: true },
+  { key: 'rankingQualityRisk', script: 'ranking-quality-risk.mjs', estMs: 2572, fast: true },
+  { key: 'rankingCostRisk', script: 'ranking-cost-risk.mjs', estMs: 2796, fast: true },
+  { key: 'analyticsCusum', script: 'analytics-cusum.mjs', estMs: 2791, fast: true },
+  { key: 'contextGammaGuard', script: 'context-gamma-guard.mjs', estMs: 2809, fast: true },
   // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
   // schreibt keine Overrides.
   { key: 'gammaCalibration', script: 'gamma-calibration.mjs', estMs: 300 },
   // Lauf-Wahrheit als reine Rechnung: ein Skip ist nicht gruen.
-  { key: 'runSummary', script: 'run-summary.mjs', estMs: 86, fast: true },
+  { key: 'runSummary', script: 'run-summary.mjs', estMs: 753, fast: true },
   // RPM-Fenster gegen injizierte Zeit statt gegen die Uhr des Hosts.
-  { key: 'rpmClock', script: 'rpm-clock.mjs', estMs: 82, fast: true },
+  { key: 'rpmClock', script: 'rpm-clock.mjs', estMs: 774, fast: true },
   // Der Waechter fuer feste Testports (`lib/daemon-identity.mjs`) muss selbst
   // beweisbar sein: ohne diese sechs Pruefungen ist "fremder Daemon erkannt"
   // eine Behauptung. Kein Daemon, kein Netz; zwei lokale HTTP-Server.
-  { key: 'daemonIdentity', script: 'daemon-identity.mjs', estMs: 236, fast: true },
+  { key: 'daemonIdentity', script: 'daemon-identity.mjs', estMs: 769, fast: true },
   // Katalog-Drift: Rollendateien, HIERARCHY, Pruefrollen, Vertrag, Gilden-Sitze
   // und Rollenklassen muessen dieselbe Menge nennen. Kein Daemon, kein Netz.
-  { key: 'catalogDrift', script: 'catalog-drift.mjs', estMs: 102, fast: true },
-  { key: 'contractFields', script: 'contract-fields.mjs', estMs: 99, fast: true },
+  { key: 'catalogDrift', script: 'catalog-drift.mjs', estMs: 754, fast: true },
+  { key: 'contractFields', script: 'contract-fields.mjs', estMs: 760, fast: true },
   { key: 'externalRoles', script: 'external-roles.mjs', estMs: 4000 },
   // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
   { key: 'contextGamma', script: 'context-gamma.mjs', estMs: 250 },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
   // vorhandenen `skill_outjob`, Stufe 3 erlaubt zusaetzlich Fusion. Kein neuer
   // Job-Kind, derselbe Sanitizer, Release bleibt manuell.
-  { key: 'autonomy', script: 'autonomy.mjs', estMs: 6732, fast: true },
+  { key: 'autonomy', script: 'autonomy.mjs', estMs: 4270, fast: true },
   // P8-B1: LoopContext + pure decideStep. Reine Tabelle, kein Daemon; der
   // Delegationstest (`npm run test:delegation`) faehrt den echten Wake-Pfad.
-  { key: 'loopDecide', script: 'loop-decide.mjs', estMs: 96, fast: true },
+  { key: 'loopDecide', script: 'loop-decide.mjs', estMs: 761, fast: true },
   // P0: Der Charakterisierungstest ist kein loser `node`-Aufruf mehr. Er pinnt
   // Zustandsautomat, CAS, Wake, Eskalation, Dispatch-Guards und Missionsstufen
   // auf einer echten Temp-DB; kein Netz, kein LLM.
@@ -245,9 +245,9 @@ export const NATIVE_SUITES = [
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
-  { key: 'domain', script: 'domain.mjs', estMs: 101, fast: true },
+  { key: 'domain', script: 'domain.mjs', estMs: 744, fast: true },
   // 2b. Ereignis -> Satz: jeder Typ aus dem Baum, Sprachform, echte Zeilen.
-  { key: 'ereignisSprache', script: 'ereignis-sprache.mjs', estMs: 378, fast: true },
+  { key: 'ereignisSprache', script: 'ereignis-sprache.mjs', estMs: 781, fast: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   // Braucht kein `gh`: die Branch-Bindung wird vor dem Werkzeug geprueft, die
   // PR-Pfade scheitern ohne `gh` mit `release_blocked` und genau das erwartet
@@ -274,9 +274,9 @@ export const NATIVE_SUITES = [
   // klassischen Drawers ist mit der Datei entfallen.
   { key: 'models', script: 'model-pool.mjs', estMs: 8911 },
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
-  { key: 'weights', script: 'weights.mjs', estMs: 635, fast: true },
+  { key: 'weights', script: 'weights.mjs', estMs: 893, fast: true },
   // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
-  { key: 'weightsDecay', script: 'weights-decay.mjs', fast: true, estMs: 93 },
+  { key: 'weightsDecay', script: 'weights-decay.mjs', fast: true, estMs: 762 },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -294,7 +294,7 @@ export const NATIVE_SUITES = [
   // 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch.
   { key: 'gate', script: 'contract-gate.mjs', estMs: 1331 },
   // Plan-Contract gegen Laufzeit: Stufen, Rollen und die fuenf Rollen-Templates.
-  { key: 'contractPlan', script: 'contract-plan.mjs', estMs: 559, fast: true },
+  { key: 'contractPlan', script: 'contract-plan.mjs', estMs: 752, fast: true },
   // 3h. Erschoepfte Route: kein Schluessel ist Exit 3.
   { key: 'exhausted', script: 'routing-exhausted.mjs', estMs: 2186 },
   // 3i. Verwaiste Stufe.
@@ -406,18 +406,18 @@ export const NATIVE_SUITES = [
   { key: 'l4Selectors', script: 'l4-selectors.mjs', estMs: 63 },
   // Kontextverlust als Ampel: reine Szene, kein DOM. Gate, weil die Farbe sonst
   // nur in der gebauten Oberflaeche lebt und niemand sie prueft.
-  { key: 'smartRouterMetrics', script: 'smart-router-metrics.mjs', estMs: 130, fast: true },
+  { key: 'smartRouterMetrics', script: 'smart-router-metrics.mjs', estMs: 749, fast: true },
   // Die Loeschkette der Sessions wird messbar: zwei Ledger-Zeilen, Session
   // geloescht, Waisen gezaehlt. Eigene Temp-DB, kein Netz.
   { key: 'ledgerOrphans', script: 'ledger-orphans.mjs', estMs: 200 },
   // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
   // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
-  { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', estMs: 776, fast: true },
-  { key: 'metricsSync', script: 'metrics-sync.mjs', estMs: 593, fast: true },
+  { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', estMs: 1046, fast: true },
+  { key: 'metricsSync', script: 'metrics-sync.mjs', estMs: 816, fast: true },
   // Der benutzte Browserstand steht im Baum (`factory/test/browser-pin.json`),
   // geschrieben von `npm run browser:pin`. Abweichung oder fehlendes Binary
   // sind benannte FAILs; Gate, weil sonst zwei Rechner zwei Messungen sind.
-  { key: 'browserPin', script: 'browser-pin.mjs', estMs: 3240, fast: true },
+  { key: 'browserPin', script: 'browser-pin.mjs', estMs: 1956, fast: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
@@ -426,7 +426,7 @@ export const NATIVE_SUITES = [
   // Prompt-Plan: Byte-Gleichheit ohne Budget, P3 faellt zuerst, P0 nie. Seit
   // 2026-12-10 Gate-Teil; vorher lief die Suite nur im Tiefenlauf und trug
   // deshalb einen Baseline-Hash, der schon vor dem Merge nicht stimmte.
-  { key: 'promptPlan', script: 'prompt-plan.mjs', estMs: 158, fast: true },
+  { key: 'promptPlan', script: 'prompt-plan.mjs', estMs: 800, fast: true },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.
   { key: 'routingPolicy', script: 'routing-policy.mjs', estMs: 29 },
   // Fremdpruefung: eigener Pruefer (anderer Anbieter, anderes Modell), Nachweis
@@ -463,14 +463,14 @@ export const NATIVE_SUITES = [
   // `safeEnv` steht als Gate-Suite oben und laeuft ohne Daemon und Netz
   // (0,6 s gemessen); hier nicht ein zweites Mal registriert.
   { key: 'authRead', script: 'auth-read-default.mjs', estMs: 10102 },
-  { key: 'restartResume', script: 'restart-resume.mjs', estMs: 12961, fast: true },
-  { key: 'lastRun', script: 'last-run.mjs', estMs: 13507, fast: true },
+  { key: 'restartResume', script: 'restart-resume.mjs', estMs: 11329, fast: true },
+  { key: 'lastRun', script: 'last-run.mjs', estMs: 10131, fast: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
 export const SELF_SUITES = [
   { key: 'rotation-state', script: 'rotation-state.mjs', estMs: 11721, kind: 'self' },
-  { key: 'run-all-self', script: 'run-all-self.mjs', estMs: 361, kind: 'self', fast: true },
+  { key: 'run-all-self', script: 'run-all-self.mjs', estMs: 831, kind: 'self', fast: true },
 ]
 
 // Separierte Kerntests: dieselben harten Pruefungen wie das Gate, aber nicht
