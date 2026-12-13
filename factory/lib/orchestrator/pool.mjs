@@ -24,7 +24,20 @@ import { dispatchOutbox } from './heartbeat.mjs'
 import { blockQueuedJob, blockWhitelisted, jobRunnableProblem } from './queue-guard.mjs'
 import { state, work } from './state.mjs'
 
+// Die Welle darf den Daemon nicht mitreissen: `pump` wird aus Timern,
+// `setImmediate` und dem Job-Ende ohne await aufgerufen. Wirft eine Transaktion
+// darin (z. B. `database is locked` unter Last), waere das eine unbehandelte
+// Ablehnung ausserhalb jedes Jobs — und Node beendet den Prozess dafuer. Der
+// Fehler gehoert in den Trace, die naechste Welle kommt vom naechsten Takt.
 export async function pump() {
+  try {
+    await pumpOnce()
+  } catch (error) {
+    await trace('queue.pump_error', { fehler: error.message }).catch(() => {})
+  }
+}
+
+async function pumpOnce() {
   if (state.shuttingDown) return
   // Kapazitaet aus drei Quellen: Konfiguration, gemessene freie Provider-Slots
   // und CPU-Last. Eine Welle, die nur warten muesste, bleibt queued — sie wird
@@ -129,7 +142,14 @@ function startJob(row) {
       // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
       // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
       void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
-      if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs_active WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
+      // Der Rest der Welle laeuft im naechsten Takt weiter, wenn selbst das
+      // Nachsehen fehlschlaegt — ein Fehler im finally darf den Job nicht
+      // nachtraeglich als unbehandelte Ablehnung aus dem Prozess werfen.
+      try {
+        if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs_active WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
+      } catch (error) {
+        void trace('queue.pump_error', { fehler: error.message }).catch(() => {})
+      }
     }
   })()
 }

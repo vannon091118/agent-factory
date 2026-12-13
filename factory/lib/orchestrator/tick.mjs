@@ -18,6 +18,18 @@ import { state, work } from './state.mjs'
 // kein LLM-Call: er haelt den Management-Zustand sichtbar und prueft die Queue.
 // Denker/Atomizer bleiben optionale Rollen mit eigenem Modell.
 function heartbeat() {
+  // Der synchrone Teil des Takts (Agent, Zaehler, Pump-Anstoss, Meta) laeuft
+  // im Timer ohne await: ein Wurf daraus waere eine unbehandelte Ausnahme und
+  // wuerde den Daemon beenden, statt einen Takt zu ueberspringen. Der Fehler
+  // gehoert in den Trace; der naechste Takt versucht es erneut.
+  try {
+    heartbeatSync()
+  } catch (error) {
+    void trace('heartbeat.error', { error: error.message }).catch(() => {})
+  }
+}
+
+function heartbeatSync() {
   state.heartbeatAt = nowIso()
   // Default B: Der Orchestrator ist die persistente Instanz und wird auch nach
   // einem manuellen Retirement vom Heartbeat wieder als aktive Rolle gesichert.

@@ -29,7 +29,13 @@ const unitDir = mkdtempSync(path.join(os.tmpdir(), 'factory-loop-unit-'))
 process.env.FACTORY_DB = path.join(unitDir, 'loop.db')
 process.env.FACTORY_WORKERS = '0'
 process.env.FACTORY_HEARTBEAT_MS = '60000'
-process.env.FACTORY_DELEGATION_WAIT_TIMEOUT_MS = '1000'
+// 10 s statt 1 s: der Timeout misst die Wartezeit ab `waiting_at`, der Tick
+// selbst (Outbox-Zustellung vor dem Sweep) braucht unter Last laenger als
+// 1 s, bevor er ueberhaupt hinschaut. Mit 1 s blockierte der Sweep einen
+// gerade erst wartenden Manager, bevor der Wake-Pfad ihn erreichen konnte.
+// Der Timeout-Fall unten haengt seinen Vater 31 Minuten zurueck und loest
+// bei 10 s unveraendert aus.
+process.env.FACTORY_DELEGATION_WAIT_TIMEOUT_MS = '10000'
 
 try {
   const { init, shutdown, heartbeatNow } = await import('../lib/orchestrator.mjs')

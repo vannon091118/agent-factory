@@ -522,6 +522,7 @@ export const REQUIRED = {
     "harness.resume_path_is_temp_not_tree",
     "harness.tempo_scales_with_measured",
     "harness.unmeasured_uses_median",
+    "harness.yield_reduces_workers",
   ],
   "keystoreCorrupt": [
     "keystore.broken_db_file_stops_start",

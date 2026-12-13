@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { createRunner } from './harness.mjs'
 import { measuredFallbackMs, suiteBudget } from './budgets.mjs'
 import { NATIVE_SUITES, ROTATION_EST_MS, SELF_SUITES } from './suites.mjs'
-import { pendingAfterResume, shouldRetrySpawn } from './runner-gate.mjs'
+import { effectiveJobs, pendingAfterResume, shouldRetrySpawn } from './runner-gate.mjs'
 import { readResumeState, resumeStatePath, tryAcquireFileLock, writeResumeState } from './run-load.mjs'
 
 const { ok, done } = createRunner()
@@ -91,6 +91,12 @@ try {
   const pending = resumed ? pendingAfterResume(['suiteA', 'suiteB', 'suiteC'], Object.keys(resumed.done)) : []
   ok('harness.resume_after_crash', crashExit === 130 && resumed?.done?.suiteA?.pass === 3 && JSON.stringify(pending) === JSON.stringify(['suiteB', 'suiteC']),
     `Exit ${crashExit}, offen: ${pending.join(', ')}`)
+
+  // --- Ausweichen bei paralleler Arbeit -----------------------------------
+  // Fremde Laeufe kosten diesen Lauf Worker statt die Maschine zu bremsen:
+  // je fremdem Lauf einer weniger, nie unter 1, ohne fremde Laeufe unveraendert.
+  ok('harness.yield_reduces_workers', effectiveJobs(4, 0) === 4 && effectiveJobs(4, 2) === 2 && effectiveJobs(2, 5) === 1 && effectiveJobs(1, 3) === 1,
+    `4/0=${effectiveJobs(4, 0)}, 4/2=${effectiveJobs(4, 2)}, 2/5=${effectiveJobs(2, 5)}`)
 
   // --- Retry-Regel als Teil des Harnesses ----------------------------------
   ok('harness.no_retry_under_load', shouldRetrySpawn({ status: 3221225794, stdout: '', stderr: '' }, 1) === false

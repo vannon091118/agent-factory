@@ -106,6 +106,16 @@ export function shouldRetrySpawn(result, foreignRuns = 0) {
   return !(Number(foreignRuns) > 0)
 }
 
+// Ausweichen statt bremsen: laeuft auf dieser Maschine schon ein fremder
+// Testlauf, nimmt dieser Lauf je fremdem Lauf einen Worker weniger
+// (mindestens 1). Parallele Arbeit an der Maschine — Tests wie Nicht-Tests —
+// wird dadurch nicht durch den naechsten Pool noch einmal langsamer.
+export function effectiveJobs(requested, foreignRuns = 0) {
+  const want = Math.max(1, Math.floor(Number(requested)) || 1)
+  const foreign = Math.max(0, Math.floor(Number(foreignRuns)) || 0)
+  return Math.max(1, want - foreign)
+}
+
 // Welche geplanten Teile nach einem Absturz noch offen sind: die sauber
 // beendeten (`done`) fallen weg, alles andere bleibt dran. Ein Teil, der beim
 // Absturz gerade lief, steht nicht in `done` und laeuft deshalb erneut.

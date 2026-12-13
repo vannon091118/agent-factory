@@ -229,6 +229,22 @@ const RULES = [
       warum: 'Die Aufzeichnung dieses Auftrags ist damit unvollständig.',
     }),
   },
+  {
+    // Welle fehlgeschlagen, Daemon bleibt am Leben (pool.mjs faengt selbst).
+    test: (t) => t === 'queue.pump_error',
+    say: () => ({
+      was: 'Die Fabrik konnte in diesem Takt keine neue Arbeit starten.',
+      warum: 'Der Fehler steht im Ablauf; der nächste Takt versucht es erneut.',
+    }),
+  },
+  {
+    // Synchroner Teil des Heartbeat-Takts fehlgeschlagen (tick.mjs faengt selbst).
+    test: (t) => t === 'heartbeat.error',
+    say: () => ({
+      was: 'Der Taktgeber der Fabrik hat in diesem Durchlauf gefehlt.',
+      warum: 'Der Fehler steht im Ablauf; der nächste Takt versucht es erneut.',
+    }),
+  },
 
   // --- Modellaufrufe und Werkzeuge ---------------------------------------
   {
