@@ -13,7 +13,6 @@
     "factory/ui/job-report.js": 634,
     "factory/ui/scheduler.js": 626,
     "factory/ui/github.js": 551,
-    "factory/lib/github/integration.mjs": 524,
     "factory/lib/domain/contract.mjs": 478,
     "factory/lib/tools.mjs": 442,
     "factory/ui/cast.js": 439,

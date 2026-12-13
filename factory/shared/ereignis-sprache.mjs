@@ -852,6 +852,23 @@ const RULES = [
     say: () => ({ was: 'Das Team-Meeting hat eine Runde abgeschlossen.' }),
   },
   {
+    // Die Prueflauf-Zeile eines Zweigs: sie verbindet den Befund mit dem
+    // Zweig, der geprueft wurde. Ohne Satz fehlte in der Spalte genau die
+    // Zeile, die sagt, worauf sich der Befund bezieht.
+    test: (t) => t.startsWith('github.integration_line') && t !== 'github.integration_line',
+    say: () => ({
+      was: 'Die Prüfung des Zweigs ist nicht abgeschlossen worden.',
+      warum: 'Der Befund bleibt offen, die übrige Arbeit läuft weiter.',
+    }),
+  },
+  {
+    test: (t) => t === 'github.integration_line',
+    say: () => ({
+      was: 'Die Fabrik hat den Zweig gegen den Hauptstand gelegt und geprüft.',
+      warum: 'Ein Zweig gilt erst als sauber, wenn er diesen Vergleich besteht.',
+    }),
+  },
+  {
     test: (t) => t.startsWith('github.qa.'),
     say: (d) => ({ was: d.approved === false
       ? 'Die Prüfung des Zweigs wurde abgelehnt.'

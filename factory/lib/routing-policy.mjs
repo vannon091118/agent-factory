@@ -149,7 +149,7 @@ export function scoreKey(scope, providerId, modelId) {
 // Latenz ist bewusst kein Term dieser Rangfolge: gemessen wird sie je Key, und
 // `pickKey` (router.mjs) nutzt sie nur als Tiebreaker nach dem RPM-Fenster.
 // Ein Modell-Latenzterm waere eine zweite, ungemessene Zahl. Bekannte Grenze.
-export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, weights = DEFAULT_WEIGHTS } = {}) {
+export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, weights = DEFAULT_WEIGHTS, health = {}, now = Date.now() } = {}) {
   const out = []
   // Warmstart je Provider und Scope: ein neues Modell erbt den gelernten
   // Vektor seiner Geschwister, statt bei jedem Kaltstart mit 0.5 zu beginnen.
@@ -203,7 +203,14 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const errorPressure = attempts ? clamp01((Number(learned?.failures) || 0) / attempts) : 0
     const hotPenalty = hotPeak * 0.08
     const errorPenalty = errorPressure * 0.10
-    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty + contextBonus + freeBonus + weightBonus + exploration + preferredBonus
+    // Aufruf-Gesundheit: ein Modell, das echte Aufrufe mit 5xx beantwortet,
+    // ist kein Kandidat fuer den naechsten Turn, solange ein gesundes da ist.
+    // Der Abzug ist gross genug, um jede gesunde Route zu schlagen, und klein
+    // genug, um bei leerem Feld waehlbar zu bleiben: kein Job ohne Route.
+    const healthEntry = health[`${candidate.providerId}:${candidate.model.id}`] || null
+    const parked = Boolean(healthEntry && (Number(healthEntry.parkUntil) || 0) > now)
+    const parkPenalty = parked ? 0.6 : 0
+    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty - parkPenalty + contextBonus + freeBonus + weightBonus + exploration + preferredBonus
     out.push({
       ...candidate,
       score: Number(score.toFixed(6)),
@@ -226,6 +233,9 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
         warmStart,
         priorSamples: prior?.n || 0,
         preferredBonus,
+        parked,
+        parkPenalty,
+        healthFails: Number(healthEntry?.fails) || 0,
       },
     })
   }
