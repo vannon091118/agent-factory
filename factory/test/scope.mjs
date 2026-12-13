@@ -103,7 +103,7 @@ export const AREAS = Object.freeze({
   docs: {
     // `factory/metrics/sync.mjs` schreibt `docs/metrics/factory-metrics.csv`;
     // ein Fehler dort ist ein Doku-Fehler, nicht ein Werkzeug-Fehler.
-    prefixes: ['docs/', 'factory/metrics/', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'MILESTONES.md', 'todo.md'],
+    prefixes: ['docs/', 'factory/metrics/', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'todo.md'],
     suites: ['metricsSync'],
   },
 })

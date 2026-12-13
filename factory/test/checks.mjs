@@ -48,7 +48,7 @@ export const REQUIRED = {
     "risk.cvar_reason_names_min",
     "risk.cvar_threshold_36_vs_37",
     "risk.rank_exposes",
-    "risk.stability_matches_audit",
+    "risk.stability_from_37",
     "risk.stability_measures_independently",
     "risk.stability_null_when_swinging",
     "risk.stability_reports_12",

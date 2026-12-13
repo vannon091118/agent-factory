@@ -2,9 +2,8 @@
 // Reine Daten, keine Logik. `verify.mjs` konsumiert sie; die Suiten selbst
 // bleiben unveraendert. Welche Faelle Pflicht sind, steht in `checks.mjs`.
 //
-// `estMs` ist die gemessene Wandzeit — Grundlage ist der Messlauf vom 06.12.2026
-// (`docs/audits/testkette/timing.json`); spaetere Nachmessungen stehen direkt an
-// der Suite. Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
+// `estMs` ist die gemessene Wandzeit, je Suite direkt an der Suite vermerkt.
+// Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
 // zuerst), nie eine Behauptung ueber Laufzeit und nie ein Testergebnis. Fehlt
 // die Zahl, startet die Suite mit einem neutralen Gewicht.
 
@@ -27,7 +26,7 @@ export const ROTATION_CASES = [
 ]
 
 
-// Gemessene Einzelzeiten der Rotationsfaelle (timing.json). Nur Startreihenfolge.
+// Gemessene Einzelzeiten der Rotationsfaelle. Nur Startreihenfolge.
 export const ROTATION_EST_MS = {
   'routing-hot-peak-pinned': 1512,
   'routing-provider-model-candidates': 1436,

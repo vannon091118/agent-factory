@@ -22,8 +22,8 @@ export const CVAR_ALPHA = 0.10
 /**
  * Mindeststichprobe, ab der CVaR angezeigt wird: 37. Entscheidung des
  * Eigentuemers vom 11.12.2026 auf Grund des Laufs, der 40 gemischte Zeilen
- * durch den echten Pfad bucht (`factory/tools/cvar-sample-size.mjs`, Tabelle in
- * `docs/audits/analytics/cvar-stichprobe.md`). Ab n=37 bleibt jede weitere
+ * durch den echten Pfad bucht (`factory/tools/cvar-sample-size.mjs`).
+ * Ab n=37 bleibt jede weitere
  * Aenderung unter `CVAR_STABILITY_EPSILON = 0.01`.
  *
  * Die frueheren 36 waren zirkulaer: der Lauf reichte `CVAR_MIN_SAMPLES` selbst
