@@ -98,8 +98,10 @@ schreibt `ok(...)`. Kein Test lag unerreichbar im Baum.
 
 ## 6. Inventar
 
-Gemessen im Standardlauf vom 13.12.2026 (`docs/metrics/testrun-2026-12-13.log`,
-29.719 ms auf freier Maschine, PASS=441, FAIL=0). Tiefen-Teile, die dieser Lauf nicht fährt, stehen
+Gemessen im Standardlauf vom 13.12.2026 vor dem Merge von `main`
+(`docs/metrics/testrun-2026-12-13.log`, 29.719 ms auf freier Maschine,
+PASS=441, FAIL=0). Nach dem Merge hat die Linie 512 Prüfungen; die Tabelle
+nennt den Stand des Inventarlaufs. Tiefen-Teile, die dieser Lauf nicht fährt, stehen
 mit ihrem Pflichtfall-Bestand aus `factory/test/checks.mjs` und `—` in der
 Dauer: sie sind in diesem Lauf nicht gemessen, und eine Zahl dafür wäre
 erfunden. Die Tiefenlinie lief an diesem Tag an, brach aber nach 21 von rund 90

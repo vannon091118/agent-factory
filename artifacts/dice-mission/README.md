@@ -8,7 +8,7 @@ Der Grund steht unten unter „Was aus dem Zweig nicht mitkam“.
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | das Spiel, so wie der Agent der Fabrik es geschrieben hat (Job `job-mxkb3w3e-163f34`) |
+| `index.html` | das Spiel aus Job `job-mxkb3w3e-163f34`, nachträglich von Hand nachgebessert (siehe unten) |
 | `spiel-desktop-1440.png` | echte Chromium-Instanz, 1440 × 900, nach einem Wurf |
 | `spiel-mobil-390.png` | echte Chromium-Instanz, 390 × 844, nach einem Wurf |
 | `shots.json` | Viewports, sichtbarer Text, Knöpfe, Konsole und Seitenfehler beider Ansichten |
@@ -18,6 +18,24 @@ Der Grund steht unten unter „Was aus dem Zweig nicht mitkam“.
 
 Der Screenshot zeigt Würfel, Ergebnis `4 + 4 = 8`, die Knöpfe „Würfeln" und
 „Neustart". Konsole und Seitenfehler: 0 in beiden Ansichten.
+
+## Nachbesserung von Hand (2026-12-13)
+
+Die Screenshots zeigen den Stand des Agenten. Danach wurden drei belegte Mängel
+im Spiel behoben, gemessen im gerenderten Zustand in Chromium:
+
+| Punkt | vorher | nachher |
+|---|---|---|
+| Kontrast „Neustart" ruhend | `#888` auf weiß, 3,54:1 | `#555` auf weiß, 7,46:1 |
+| Kontrast „Neustart" bei Hover | `#aaa`, 2,32:1 | `#444`, 9,74:1 |
+| Startzustand der Würfel | beide `⚀` (sah wie eine Eins aus) | `–` als Platzhalter, 4,54:1 |
+| Vorlesesoftware | kein `aria`-Attribut | `role="status"` + `aria-live="polite"` am Ergebnis, `role="img"` mit Augenzahl an jedem Würfel |
+| `button:disabled` | Regel ohne Einsatzstelle | sperrt beide Knöpfe für 300 ms während der Wurf-Animation, 8,11:1 |
+
+Nachgemessen mit Playwright: Wurf, Neustart, Tab und Enter laufen; Konsole und
+Seitenfehler 0. Der Vorlesebaum kommt als `status: Würfeln Sie!` und
+`img "Würfel 1: noch nicht gewürfelt"` an. Eine echte Sprachausgabe wurde nicht
+gefahren.
 
 ## Der Job, der die Datei geschrieben hat
 

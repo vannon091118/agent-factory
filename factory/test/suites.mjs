@@ -177,6 +177,10 @@ export const NATIVE_SUITES = [
   { key: 'analyticsRisk', script: 'analytics-risk.mjs', timeoutMs: 60000, estMs: 200 },
   // Tail-Beweis: CVaR gegen Median, Wilson gegen rohe Quote, gemischter Tail.
   { key: 'analyticsTail', script: 'analytics-tail.mjs', timeoutMs: 60000, estMs: 250 },
+  { key: 'rankingQualityRisk', script: 'ranking-quality-risk.mjs', timeoutMs: 60000, estMs: 200, fast: true },
+  { key: 'rankingCostRisk', script: 'ranking-cost-risk.mjs', timeoutMs: 60000, estMs: 200, fast: true },
+  { key: 'analyticsCusum', script: 'analytics-cusum.mjs', timeoutMs: 60000, estMs: 200, fast: true },
+  { key: 'contextGammaGuard', script: 'context-gamma-guard.mjs', timeoutMs: 60000, estMs: 200, fast: true },
   // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
   // schreibt keine Overrides.
   { key: 'gammaCalibration', script: 'gamma-calibration.mjs', timeoutMs: 60000, estMs: 300 },
@@ -456,6 +460,8 @@ export const NATIVE_SUITES = [
   // `safeEnv` steht als Gate-Suite oben und laeuft ohne Daemon und Netz
   // (0,6 s gemessen); hier nicht ein zweites Mal registriert.
   { key: 'authRead', script: 'auth-read-default.mjs', timeoutMs: 120000, estMs: 10102 },
+  { key: 'restartResume', script: 'restart-resume.mjs', timeoutMs: 120000, estMs: 800, fast: true },
+  { key: 'lastRun', script: 'last-run.mjs', timeoutMs: 120000, estMs: 4000, fast: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

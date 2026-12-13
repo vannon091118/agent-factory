@@ -25,7 +25,7 @@ export const AREAS = Object.freeze({
       'factory/lib/self-repair.mjs', 'factory/lib/agent-state.mjs', 'factory/lib/domain/hierarchy.mjs',
       'factory/lib/intake.mjs', 'factory/lib/job-exit.mjs',
     ],
-    suites: ['gapsOrchestrator', 'orchestratorModule', 'externalRoles', 'loopDecide', 'loopChar', 'stageRuntime', 'delegation', 'jobContract', 'outbox', 'transitions', 'inbox', 'pumpGuard', 'hierarchy', 'scheduler', 'intake', 'exitCodes'],
+    suites: ['gapsOrchestrator', 'orchestratorModule', 'externalRoles', 'loopDecide', 'loopChar', 'stageRuntime', 'delegation', 'jobContract', 'outbox', 'transitions', 'inbox', 'pumpGuard', 'hierarchy', 'scheduler', 'intake', 'exitCodes', 'restartResume', 'lastRun'],
   },
   router: {
     prefixes: [
@@ -74,11 +74,11 @@ export const AREAS = Object.freeze({
   },
   skills: {
     prefixes: ['factory/lib/skills', 'factory/lib/guild.mjs', 'factory/lib/progression.mjs', 'factory/lib/autonomy.mjs', 'factory/lib/relation', 'skill/'],
-    suites: ['skills', 'skillsFusion', 'skillsSpecialization', 'guild', 'relation', 'progression', 'autonomy', 'skillQuality'],
+    suites: ['skills', 'skillsFusion', 'skillsSpecialization', 'guild', 'relation', 'progression', 'autonomy', 'skillQuality', 'rankingQualityRisk', 'rankingCostRisk'],
   },
   analytics: {
     prefixes: ['factory/lib/analytics/', 'factory/lib/review-', 'factory/lib/run-summary.mjs'],
-    suites: ['analyticsRisk', 'analyticsTail', 'gammaCalibration', 'weightsDecay', 'runSummary'],
+    suites: ['analyticsRisk', 'analyticsTail', 'gammaCalibration', 'weightsDecay', 'runSummary', 'analyticsCusum', 'contextGammaGuard'],
   },
   config: {
     prefixes: ['factory/config.json', 'factory/server/', 'factory/server.mjs', 'factory/shared/', 'shared/'],

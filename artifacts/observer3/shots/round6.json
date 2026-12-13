@@ -1,0 +1,129 @@
+{
+  "50-gilde": "Bühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nfuehrt team-lead\nDAEMON\n9% Last\nPROVIDER\n7/80 RPM\nNACHTSCHICHT\nBÜHNE\nLysion springt auf die Bühne: In factory/server.mjs wurden zwei Treffer gefunden (createServer Zeile 129, listen Zeile 160); factory/lib/orchestrator.mjs und factory/server/shared.mjs sind frei von Start-/Bindaufrufen.\nHey! Lysion hier, ich habe In factory/server.mjs wurden zwei Treffer gefunden (createServer Zeile 129, listen Zeile 160); factory/lib/orchestrator.mjs und factory/server/shared.mjs sind frei von Start-/Bindaufrufen.. Willst du Treffer liegen nur in factory/server.mjs (Zeilen 129 und 160). Die beiden anderen Dateien enthalten keine der gesuchten Muster.?Lysion · Denker · Lv 2 · Ton: spielerisch · Pool 5/100\nIdle-Dialog\nLive-AktivitätLAEUFT\nRen taktet: Zeichne die Aufrufkette vom Anwen…\nBasis: Geeicht\nTalente 5\n⚡ Meisterkräfte 0\nTEAM-STATUS\n1 WARTET\n95%\nschmiedet\n3\nwägt ab\n0\nharrt\n1\ngescheitert\n0\ngestärkt\n1\nruht\n1\nTEAM · 12 AUS 30 · XP + ROUTER",
+  "51-routing": "Routing\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nRouter\nAktiv\nStrategie\nspread\nStimme\nnvidia/nemotron-3.5-super-vl-120b-a12b\nSchlüssel\n2\n· Im Flug\n3\n· 7/80 RPM\nParallel\n70\nfrei\nEndpunkt\nintegrate.api.nvidia.com\nVision\nnemotron-3.5-super-v\nAUFTRAG / FOKUS\ncode-searcher\nPfadnachweis: Prueme, o…\n103 Kraft · aktiv\nPFAD-TOR\nPfad: Verteilt\nReue 0.0% · Abwehr 0.0%\nVerlust 0.0% · 1 Hallen\n● Pfad fließt\nSTIMMEN-HALLE\nNVIDIA NIM\nnemotron-3.5-super · Gewicht 1\nnvidia#key#0\nAtem 3/40 · 8243 ms\nnvidia#key#1\nAtem 4/40 · 24581 ms\nLIVE-SIGNALE\n12 ZEICHEN\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 2929ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 984ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 3784ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 7519ms\n--:--:--\nllm.finalize\nnvidia\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 32411ms\n--:--:--\nrouting.model\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\nROUTER-INSPEKTOR\nGATE\nNAME\nPfad: Verteilt\nStand\nReue 0.0% · Abwehr 0.0%\nAuslastung\nVerlust 0.0% · 1 Hallen\nErwartet\n80 RPM · 2 Keys × 40\nEndpoint\nhttps://integrate.api.nvidia.com\nVision\nnvidia/nemotron-3.5-super-vl-120b-a12b · NVIDIA NIM\nRouting-Werte\nUmweg 0.0% · Abwehr 0.0% · Verlust 0.0%\nIdle-Dialog",
+  "52-halle": "Routing\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nRouter\nAktiv\nStrategie\nspread\nStimme\nnvidia/nemotron-3.5-super-vl-120b-a12b\nSchlüssel\n2\n· Im Flug\n3\n· 7/80 RPM\nParallel\n70\nfrei\nEndpunkt\nintegrate.api.nvidia.com\nVision\nnemotron-3.5-super-v\nAUFTRAG / FOKUS\ncode-searcher\nPfadnachweis: Prueme, o…\n103 Kraft · aktiv\nPFAD-TOR\nPfad: Verteilt\nReue 0.0% · Abwehr 0.0%\nVerlust 0.0% · 1 Hallen\n● Pfad fließt\nSTIMMEN-HALLE\nNVIDIA NIM\nnemotron-3.5-super · Gewicht 1\nnvidia#key#0\nAtem 3/40 · 8243 ms\nnvidia#key#1\nAtem 4/40 · 24581 ms\nLIVE-SIGNALE\n12 ZEICHEN\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 2929ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 984ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 3784ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 7519ms\n--:--:--\nllm.finalize\nnvidia\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 32411ms\n--:--:--\nrouting.model\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\nROUTER-INSPEKTOR\nGATE\nNAME\nPfad: Verteilt\nStand\nReue 0.0% · Abwehr 0.0%\nAuslastung\nVerlust 0.0% · 1 Hallen\nErwartet\n80 RPM · 2 Keys × 40\nEndpoint\nhttps://integrate.api.nvidia.com\nVision\nnvidia/nemotron-3.5-super-vl-120b-a12b · NVIDIA NIM\nRouting-Werte\nUmweg 0.0% · Abwehr 0.0% · Verlust 0.0%\nIdle-Dialog\nGILDE\nDie fünf Perspektiven\nLegacy 5/5 · Projektteam 12/12 · Pool 30\nSCHLIESSEN\nSHINON\nDie Orchestratorin\nlegacy-shinon\nVANNON\nDer Solo Developer\nlegacy-vannon\nLHYTARIA\nDie Edit-Expertin\nlegacy-lhytaria\nLILLITH\nThe Evil Rein\nlegacy-lillith\nBILD FEHLT\nJENOVA\nDie Zeugin mit zwei Blicken\nlegacy-jenova\n\nZeigen, anklicken oder Pfeiltasten: die Figur wechselt die Pose.\n\nGEWÄHLT\nShinon\n\nDie Orchestratorin\n\nShinon\nLegacy-Systemauftrag\n— / kein Modell\nZUSTAND\n\nKein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.\n\nSKILLS\n\nNoch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.\n\nBELEGE\nAufträge\n0\nsauber\nnicht erfasst\ngescheitert\nnicht erfasst\nIdentität\nlegacy-shinon\nPROJEKTTEAM\nLysion\nDenker · Lv 2\nToror\nTeamleitung · Lv 1\nBrena\nCode-Recherche · Lv 1\nEskara\nEditor · Lv 1\nOrinion\nExport-Kartograf · Lv 1\nQuiniel\nFunktionskarte · Lv 1\nUraor\nRotteam · Lv 1\nMorir\nPorsa · Lv 1\nPyreth\nHärtung · Lv 1\nGaleus\nVorflug · Lv 1",
+  "freigaben": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\nteam-lead · 2d1426 · team-lead · 36ab6d · team-lead · da2a92 · orchestrator (harrt) · 435b00 · orchestrator (harrt) · 45c818 · department-manager (harrt) · f351e5 · department-manager (harrt) · 9a6a79 · department-manager (harrt) · 48f13c\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n9/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:46:16\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 30 · Team 12/12\nLysion\nDenker · Lv 2\n90 EP\nPin\nFokus 0.0 · Marker 0\nToror\nTeamleitung · Lv 1\n30 EP\nPin\nFokus 0.0 · Marker 0\nBrena\nCode-Recherche · Lv 1\n30 EP\nPin\nFokus 0.0 · Marker 0\nEskara\nEditor · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nOrinion\nExport-Kartograf · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nQuiniel\nFunktionskarte · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nUraor\nRotteam · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nMorir\nPorsa · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nPyreth\nHärtung · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nGaleus\nVorflug · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nQuinen\nGate · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nFenara\nVeröffentlichung · Lv 1\n0 EP\nPin\nFokus 0.0 · Marker 0\nPOOL · 30\nSESSIONSKapitel · 2\n+\nOBSERV3 Mission\n13 Aufträge\n⌄\nOBSERV3 Mission\n0 Aufträge\n⌄\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nRouting\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nRouter\nAktiv\nStrategie\nspread\nStimme\nnvidia/nemotron-3.5-super-vl-120b-a12b\nSchlüssel\n2\n· Im Flug\n3\n· 9/80 RPM\nParallel\n68\nfrei\nEndpunkt\nintegrate.api.nvidia.com\nVision\nnemotron-3.5-super-v\nAUFTRAG / FOKUS\nteam-lead\nKläre in einem Satz, we…\n96 Kraft · aktiv\nPFAD-TOR\nPfad: Verteilt\nReue 0.0% · Abwehr 0.0%\nVerlust 0.0% · 1 Hallen\n● Pfad fließt\nSTIMMEN-HALLE\nNVIDIA NIM\nnemotron-3.5-super · Gewicht 1\nnvidia#key#0\nAtem 6/40 · 19260 ms\nnvidia#key#1\nAtem 3/40 · 34494 ms\nLIVE-SIGNALE\n12 ZEICHEN\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 30729ms\n--:--:--\nrouting.model\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 7566ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 38150ms\n--:--:--\nrouting.model\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 2204ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\n--:--:--\nrouting.done\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b · 200 · 5927ms\n--:--:--\nrouting.pick\nnvidia · nvidia/nemotron-3.5-super-vl-120b-a12b\nROUTER-INSPEKTOR\nGATE\nNAME\nPfad: Verteilt\nStand\nReue 0.0% · Abwehr 0.0%\nAuslastung\nVerlust 0.0% · 1 Hallen\nErwartet\n80 RPM · 2 Keys × 40\nEndpoint\nhttps://integrate.api.nvidia.com\nVision\nnvidia/nemotron-3.5-super-vl-120b-a12b · NVIDIA NIM\nRouting-Werte\nUmweg 0.0% · Abwehr 0.0% · Verlust 0.0%\nLYSION → DU\nHey! Lysion hier, ich habe factory/README.md existiert und belegt die Startbefehle exakt: Zeile 21 lautet `node factory/server.mjs --ensure # startet detached und wartet auf /api/health`, Zeile 22 lautet `node factory/server.mjs # im Vordergrund`.. Willst du Startkommando belegt: `node factory/server.mjs` (Zeile 22), alternativ `node factory/server.mjs --ensure` (Zei",
+  "metrics900": [
+    {
+      "t": "team-lead · 2d1426 · team-lead · 36ab6d · team-lead · da2a92 · orchest",
+      "w": 117,
+      "sw": 1291,
+      "cls": "v sm"
+    },
+    {
+      "t": "Denker · Lv 2",
+      "w": 48,
+      "sw": 62,
+      "cls": ""
+    },
+    {
+      "t": "Teamleitung · Lv 1",
+      "w": 48,
+      "sw": 86,
+      "cls": ""
+    },
+    {
+      "t": "Code-Recherche · Lv 1",
+      "w": 48,
+      "sw": 101,
+      "cls": ""
+    },
+    {
+      "t": "Editor · Lv 1",
+      "w": 53,
+      "sw": 62,
+      "cls": ""
+    },
+    {
+      "t": "Export-Kartograf · Lv 1",
+      "w": 53,
+      "sw": 110,
+      "cls": ""
+    },
+    {
+      "t": "Funktionskarte · Lv 1",
+      "w": 53,
+      "sw": 101,
+      "cls": ""
+    },
+    {
+      "t": "Rotteam · Lv 1",
+      "w": 53,
+      "sw": 67,
+      "cls": ""
+    },
+    {
+      "t": "Porsa · Lv 1",
+      "w": 53,
+      "sw": 58,
+      "cls": ""
+    },
+    {
+      "t": "Härtung · Lv 1",
+      "w": 53,
+      "sw": 67,
+      "cls": ""
+    },
+    {
+      "t": "Vorflug · Lv 1",
+      "w": 53,
+      "sw": 67,
+      "cls": ""
+    },
+    {
+      "t": "Veröffentlichung · Lv 1",
+      "w": 53,
+      "sw": 110,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    },
+    {
+      "t": "nvidia / nvidia/nemotron-3.5-…",
+      "w": 54,
+      "sw": 144,
+      "cls": ""
+    }
+  ],
+  "errors": []
+}

@@ -13623,6 +13623,18 @@ var W = (e, t = "Die Gilde") => tr(e) || t, nr = (e) => typeof e == "string" ? e
 		say: (e) => ({ was: `${W(e.role)} durfte nicht starten, weil die Rolle nicht freigegeben ist.` })
 	},
 	{
+		test: (e) => e === "queue.blocked_unsafe",
+		say: (e) => ({ was: `${W(e.role)} wurde nicht gestartet, weil der Auftrag unsicher ist und keinen Schreibzugriff bekommt.` })
+	},
+	{
+		test: (e) => e === "job.last_run_skipped",
+		say: () => ({ was: "Der vorige Lauf wurde nicht fortgesetzt; der neue beginnt von vorn." })
+	},
+	{
+		test: (e) => e === "job.last_run_context",
+		say: () => ({ was: "Der vorige Lauf wird gelesen, damit der neue dort weitermacht, wo er aufgehoert hat." })
+	},
+	{
 		test: (e) => e === "ledger.cancel",
 		say: (e) => ({ was: `${W(e.role)} hat den Auftrag samt Folgearbeiten abgebrochen.` })
 	},
@@ -15408,6 +15420,13 @@ var ti = Object.freeze({
 		fail: 1.01,
 		consumer: "report-weights",
 		meaning: "Benutzte Tokens / Budget"
+	},
+	qualityDrop: {
+		warn: .5,
+		escalate: .9,
+		fail: 1.5,
+		consumer: "analytics/cusum.mjs -> guild/ranking.mjs (qualityControl)",
+		meaning: "CUSUM S/h nach Qualitaetsabfall"
 	}
 });
 function ni(e, t) {

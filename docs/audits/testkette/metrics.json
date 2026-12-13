@@ -1,8 +1,8 @@
 {
   "measuredAt": "2026-12-13",
-  "wallMs": 29719,
-  "commit": "a5d78f4",
-  "pass": 441,
+  "wallMs": 54422,
+  "commit": "95e9383",
+  "pass": 512,
   "fail": 0,
   "missing": 0,
   "notRun": 0,

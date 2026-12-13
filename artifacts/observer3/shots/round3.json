@@ -1,0 +1,173 @@
+{
+  "poolBefore": "0 im Pool · 33 verfügbar · 0 free",
+  "poolLineBefore": "Pool gesamt: 0 / 0 Modelle routbar · 0 Provider · 0 free",
+  "poolButtons": [
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool",
+    "+ Pool"
+  ],
+  "poolListText": "im Pool 0\nnichts\nverfügbar 33\nBEZAHLT / PREIS UNBEKANNT · 33\nNVIDIA/NEMOTRON-3.5-SUPER-VL-120B-A12B\nPREIS N/A · 131072 CTX\n—\n+ Pool\nNVIDIA/NEMOTRON-3.5-LIGHTNING-30B-A3B\nPREIS N/A · 1048576 CTX\n—\n+ Pool\nBIGCODE/STARCODER2-15B\nPREIS N/A · CTX N/A\n—\n+ Pool\nFASTINO/GLINER2-PII\nPREIS N/A · CTX N/A\n—\n+ Pool\nGOOGLE/GEMMA-3-12B-IT\nPREIS N/A · CTX N/A\n—\n+ Pool\nGOOGLE/GEMMA-3-4B-IT\nPREIS N/A · CTX N/A\n—\n+ Pool\nMINIMAXAI/MINIMAX-M3.1-FLASH\nPREIS N/A · CTX N/A\n—\n+ Pool\nMISTRALAI/MISTRAL-LARGE-4-1T-A52B\nPREIS N/A · CTX N/A\n—\n+ Pool\nMOONSHOTAI/KIMI-K3.1-PRO\nPREIS N/A · 1048576 CTX\n—\n+ Pool\nNVIDIA/AI-SYNTHETIC-VIDEO-DETECTOR\nPREIS N/A · CTX N/A\n—\n+ Pool\nNVIDIA/COSMOS-REASON2-8B\nPREIS N/A · CTX N/A\n—\n+ Pool\nNVIDIA/EMBED-QA-4\nPREIS N/A · CTX N/A\n—\n+ Pool\nNVIDIA/ISING-CALIBRATION-1.5-31B\nPREIS N/A · CTX N/",
+  "clicked": "Pool-Knopf",
+  "poolAfter": "1 im Pool · 32 verfügbar · 0 free",
+  "poolLineAfter": "Pool gesamt: 0 / 0 Modelle routbar · 0 Provider · 0 free",
+  "job": {
+    "id": "job-mxgvy64a-aa80ae",
+    "role": "thinker",
+    "task": "OBERVERV-LAUF: Lies factory/config.json und nenne in genau einem Satz, was darin festgelegt ist. Nur lesen, nichts aendern.",
+    "context": "",
+    "model": null,
+    "approvals": [],
+    "sessionId": null,
+    "workspace": null,
+    "parentId": null,
+    "replacesJobId": null,
+    "missionId": null,
+    "revision": null,
+    "acceptance": "",
+    "dedupeKey": null,
+    "batchId": "batch-mxgvy649-fa6a25",
+    "jobKind": "work",
+    "targetAgentKey": null,
+    "sourceJobId": null,
+    "skillOutjob": 0,
+    "threadId": null,
+    "state": "queued",
+    "createdAt": "2026-12-10T01:35:48.346Z"
+  },
+  "final": {
+    "id": "job-mxgvy64a-aa80ae",
+    "runId": "run-mxgvplnp-ac05a6",
+    "role": "thinker",
+    "task": "OBERVERV-LAUF: Lies factory/config.json und nenne in genau einem Satz, was darin festgelegt ist. Nur lesen, nichts aendern.",
+    "context": "",
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "provider": "nvidia",
+    "approvals": [],
+    "sessionId": null,
+    "workspace": "",
+    "parentId": null,
+    "replacesJobId": null,
+    "jobKind": "work",
+    "targetAgentKey": null,
+    "guildIdentityId": null,
+    "sourceJobId": null,
+    "skillOutjob": false,
+    "activatedSkills": [],
+    "threadId": null,
+    "state": "complete",
+    "status": "complete",
+    "exit": 0,
+    "error": null,
+    "agentId": "agent-mxgvu4mg-a8ab77",
+    "key": "nvidia#key#1",
+    "usage": {
+      "prompt_tokens": 3537,
+      "completion_tokens": 2295,
+      "total_tokens": 5832,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 1402
+      }
+    },
+    "contract": {
+      "role": "thinker",
+      "status": "complete",
+      "summary": "factory/config.json wurde gelesen; es werden Server-, Worker-, Batch-, Session- und Timeout-Parameter festgelegt, darunter Port 7717, Host 127.0.0.1, entryMode orchestrator und 3 Workers.",
+      "evidence": [
+        {
+          "path": "factory/config.json",
+          "line": 1,
+          "note": "JSON-Root mit Konfigurationsschlüsseln wie port, host, entryMode, workers, batch, sessionBudgetBytes, contractRetries und weiteren Laufzeitparametern"
+        }
+      ],
+      "scope": "Lesen von factory/config.json und ein-satzige inhaltliche Zusammenfassung; keine Änderung, keine Ausführung, keine Laufzeitbewertung.",
+      "acceptance": "Der Nutzer erhält genau einen Satz, der ausschließlich auf dem gelesenen Dateiinhalt basiert und nennt, was darin festgelegt ist.",
+      "board": {
+        "state": "done",
+        "summary": "factory/config.json gelesen und Inhalt dokumentiert; keine offenen Aufgaben im angefragten Umfang.",
+        "openTasks": [],
+        "knownIssues": [],
+        "checked": [
+          "orchestrator"
+        ],
+        "handoff": "Ergebnis liegt vor; keine weiteren Schritte durch thinker erforderlich."
+      }
+    },
+    "contractError": null,
+    "result": "## Entscheidung\nIn factory/config.json sind Betriebskonfigurationen für den Orchestrator festgelegt, darunter Port 7717, Host 127.0.0.1, der Entry-Modus „orchestrator“, drei Workers, Batch-Größen für Collector/Thinker/Editor/Reviewer, Session- und Zeitbudgets sowie diverse Timeouts und Limits.\n\n## Teilfragen und Belege\n- **Enthält factory/config.json Konfigurationswerte?**\n  - Beleg: Datei `factory/config.json`, Zeile 1–27 (JSON-Root mit Schlüssel/Wert-Paaren).\n  - Entkräftet, wenn die Datei fehlt, leer ist oder kein gültiges JSON enthält.\n- **Welche Werte sind konkret festgelegt?**\n  - Beleg: `factory/config.json`, Zeile 1 (`port`: 7717, `host`: „127.0.0.1“, `entryMode`: „orchestrator“, `workers`: 3, `batch` mit `collectors`: 4, `thinkers`: 1, `editors`: 2, `reviewers`: 3, `sessionBudgetBytes`: 64000, `contractRetries`: 2, `rpmLimit`: 40, `planFalsification`: true usw.).\n  - Entkräftet, wenn die tatsächlichen Werte im gelesenen Text davon abweichen.\n\n## Plan\n1. `factory/config.json` lesen (erledigt, nur lesend).\n2. Inhalt in genau einem Satz zusammenfassen (siehe Entscheidung).\n3. Keine Änderungen am Dateisystem oder an der Datei vornehmen.\n4. Ergebnis an den Nutzer zurückgeben.\n\n## Risiken und Abbruchkriterien\n- **Risiko:** Einzelne Werte werden falsch abgetippt oder weggelassen.\n- **Abbruchkriterium:** `factory/config.json` ist nicht lesbar, nicht vorhanden oder kein gültiges JSON. In diesem Fall Status `blocked` und Lücke benennen.\n\n## Ungeprüft\n- Ob die festgelegten Werte zur Laufzeit tatsächlich wirksam werden (Laufzeitbeobachtung liegt außerhalb des lesenden Auftrags).\n- Ob weitere Konfigurationsdateien dieselben Schlüssel überschreiben.\n\n## SCOPE\nLesen von `factory/config.json` und eine ein-satzige inhaltliche Zusammenfassung dessen, was darin festgelegt ist. Keine Änderung, keine Ausführung, keine Bewertung der Sinnhaftigkeit und keine Konsultation weiterer Dateien.\n\n## ABNAHME\nDer Nutzer erhält genau einen Satz, der ausschließlich auf dem gelesenen Inhalt von `factory/config.json` basiert und benennt, was darin festgelegt ist.\n\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"factory/config.json wurde gelesen; es werden Server-, Worker-, Batch-, Session- und Timeout-Parameter festgelegt, darunter Port 7717, Host 127.0.0.1, entryMode orchestrator und 3 Workers.\",\n  \"evidence\": [\n    { \"path\": \"factory/config.json\", \"line\": 1, \"note\": \"JSON-Root mit Konfigurationsschlüsseln wie port, host, entryMode, workers, batch, sessionBudgetBytes, contractRetries und weiteren Laufzeitparametern\" }\n  ],\n  \"scope\": \"Lesen von factory/config.json und ein-satzige inhaltliche Zusammenfassung; keine Änderung, keine Ausführung, keine Laufzeitbewertung.\",\n  \"acceptance\": \"Der Nutzer erhält genau einen Satz, der ausschließlich auf dem gelesenen Dateiinhalt basiert und nennt, was darin festgelegt ist.\",\n  \"board\": {\n    \"state\": \"done\",\n    \"summary\": \"factory/config.json gelesen und Inhalt dokumentiert; keine offenen Aufgaben im angefragten Umfang.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\"orchestrator\"],\n    \"handoff\": \"Ergebnis liegt vor; keine weiteren Schritte durch thinker erforderlich.\"\n  }\n}\n```",
+    "resultPreview": "## Entscheidung\nIn factory/config.json sind Betriebskonfigurationen für den Orchestrator festgelegt, darunter Port 7717, Host 127.0.0.1, der Entry-Modus „orchestrator“, drei Workers, Batch-Größen für Collector/Thinker/Editor/Reviewer, Session- und Zeitbudgets sowie diverse Timeouts und Limits.\n\n## Teilfragen und Belege\n- **Enthält factory/config.json Konfigurationswerte?**\n  - Beleg: Datei `factory/config.json`, Zeile 1–27 (JSON-Root mit Schlüssel/Wert-Paaren).\n  - Entkräftet, wenn die Datei fehlt, leer ist oder kein gültiges JSON enthält.\n- **Welche Werte sind konkret festgelegt?**\n  - Beleg: `factory/config.json`, Zeile 1 (`port`: 7717, `host`: „127.0.0.1“, `entryMode`: „orchestrator“, `workers`: 3, `batch` mit `collectors`: 4, `thinkers`: 1, `editors`: 2, `reviewers`: 3, `sessionBudgetBytes`: 64000, `contractRetries`: 2, `rpmLimit`: 40, `planFalsification`: true usw.).\n  - Entkräftet, wenn die tatsächlichen Werte im gelesenen Text davon abweichen.\n\n## Plan\n1. `factory/config.json` lesen (erledigt, nur lesend).\n2. Inhalt in genau einem Satz zusammenfassen (siehe Entscheidung).\n3. Keine Änderungen am Dateisystem oder an der Datei vornehmen.\n4. Ergebnis an den Nutzer zurückgeben.\n\n## Risiken und Abbruchkriterien\n- **Risiko:** Einzelne Werte werden falsch abgetippt oder weggelassen.\n- **Abbruchkriterium:** `factory/config.json` ist nicht lesbar, nicht vorhanden oder kein gültiges JSON. In diesem Fall Status `blocked` und Lücke benennen.\n\n## Ungeprüft\n- Ob die festgelegten Werte zur Laufzeit tatsächlich wirksam werden (Laufzeitbeobachtung liegt außerhalb des lesenden Auftrags).\n- Ob weitere Konfigurationsdateien dieselben Schlüssel überschreiben.\n\n## SCOPE\nLesen von `factory/config.json` und eine ein-satzige inhaltliche Zusammenfassung dessen, was darin festgelegt ist. Keine Änderung, keine Ausführung, keine Bewertung der Sinnhaftigkeit und keine Konsultation weiterer Dateien.\n\n## ABNAHME\nDer Nutzer erhält genau einen Satz, der ausschließlich auf dem gelesenen Inhalt von `factory/config.json` basiert und benennt, was darin festgelegt ist.\n\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"factory/config.json wurde gelesen; es werden Server-, Worker-, Batch-, Session- und Timeout-Parameter festgelegt, darunter Port 7717, Host 127.0.0.1, entryMode orchestrator und 3 Workers.\",\n  \"evidence\": [\n    { \"path\": \"factory/config.json\", \"line\": 1, \"note\": \"JSON-Root mit Konfigurationsschlüsseln wie port, host, entryMode, workers, batch, sessionBudgetBytes, contractRetries und weiteren Laufzeitparametern\" }\n  ],\n  \"scope\": \"Lesen von factory/config.json und ein-satzige inhaltliche Zusammenfassung; keine Änderung, keine Ausführung, keine Laufzeitbewertung.\",\n  \"acceptance\": \"Der Nutzer erhält genau einen Satz, der ausschließlich auf dem gelesenen Dateiinhalt basiert und nennt, was darin festgelegt ist.\",\n  \"board\": {\n    \"state\": \"done\",\n    \"summary\": \"factory/config.json gelesen und Inhalt dokumentiert; keine offenen Aufgaben im angefragten Umfang.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\"orchestrator\"],\n    \"handoff\": \"Ergebnis liegt vor; keine weiteren Schritte durch thinker erforderlich.\"\n  }\n}\n```",
+    "trimmed": false,
+    "contextBytes": 0,
+    "contextWindow": 131072,
+    "createdAt": "2026-12-10T01:35:48.346Z",
+    "startedAt": "2026-12-10T01:35:48.486Z",
+    "finishedAt": "2026-12-10T01:36:23.704Z",
+    "missionId": null,
+    "revision": null,
+    "stale": false,
+    "superseded": false,
+    "supersededBy": null,
+    "acceptance": "",
+    "leaseUntil": null,
+    "children": [],
+    "mission": null,
+    "escalation": null
+  },
+  "shots": [
+    {
+      "t": 4,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 8,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 12,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 16,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 20,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 24,
+      "state": "running",
+      "error": ""
+    },
+    {
+      "t": 28,
+      "state": "complete",
+      "error": ""
+    }
+  ],
+  "netFail": [
+    {
+      "url": "http://127.0.0.1:7911/api/github/repos",
+      "status": 401
+    },
+    {
+      "console": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ]
+}

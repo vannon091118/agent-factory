@@ -39,7 +39,7 @@ werden. Dazu kamen Sollzahlen (`EXPECTED`, `REGISTRY_MIN`, `skills: 49`), die de
 naechste Lauf per `registry:record` nachzog. Inventar:
 [`docs/audits/testlinie-inventar-2026-12-13.md`](docs/audits/testlinie-inventar-2026-12-13.md).
 
-- **Namens-Manifest.** `factory/test/checks.mjs` (76 Teile, 1.197 Namen, erzeugt
+- **Namens-Manifest.** `factory/test/checks.mjs` (82 Teile, 1.192 Namen, erzeugt
   von `npm run checks:record` aus einem echten Lauf) tritt an die Stelle der
   Summen. Fehlt ein Name, ist das rot; ein neuer Name ist eine Warnung. Tausch
   ist damit sichtbar, Nachziehen faellt weg.
@@ -53,7 +53,8 @@ naechste Lauf per `registry:record` nachzog. Inventar:
 - **Standardlinie gemessen.** Vorher 678,9 s und rot (`delegation` 28/39,
   `loop.e2e — TypeError: fetch failed`); nachher **29.719 ms** auf freier
   Maschine, 67.857 ms unter Fremdlast, beide gruen (PASS=441, FAIL=0,
-  missing=0, not_run=0). Standard sind die Suiten mit `fast: true` — jede in
+  missing=0, not_run=0); nach dem Merge von `main` 54,4 s mit 512 Prüfungen.
+  Standard sind die Suiten mit `fast: true` — jede in
   einem Lauf gemessen, 0,05–7,5 s; der separierte Block laeuft nur noch mit `npm run test:separated`
   oder im Tiefenlauf. Zeitfenster je Suite 2× eigene Messung (mind. 60 s),
   Summe mindestens 120 s.

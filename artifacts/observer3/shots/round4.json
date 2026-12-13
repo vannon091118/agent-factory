@@ -1,0 +1,33 @@
+{
+  "timeline": [],
+  "session": {
+    "status": 201,
+    "body": {
+      "id": "session-mxgw0u8j-784ffe",
+      "name": "OBSERV3 Mission",
+      "project": "",
+      "workspace": "",
+      "state": "active",
+      "archivedAt": null,
+      "purgeAfter": null,
+      "expiresAt": null,
+      "retentionDays": 30,
+      "daysLeft": null,
+      "budgetBytes": 64000,
+      "skillOutjob": false,
+      "compression": {
+        "enabled": true,
+        "status": 1,
+        "budgetBytes": 64000
+      },
+      "bytes": 0,
+      "notes": 0,
+      "jobs": 0,
+      "createdAt": "2026-12-10T01:37:52.915Z",
+      "updatedAt": "2026-12-10T01:37:52.915Z"
+    }
+  },
+  "missionPost": {
+    "status": 201
+  }
+}
