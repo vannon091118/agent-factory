@@ -262,7 +262,7 @@ ranking-quality-risk: 10 Pruefungen, 0 Fehler
 PASS  browserPin.pin_file — factory\test\browser-pin.json · playwright 1.64.1 · chromium 1248 (156.0.8078.4)
 PASS  browserPin.playwright — installiert 1.64.1 · gepinnt 1.64.1
 PASS  browserPin.revision — installiert 1248 · gepinnt 1248
-PASS  browserPin.binary — C:\Users\vanno\AppData\Local\ms-playwright\chromium-1248\chrome-win64\chrome.exe
+PASS  browserPin.binary — C:\Users/user\AppData\Local\ms-playwright\chromium-1248\chrome-win64\chrome.exe
 PASS  browserPin.browser_version — gestartet 156.0.8078.4 · gepinnt 156.0.8078.4
 Browser-Pin gruen
 

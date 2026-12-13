@@ -7,9 +7,9 @@ Laufumgebung, kein Umbau. Datum 2026-12-10, Beobachtung 01:29–02:56 UTC.
 | Punkt | Wert |
 |---|---|
 | Port | `7911` (7717 nicht angefasst, keine Jobs dort) |
-| DB (Hauptlauf) | `C:\Users\vanno\AppData\Local\Temp\obs3\run\factory.db` |
-| DB (Gegenprobe) | `C:\Users\vanno\AppData\Local\Temp\obs3\run2\factory.db` |
-| Log | `C:\Users\vanno\AppData\Local\Temp\obs3\daemon.log` |
+| DB (Hauptlauf) | `C:\Users/user\AppData\Local\Temp\obs3\run\factory.db` |
+| DB (Gegenprobe) | `C:\Users/user\AppData\Local\Temp\obs3\run2\factory.db` |
+| Log | `C:\Users/user\AppData\Local\Temp\obs3\daemon.log` |
 | UI-Build | `npm run build:ui` → `factory/ui-dist/l4-app.js` 680,18 kB (gzip 173,82 kB), Exit 0 |
 | Start | `node factory/server.mjs` (Vordergrundprozess, `--ensure` nicht benutzt) |
 | Health | `{"ok":true,"pid":13124,"port":7911,"db":"…obs3\\run\\factory.db","source":"host"}` |
@@ -112,4 +112,4 @@ zehn Jobs (orchestrator, 2× department-manager, 3× team-lead, 2× code-searche
   oder die Key-Dateien ändern müssen. Das ist hier verboten. Status: **UNVERIFIED**.
 - Keine Freigabe über die Oberfläche erteilt (es gab keinen Antrag). Nur der API-Weg ist belegt.
 - Der Daemon auf 7911 wurde nach der Beobachtung beendet; DB, Logs und Bilder bleiben
-  unter `C:\Users\vanno\AppData\Local\Temp\obs3\` bzw. `artifacts/observer3/shots/`.
+  unter `C:\Users/user\AppData\Local\Temp\obs3\` bzw. `artifacts/observer3/shots/`.

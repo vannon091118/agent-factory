@@ -12,7 +12,7 @@ const conn = () => p.evaluate(() => {
   return { text: el?.innerText, state: el?.getAttribute('data-state'), title: el?.getAttribute('title') }
 })
 out.before = await conn()
-writeFileSync('/c/Users/vanno/AppData/Local/Temp/obs3/crash-phase.json', JSON.stringify({ phase: 'kill' }))
+writeFileSync('/c/Users/user/AppData/Local/Temp/obs3/crash-phase.json', JSON.stringify({ phase: 'kill' }))
 // Warten, bis ein externer Prozess den Daemon beendet (Signal von aussen) – hier direkt pruefen.
 for (let i = 0; i < 20; i++) {
   await p.waitForTimeout(1500)
