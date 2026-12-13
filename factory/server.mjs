@@ -242,7 +242,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     if (archiveSweep) clearInterval(archiveSweep)
     await unlink(pidFile()).catch(() => {})
     await shutdown().catch(() => {})
-    // SSE-Streams halten server.close() sonst offen, bis Docker SIGKILL schickt.
+    // SSE-Streams halten server.close() sonst offen.
     server.closeAllConnections?.()
     server.close(() => process.exit(0))
     setTimeout(() => process.exit(0), 1500).unref()

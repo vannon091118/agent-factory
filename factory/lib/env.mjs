@@ -12,9 +12,6 @@ export const ENV_FILE = process.env.FACTORY_ENV_FILE
   ? path.resolve(ROOT, process.env.FACTORY_ENV_FILE)
   : path.join(DATA_DIR, 'env')
 
-// Docker/Compose-Secrets: Dateiname = Variablenname. Nur serverseitig lesen.
-const SECRETS_DIR = path.resolve(process.env.FACTORY_SECRETS_DIR || '/run/secrets')
-
 // Vom Router gelesene Namen. Alles andere wird nicht angefasst.
 // Nur Namen, die der Router wirklich als Schluessel liest. NVIDIA_API_KEY_2 steht
 // bewusst nicht hier: der Router liest es nicht, ein Test waere ein False Positive.
@@ -71,29 +68,15 @@ export function effectiveEnv() {
   return { ...projectEnv(), ...dataEnv(), ...process.env }
 }
 
-// Eine Aufloesung fuer UI, Quelle und Test. Prozess gewinnt auch als leerer Wert;
-// das ist Shell-Semantik, wird in der UI aber als "blockiert" sichtbar gemacht.
-function secretValue(name) {
-  const file = path.join(SECRETS_DIR, path.basename(name))
-  try {
-    const value = readFileSync(file, 'utf8').trim()
-    return value || null
-  } catch {
-    return null
-  }
-}
-
 export function resolveEnv(name, layers = {}) {
   const proc = layers.process || process.env
   const data = layers.data || dataEnv()
   const project = layers.project || projectEnv()
-  const secret = layers.secret === false ? null : secretValue(name)
   const source =
     proc[name] !== undefined ? 'process' :
     Object.prototype.hasOwnProperty.call(data, name) ? 'data' :
-    Object.prototype.hasOwnProperty.call(project, name) ? 'project' :
-    secret !== null ? 'secret' : null
-  const value = source === 'process' ? proc[name] : source === 'data' ? data[name] : source === 'project' ? project[name] : secret
+    Object.prototype.hasOwnProperty.call(project, name) ? 'project' : null
+  const value = source === 'process' ? proc[name] : source === 'data' ? data[name] : source === 'project' ? project[name] : ''
   return { name, value: value ?? '', source, set: Boolean(String(value ?? '').trim()) }
 }
 
