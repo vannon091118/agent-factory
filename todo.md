@@ -8,9 +8,9 @@ Zweig `main`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
-`beauftragt`, 7 `Eigentümer`, 56 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 59 Punkte, 52
+`beauftragt`, 7 `Eigentümer`, 57 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 15, `P2` 44. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -66,6 +66,14 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-06
 
+- [ ] `beauftragt` `P2` **Pre-Push-Hook einmal rot, nicht reproduziert** (2026-12-06,
+  aus Stash `wip: todo flake note` übernommen). Der Hook hat einen legitimen
+  Push einmal blockiert (`rotation=8/9`, `PASS=142 FAIL=1`); danach lief er in
+  sechs Läufen (vier `test:rotation`, zwei volle `npm test`, ein Push) ohne
+  Fehlschlag durch. Ohne Reproduktion keine Ursache und kein Fix. Bis dahin
+  bleibt der Hook scharf statt auf Retry gestellt, weil ein Retry den Flake
+  versteckt. Abnahme: Reproduktion mit Log oder begründetes Schließen nach
+  weiteren grünen Läufen.
 - [ ] `Eigentümer` `P2` **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`**
   (2026-12-06). `routing-policy.mjs` kennt Scope-, keine Pool-Gewichte.
   Abnahme: Schema, Router-Auswahl, API, Test mit zwei Pools.
