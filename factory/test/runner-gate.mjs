@@ -3,98 +3,78 @@
 // gefaehrlichste Fall des Runners pruefbar — ein Lauf, der ohne echte
 // Umgebungsluecke als "pass" durchgeht.
 //
-// Die fruehere Ausnahme "belegte Umgebungsluecke -> GATE pass_with_environment_gaps"
-// ist ersatzlos entfallen. Sie war ehrlich gemeint und hat gelogen: vier Teile
-// sind nie gelaufen, und der Lauf stand trotzdem als gruen in der Doku. Eine
-// fehlende Umgebung ist jetzt ein `SKIP` mit Sonde (siehe `probes.mjs`), und ein
-// Lauf mit Skips ist nicht gruen. Es gibt genau drei Ausgaenge:
+// Seit 13.12.2026 prueft das Gate Namen, keine Summen. Ein Sollwert wie
+// "hooks: 71" sagt nur, dass irgendwann 71 Pruefungen gruen waren; er sagt
+// nicht, welche. Faellt eine Pruefung weg und kommt eine andere dazu, bleibt
+// die Summe gleich und der Verlust unsichtbar. Die Wahrheit ist die Menge der
+// Namen (`factory/test/checks.mjs`, geschrieben von `checks:record`):
 //
-//   GATE pass             fail = 0, skip = 0, not_run = 0
-//   GATE incomplete       fail = 0, aber skip oder not_run > 0
-//   GATE fail             irgendein Fehler, ein Shortfall oder ein Budgetriss
+//   fehlt ein Name     -> rot, der Name steht in der Zeile
+//   neuer Name         -> gelb (WARN), der Lauf bleibt gruen; er wird mit
+//                         `npm run checks:record` bewusst aufgenommen
+//   FAIL-Zeile         -> rot
+//   Exit != 0          -> rot
 //
-// `hardExit` sind Ausfuehrungsfehler (Timeout, Spawn-Fehler, Exit != 0).
-// `expectedMisses` sind Abweichungen von der erwarteten PASS-Zahl. Beides ist
-// hart: eine Suite, die weniger Pruefungen schreibt, aber sauber mit 0 endet,
-// ist kein Umgebungsfall, sondern eine Luecke.
-// `budgetBreaches` sind gerissene Zeitbudgets. Das ist kein Testfehler und keine
-// Umgebungsluecke: das Gate ist dann zu langsam fuer `npm test`.
+// Es gibt genau drei Ausgaenge:
 //
-// `checkRegistry` bewacht die Registry (`suites.mjs`) und trennt die Richtung:
-// unter dem Soll ist ein Verlust (Gate rot, `registry.shrunk`), ueber dem Soll
-// ist der Sollwert veraltet (Lauf bleibt gruen, eine Warnzeile). Bis zum
-// 10.12.2026 war beides derselbe Fehler: `nativeSum !== floor`. Damit wurde ein
-// Baum, der eine Pruefung dazubekommt, mit dem Text "verschwunden" rot — genau
-// das passierte auf `main` mit 2460 gemessenen gegen 2438 erwartete Pruefungen.
+//   GATE pass             fail = 0, skip = 0, missing = 0
+//   GATE incomplete       kein Fehler, aber skip oder missing > 0
+//   GATE fail             irgendein Fehler, ein fehlender Name oder ein Budgetriss
+//
+// `missing` ist ein fehlender Pflichtfall, kein Umgebungsfall: die Umgebung
+// wird vor dem Start geprobt (`probes.mjs`).
 
-// Ein Teil ist nur sauber, wenn Ausfuehrung und Erwartung zusammenpassen.
+// Ein Teil ist nur sauber, wenn Ausfuehrung und Pflichtfaelle zusammenpassen.
 // `separated=3/3` darf nicht aus einer PASS-Zahl allein entstehen: eine Suite,
 // die alle PASS-Zeilen schreibt und danach mit Exit != 0 stirbt, ist rot.
-export function isCleanUnit({ status, error = null, timedOut = false, fail = 0, pass = 0, expected, hard = false, shortfall = false }) {
-  return status === 0 && !error && !timedOut && fail === 0 && pass === expected && !hard && !shortfall
+export function isCleanUnit({ status, error = null, timedOut = false, fail = 0, missing = 0, hard = false }) {
+  return status === 0 && !error && !timedOut && fail === 0 && missing === 0 && !hard
 }
 
 /**
- * Der gemessene Registry-Stand aus den Daten. Eine Formel fuer beide Leser:
- * `verify.mjs` (Waechter) und `factory/tools/registry-record.mjs` (Sollwert).
- * Docker und Leer-Katalog laufen in einem eigenen Block und zaehlen nicht mit.
+ * Namensvergleich: Pflichtnamen rein, tatsaechliche PASS-Namen rein.
+ * `missing` ist der Verlust, `fresh` der Zuwachs. Beide Listen sind sortiert
+ * und vollstaendig — eine gekuerzte Liste zwingt beim Reparieren zum Raten.
  */
-export function measureRegistry({ EXPECTED = {}, NATIVE_SUITES = [], ROTATION_CASES = [] } = {}) {
-  const nativeSum = Object.entries(EXPECTED)
-    .filter(([key]) => key !== 'docker' && key !== 'empty')
-    .reduce((sum, [, value]) => sum + value, 0)
+export function checkNames({ required = [], pass = [] } = {}) {
+  const actual = new Set(pass)
+  const wanted = new Set(required)
   return {
-    gate: NATIVE_SUITES.filter((suite) => suite.gate).length,
-    deep: NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1,
-    nativeSum,
+    missing: [...wanted].filter((name) => !actual.has(name)).sort(),
+    fresh: [...actual].filter((name) => !wanted.has(name)).sort(),
+    ok: [...wanted].every((name) => actual.has(name)),
   }
 }
 
 /**
- * Richtung trennen: `gate`/`deep` sind Untergrenzen (Suiten bzw. Teile), die
- * Summe ist ebenfalls eine Untergrenze — aber je Pruefung, nicht je Suite.
+ * Registry-Waechter: jede Suite hat ein Manifest, jedes Manifest eine Suite.
+ * Eine umbenannte Suite verliert damit ihren Eintrag und wird rot, statt still
+ * aus dem Lauf zu fallen.
  *
- *   unter dem Soll   echter Verlust -> `failed: true`, Zeile `registry.shrunk`
- *   ueber dem Soll   Sollwert veraltet -> `failed: false`, Zeile `registry.stale`
- *
- * Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Welche Suite einen
- * Verlust traegt, ist deshalb nur mittelbar bestimmbar; der Text nennt den
- * Hinweis, der ohne die Einzelzahl tragfaehig ist.
+ * `requiredKeys` sind die Teile, die in dieser Linie laufen; fuer sie ist ein
+ * fehlendes Manifest ein Fehler. `keys` ist der ganze Bestand (auch die
+ * Tiefen-Teile), damit ein Manifest ohne Suite auffaellt.
  */
-export function checkRegistry(measured, floor) {
-  const losses = []
-  const stale = []
-  const unit = (key, delta) => (key === 'nativeSum'
-    ? (delta === 1 ? 'Prüfung' : 'Prüfungen')
-    : key === 'gate' ? (delta === 1 ? 'Suite' : 'Suiten') : 'Teile')
-
-  for (const key of ['gate', 'deep', 'nativeSum']) {
-    const delta = measured[key] - floor[key]
-    if (delta < 0) losses.push(`${key} ${measured[key]} unter Soll ${floor[key]} (−${-delta} ${unit(key, -delta)})`)
-    else if (delta > 0) stale.push(`${key} ${measured[key]} über Soll ${floor[key]} (+${delta} ${unit(key, delta)})`)
+export function registryFaults({ required = {}, keys = [], requiredKeys = null } = {}) {
+  const suiteKeys = new Set(keys)
+  const mustHave = new Set(requiredKeys === null ? keys : requiredKeys)
+  const faults = []
+  for (const key of [...mustHave].sort()) {
+    if (!Array.isArray(required[key]) || required[key].length === 0) {
+      faults.push(`${key}: kein Prüfmanifest in factory/test/checks.mjs — \`npm run checks:record\``)
+    }
   }
-
-  const warnLines = stale.map((line) => `WARN  registry.stale — ${line}: der Sollwert ist veraltet, nachziehen mit \`npm run registry:record\``)
-
-  if (!losses.length) return { failed: false, failLine: null, warnLines }
-
-  // Der Hinweis ohne Einzelzahlen: faellt nur die Summe, prueft eine vorhandene
-  // Suite weniger. Faellt auch `gate` oder `deep`, fehlt ein Registry-Eintrag.
-  const hint = losses.every((line) => line.startsWith('nativeSum'))
-    ? 'nur die Summe fällt, also prüft eine vorhandene Suite weniger'
-    : 'auch die Suitenzahl fällt, also fehlt ein Registry-Eintrag'
-  return {
-    failed: true,
-    failLine: `registry.shrunk — ${losses.join(', ')}: eine Suite oder ihre Prüfungen sind verschwunden (${hint}; die Registry führt keine Prüfzahl je Suite)`,
-    warnLines,
+  for (const key of Object.keys(required).sort()) {
+    if (!suiteKeys.has(key)) faults.push(`${key}: Manifest ohne Suite in factory/test/suites.mjs`)
   }
+  return faults
 }
 
 /**
  * Eine fehlende Umgebung ist nur dann ein Skip, wenn sie keine Testaussage
  * verhindert. Fuer UI-Suiten ist ein fehlender Browser ein roter Fehler: ein
  * Test, der springt, weil Chromium fehlt, verschweigt die Wahrheit. Deshalb
- * traegt `chromium` kein Skip-Recht — die Suite wird rot und nennt den Grund.
+ * traegt `chromium` kein Skip-Recht — die Suite wird als Fehler benannt.
  *
  * Rueckgabe `null` heisst: starten. `{hard: false}` heisst: Skip mit Sonde.
  * `{hard: true}` heisst: Fehler, kein Skip.
@@ -118,21 +98,20 @@ export function describeSkips(skips = []) {
 
 export function decideGate({
   failed,
-  ranDocker,
   skipCount = 0,
   notRun = 0,
+  missing = [],
+  missingNames = [],
   skips = [],
   notRuns = [],
-  hardShortfalls = [],
   hardExit = [],
-  expectedMisses = [],
   budgetBreaches = [],
 }) {
   if (failed) {
-    const names = [...new Set([...hardShortfalls, ...hardExit, ...expectedMisses, ...budgetBreaches])]
+    const names = [...new Set([...missing, ...hardExit, ...budgetBreaches])]
     return { failed: true, complete: false, line: `GATE    fail: ${names.join(', ') || 'siehe FAIL-Zeilen oben'}` }
   }
-  // Kein Fehler, aber auch keine Messung: ein Skip oder ein abgebrochener Teil.
+  // Kein Fehler, aber auch keine Messung: ein Skip oder ein fehlender Fall.
   if (skipCount > 0 || notRun > 0) {
     const parts = []
     if (skipCount > 0) parts.push(`skip=${skipCount} (${describeSkips(skips)})`)
@@ -141,12 +120,10 @@ export function decideGate({
         .filter((entry) => entry.reason)
         .map((entry) => `${entry.key}: ${entry.reason}`)
         .join('; ')
-      parts.push(`not_run=${notRun}${reasons ? ` (${reasons})` : ''}`)
+      const names = missingNames.length ? `: ${missingNames.slice(0, 8).join(', ')}${missingNames.length > 8 ? ` … +${missingNames.length - 8}` : ''}` : ''
+      parts.push(`not_run=${notRun}${names}${reasons ? ` (${reasons})` : ''}`)
     }
     return { failed: true, complete: false, line: `GATE    incomplete: ${parts.join(', ')}` }
   }
-  // `ranDocker` ist in dieser Entscheidung nur noch Information: ohne Docker
-  // laeuft ein eigener Block, der als `SKIP` in der Zusammenfassung steht.
-  void ranDocker
   return { failed: false, complete: true, line: null }
 }

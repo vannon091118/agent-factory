@@ -91,13 +91,11 @@ Aussage dort traegt eine Datei-/Zeilenreferenz, unbelegte Bereiche sind
 explizit als solche markiert. Die Modulliste oben ist die Kurzfassung, nicht die
 Wahrheit.
 
-Damit sie nicht verrottet, misst `npm run test:docs`
-(`factory/test/docs-architektur.mjs`) Modulzahl, UI-Module, Zahl der Einstiege,
-Zyklusfreiheit, jede `N Zeilen`-Angabe (Einstiegstabelle, Prosa,
-Release-Zeile) und jeden Zeilenanker gegen den Baum und wird bei Abweichung
-rot. Der Check ist
-eigenständig und hängt bewusst nicht im Gate: die `EXPECTED`-Zahlen in
-`test/verify.mjs` bleiben unverändert.
+Damit sie nicht verrottet, prüft `npm run test:docs`
+(`factory/test/docs-architektur.mjs`), dass jeder genannte Pfad existiert,
+jeder `pfad:zeile`-Anker auflöst, die Fassade `orchestrator.mjs` keinen Körper
+hat und hier kein zweiter Messstand steht. Modul-, Zeilen- und Prüfzahlen
+prüft das Gate nicht mehr: sie wurden entfernt, nicht nachgezogen.
 
 Der Prompt-Umbau hat einen eigenen Nachweis: `npm run test:prompt-plan`
 (`factory/test/prompt-plan.mjs`) prüft, dass der Systemprompt ohne gesetztes
@@ -454,7 +452,7 @@ nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
 eine Stopwatch. Die Lane steht im Trace (`intake.lane`), nicht als Spalte in
 `jobs` — nachträglich nach Lane auswerten lässt sich also noch nicht.
 
-Belege: `npm run test:intake` (`EXPECTED.intake` = 96 Prüfungen: Leiter inklusive Imperativ/Nomen
+Belege: `npm run test:intake` (Leiter inklusive Imperativ/Nomen
 und starkem/schwachem Wort, Grenze 600/601, Badge/Submit-Parität, Verzweigung,
 Session-Aufräumen, Preview, Quick-Job ohne `missionId`, Mission, Direktantwort
 gegen den lokalen Provider-Stub).
@@ -759,32 +757,36 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` ist das **Push-Gate**. `verify.mjs` fährt aus der Tabelle
-`factory/test/suites.mjs` zuerst die Suiten mit `gate: true` — Domain, Gewichte,
-Patch-Engine, Graph, Contract-Gate und der `run-all`-Selbsttest — in einem
-begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische
-Reihenfolge, Env `FACTORY_TEST_JOBS`). Unter Windows sind es Default 2, weil
-vier gleichzeitige Node-Kinder dort unter Last mit `STATUS_DLL_INIT_FAILED`
-(0xC0000142) abbrechen können, bevor Testcode läuft; ein solcher leerer
-Prozessstart bekommt genau einen zweiten Versuch, ein roter Test oder Timeout
-nie. Jeder Pool-Teil und der Pool selbst
-haben 60 s (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`); ein Riss ist ein
-namentlicher FAIL (`GATE fail: testzeit`), kein stilles Kürzen und kein größerer
-Timeout per Aufruf. Was nicht ins Gate gehört, wird im `SUMMARY` als `skip`
-genannt, nicht als 0 verkauft. Danach laufen die als `separated` markierten
-Kerntests — `mission` (30), `releaseLocal` (21), `progression` (27),
-`delegation` (39, seit 13.12.2026: im Pool reichte die Zeitgrenze auf einem
-langsamen Host nicht) — seriell und ohne Wanduhr; ihre Ergebnisse zählen in
-dasselbe Gate.
-`npm run test:separated` fährt genau diesen Block allein. Ein abgebrochener
-Lauf hinterlässt eine Marke im System-Temp; der nächste Lauf nennt ihn, statt
-bei null anzufangen.
+`npm test` ist die **Standardlinie**. `verify.mjs` fährt aus der Tabelle
+`factory/test/suites.mjs` die Suiten mit `fast: true` in einem begrenzten
+Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
+`FACTORY_TEST_JOBS`). Unter Windows sind es Default 2, weil vier gleichzeitige
+Node-Kinder dort unter Last mit `STATUS_DLL_INIT_FAILED` (0xC0000142)
+abbrechen können, bevor Testcode läuft; ein solcher leerer Prozessstart
+bekommt genau einen zweiten Versuch, ein roter Test oder Timeout nie.
+`fast` ist eine gemessene Grenze (`FAST_LIMIT_MS`), kein Gefühl: was in der
+Standardlinie steht, blieb auf dieser Maschine unter sechs Sekunden. Das
+Zeitfenster je Teil und für den Pool kommt aus derselben Messung
+(`budgets.mjs`, 2x `estMs`); ein Riss ist ein namentlicher FAIL
+(`GATE fail: testzeit`), kein stilles Kürzen. Was nicht in die Linie gehört,
+wird im `SUMMARY` als `skip` genannt, nicht als 0 verkauft.
+
+Pflicht ist die Menge der Namen in `factory/test/checks.mjs`: ein fehlender
+Pflichtfall ist rot und steht mit Namen in der Zeile, ein neuer Fall ist eine
+Warnung. Eine Summe konnte den Tausch zweier Fälle nicht sehen.
+
+Die Kerntests (`mission`, `releaseLocal`, `progression`, `delegation`) laufen
+nicht mehr bei jedem Push: der alte Gesamtlauf mit 53 Suiten und separiertem
+Block brauchte gemessen 678,9 s. Sie laufen im Tiefenlauf mit;
+`npm run test:separated` fährt sie allein. Kein Test ist entfallen. Ein
+abgebrochener Lauf hinterlässt eine Marke im System-Temp; der nächste Lauf
+nennt ihn, statt bei null anzufangen.
 
 Alles andere ist die ausdrücklich manuelle Tiefenabnahme `npm run test:deep`
 (`verify.mjs --deep`): Modell-Pool inkl. Drawer-Code, die neun Rotationsfälle,
 Release-/Auth-/Session-/Delegationsstrecken, `hooks`, Missions-/Idle-Suiten,
-`job-input` und der Rotations-State-Selbsttest. Sie dauert Minuten und ist
-genau deshalb kein Gate.
+`job-input`, die Browser-Suiten und der Rotations-State-Selbsttest. Sie dauert
+Minuten und ist genau deshalb nicht die Linie für jeden Push.
 
 Der Browser-E2E-Lauf ist **kein** Teil der Tiefenabnahme: er schreibt seine
 eigene Zusammenfassung, fährt einen ganzen Arbeitsfluss gegen den echten Daemon
@@ -800,11 +802,9 @@ beide Port 7814). Der Volllauf-Messstand steht im
 [Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
 [`metrics.json`](../docs/audits/testkette/metrics.json).
 
-<!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
-<!-- testnumbers:end --> Nur der separierte
+ Nur der separierte
 Block, die Tiefenabnahme, die Containerabnahme und der Gewichts-Benchmark
-dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit
+dürfen länger als ihr gemessenes Zeitfenster laufen. Die Docker-Fälle laufen nur mit
 `--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)
 als serieller Block. Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun

@@ -23,17 +23,17 @@ const ok = (name, condition, detail = '') => {
 }
 
 // --- 1. Grenze kommt aus der Messung ---------------------------------------
-ok('budget.from_measured', suiteBudget(20000) === 60000, `${suiteBudget(20000)} ms`)
-// Unter Last braucht dieselbe Suite gut das Doppelte. 2x war die Grenze, die
-// bei 264 s Gate-Zeit und 30-s-Suiten gerissen ist.
-ok('budget.reserve_for_load', suiteBudget(9000) >= 60000, `${suiteBudget(9000)} ms`)
+ok('budget.from_measured', suiteBudget(20000) === 40000, `${suiteBudget(20000)} ms`)
+// Unter Last braucht dieselbe Suite das Doppelte; das ist der Faktor, nicht
+// eine dritte Schaetzung.
+ok('budget.reserve_for_load', suiteBudget(20000) >= 40000, `${suiteBudget(20000)} ms`)
 ok('budget.floor_for_fast', suiteBudget(500) === BUDGET_FLOOR_MS, `${suiteBudget(500)} ms`)
 // Der Fall, den niemand plant: noch nie gemessen. Kein Limit von 0.
 ok('budget.unmeasured_gets_default', suiteBudget(0) === BUDGET_UNMEASURED_MS && suiteBudget(undefined) === BUDGET_UNMEASURED_MS)
 ok('budget.caps_runaway', suiteBudget(900000) === BUDGET_MAX_MS, `${suiteBudget(900000)} ms`)
-ok('budget.note_names_source', budgetNote(69000) === `${suiteBudget(69000)} ms (3x 69000 ms)`, budgetNote(69000))
+ok('budget.note_names_source', budgetNote(69000) === `${suiteBudget(69000)} ms (2x 69000 ms)`, budgetNote(69000))
 // Der Deckel greift bei langen Suiten: dann nennt die Zeile den Deckel und
-// nicht "3x", sonst behauptet sie ein Limit von 627 s, das nie gilt.
+// nicht "2x", sonst behauptet sie ein Limit, das nie gilt.
 ok('budget.note_names_ceiling', budgetNote(209000).includes(`Deckel ${BUDGET_MAX_MS} ms`), budgetNote(209000))
 
 // --- 2. Gesamtbudget waechst mit der Messung --------------------------------
@@ -103,10 +103,10 @@ ok('load.timeout_is_load_only_with_foreign', timeoutIsLoad(2) === true && timeou
 // Bereich oder sie stehen als Vollauf-Suite in `FULL_RUN_ONLY`. Vorher pruefte
 // nur das Gate, und eine neue Gate-Suite ohne Bereich war ein Zufallsfund.
 const mapped = new Set(Object.values(AREAS).flatMap((area) => area.suites))
-const unmappedGate = NATIVE_SUITES.filter((suite) => suite.gate && !mapped.has(suite.key)).map((suite) => suite.key)
-ok('scope.every_gate_suite_mapped', unmappedGate.length === 0, unmappedGate.join(',') || `${NATIVE_SUITES.filter((suite) => suite.gate).length} Gate-Suiten zugeordnet`)
+const unmappedGate = NATIVE_SUITES.filter((suite) => suite.fast && !mapped.has(suite.key)).map((suite) => suite.key)
+ok('scope.every_fast_suite_mapped', unmappedGate.length === 0, unmappedGate.join(',') || `${NATIVE_SUITES.filter((suite) => suite.fast).length} Fast-Suiten zugeordnet`)
 const unmappedAll = NATIVE_SUITES
-  .filter((suite) => !suite.gate && !mapped.has(suite.key) && !FULL_RUN_ONLY.includes(suite.key))
+  .filter((suite) => !suite.fast && !mapped.has(suite.key) && !FULL_RUN_ONLY.includes(suite.key))
   .map((suite) => suite.key)
 ok('scope.every_suite_mapped_or_full_run', unmappedAll.length === 0, unmappedAll.join(',') || `${NATIVE_SUITES.length - FULL_RUN_ONLY.length} Suiten zugeordnet, ${FULL_RUN_ONLY.length} als Vollauf markiert`)
 // Und keine Suite im Plan ist unbekannt (Tippfehler in der Tabelle).

@@ -3,12 +3,12 @@
 // Kennzahlen. Kein Commit-Hash, keine PR-Nummer: die Spalte gilt fuer den
 // Zeitpunkt, an dem sie geschrieben wurde, nicht fuer einen Ref.
 //
-// Quellen sind der Baum selbst (Modul-, Zeilen-, Dateizahlen), die
-// Suiten-Registry (`factory/test/suites.mjs`), der letzte Messstand
-// (`docs/audits/testkette/metrics.json`) und `package.json`. Die Zaehlregeln
-// sind absichtlich dieselben wie in `factory/test/docs-architektur.mjs`
-// (Modulzahl, UI-Module, Einstiege, Zeilen): sonst haette das Repo eine dritte
-// Wahrheit.
+// Quelle ist der letzte Messstand (`docs/audits/testkette/metrics.json`) und
+// `package.json`. Seit 13.12.2026 stehen hier nur noch gemessene Fakten eines
+// Laufs: Datum, Commit, Dauer, PASS, FAIL, fehlende Pflichtfaelle. Modul-,
+// Zeilen-, Registry- und Pruefzahlen je Suite sind entfallen — sie wurden
+// gepflegt, ohne eine Aussage zu tragen. Welche Faelle eine Suite hat, steht
+// in `factory/test/checks.mjs`, nicht als `suite_skills: 49` in einer CSV.
 //
 // Zwei Betriebsarten:
 //   node factory/metrics/sync.mjs            Sync + neue Spalte (manuell)
@@ -22,8 +22,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { measureRegistry } from '../test/runner-gate.mjs'
+import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -44,26 +43,6 @@ const read = (rel) => fs.readFileSync(abs(rel), 'utf8')
 const say = (message) => { if (!QUIET) console.log(message) }
 const warn = (message) => console.error(message)
 
-// Zeilen wie im Editor: ein abschliessender Umbruch macht keine Zeile. Genau
-// diese Zahl steht in der ARCHITEKTUR und in der Release-Tabelle.
-function lineCount(rel) {
-  const source = read(rel)
-  const parts = source.split('\n').length
-  return source.endsWith('\n') ? parts - 1 : parts
-}
-
-function walk(rel, matches, out = []) {
-  if (!exists(rel)) return out
-  const entries = fs.readdirSync(abs(rel), { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-  for (const entry of entries) {
-    const next = `${rel}/${entry.name}`
-    if (entry.isDirectory()) walk(next, matches, out)
-    else if (matches(entry.name)) out.push(next)
-  }
-  return out
-}
-
 function collect() {
   const metrics = new Map()
   const set = (key, value) => {
@@ -72,91 +51,32 @@ function collect() {
     metrics.set(key, String(typeof value === 'number' ? Math.round(value) : value))
   }
 
-  // --- Struktur -----------------------------------------------------------
-  set('structure_modules_lib', walk('factory/lib', (name) => name.endsWith('.mjs')).length)
-  // Fuer die UI-Module zaehlt nur die oberste Ebene — dieselbe Regel wie im
-  // Doku-Check, dort ebenfalls `readdirSync` ohne Rekursion.
-  set('structure_ui_modules', fs.readdirSync(abs('factory/ui'), { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.js')).length)
-  set('structure_entries', fs.readdirSync(abs('factory'), { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.mjs')).length)
-  set('structure_web_files', walk('factory/web', () => true).length)
-  set('structure_route_modules', walk('factory/server/routes', (name) => name.endsWith('.mjs')).length)
-  set('structure_test_modules', walk('factory/test', (name) => name.endsWith('.mjs')).length)
-  set('structure_docs_md', walk('docs', (name) => name.endsWith('.md')).length)
-
-  // --- Groessen, die in der Doku als Zahl stehen --------------------------
-  const sizes = {
-    loc_orchestrator: 'factory/lib/orchestrator.mjs',
-    loc_release_service: 'factory/lib/release-service.mjs',
-    loc_release_background: 'factory/lib/release/background.mjs',
-    loc_release_common: 'factory/lib/release/common.mjs',
-    loc_release_git: 'factory/lib/release/git.mjs',
-    loc_release_markers: 'factory/lib/release/markers.mjs',
-    loc_release_store: 'factory/lib/release/store.mjs',
-    loc_schema: 'factory/lib/db/schema.mjs',
-    loc_migrate: 'factory/lib/db/migrate.mjs',
-    loc_llm: 'factory/lib/llm.mjs',
-    loc_factory_tool: 'factory/lib/factory-tool.mjs',
-    loc_server_entry: 'factory/server.mjs',
-    loc_ui_store: 'factory/ui/store.js',
-  }
-  for (const [key, rel] of Object.entries(sizes)) if (exists(rel)) set(key, lineCount(rel))
-  if (exists('factory/ui-dist/l4-app.js')) set('bytes_ui_bundle', fs.statSync(abs('factory/ui-dist/l4-app.js')).size)
-
-  // --- Suiten-Registry ----------------------------------------------------
-  // Direkt aus der Registry, nicht aus dem Doku-Text. Die Differenz zwischen
-  // Floor und Ist ist Absicht: sie ist die Zahl, die man beim Integrieren sehen
-  // will, wenn eine Suite verschwindet.
-  // Eine Formel, zwei Leser: hier wird nichts nachgezaehlt. `measureRegistry`
-  // ist dieselbe Ableitung, die `verify.mjs` prueft und `registry:record`
-  // schreibt. Vorher standen hier 112 (alle Tiefen-Suiten) gegen 86 (Nicht-Gate
-  // + Rotation + 1) — zwei Einheiten fuer eine Frage.
-  return import(pathToFileURL(abs('factory/test/suites.mjs')).href).then((suites) => {
-    const expected = suites.EXPECTED || {}
-    const gateSuites = suites.selectSuites ? suites.selectSuites({ deep: false }) : []
-    const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0)
-    set('registry_gate_floor', suites.REGISTRY_MIN?.gate)
-    set('registry_gate_actual', gateSuites.length)
-    set('registry_deep_floor', suites.REGISTRY_MIN?.deep)
-    const registry = measureRegistry({ EXPECTED: expected, NATIVE_SUITES: suites.NATIVE_SUITES, ROTATION_CASES: suites.ROTATION_CASES })
-    set('registry_deep_actual', registry.deep)
-    set('registry_native_sum', suites.REGISTRY_MIN?.nativeSum)
-    set('registry_expected_keys', Object.keys(expected).length)
-    set('registry_expected_checks', sum(Object.values(expected)))
-    set('registry_gate_checks', sum(gateSuites.map((suite) => suite.expected)))
-    set('registry_self_checks', sum(Object.values(suites.SELF_EXPECTED || {})))
-    set('registry_rotation_cases', (suites.ROTATION_CASES || []).length)
-    for (const [key, value] of Object.entries(expected)) set(`suite_${key.toLowerCase()}`, value)
-
-    // --- Letzter Messstand (Quelle: metrics.json) -------------------------
-    if (exists('docs/audits/testkette/metrics.json')) {
-      try {
-        const m = JSON.parse(read('docs/audits/testkette/metrics.json'))
-        // Der Messstand ist nicht "jetzt": das Datum steht als eigene Zeile,
-        // damit eine Spalte nicht so tut, als waere sie neu gemessen worden.
-        set('testrun_measured_at', m.measuredAt)
-        set('testrun_wall_ms', m.wallMs)
-        set('testrun_pass', m.pass)
-        set('testrun_fail', m.fail)
-        set('testrun_not_run', m.notRun)
-        set('testrun_native_expected', m.nativeExpected)
-        set('testrun_baseline_ms', m.baselineMs)
-        if (m.baselineMs > 0 && m.wallMs > 0) set('testrun_speedup_x100', (m.baselineMs / m.wallMs) * 100)
-        const [rotationPass, rotationTotal] = String(m.rotation || '').split('/').map(Number)
-        set('testrun_rotation_pass', rotationPass)
-        set('testrun_rotation_total', rotationTotal)
-      } catch (error) {
-        warn(`metrics: metrics.json unlesbar (${error.message})`)
-      }
+  // --- Letzter Messstand (Quelle: metrics.json) ---------------------------
+  if (exists('docs/audits/testkette/metrics.json')) {
+    try {
+      const m = JSON.parse(read('docs/audits/testkette/metrics.json'))
+      // Der Messstand ist nicht "jetzt": das Datum steht als eigene Zeile,
+      // damit eine Spalte nicht so tut, als waere sie neu gemessen worden.
+      set('testrun_measured_at', m.measuredAt)
+      set('testrun_commit', m.commit)
+      set('testrun_wall_ms', m.wallMs)
+      set('testrun_pass', m.pass)
+      set('testrun_fail', m.fail)
+      set('testrun_missing', m.missing)
+      const [rotationPass, rotationTotal] = String(m.rotation || '').split('/').map(Number)
+      set('testrun_rotation_pass', rotationPass)
+      set('testrun_rotation_total', rotationTotal)
+    } catch (error) {
+      warn(`metrics: metrics.json unlesbar (${error.message})`)
     }
+  }
 
-    // --- Paket --------------------------------------------------------------
-    const pkg = JSON.parse(read('package.json'))
-    set('pkg_scripts', Object.keys(pkg.scripts || {}).length)
-    set('pkg_test_scripts', Object.keys(pkg.scripts || {}).filter((key) => key.startsWith('test')).length)
-    return metrics
-  })
+  // --- Paket --------------------------------------------------------------
+  // Nur die Version: sie ist der Anker, an dem der Messstand haengt. Zahlen
+  // wie `pkg_scripts` waren eine Zaehlung ohne Aussage.
+  const pkg = JSON.parse(read('package.json'))
+  set('pkg_version', pkg.version)
+  return metrics
 }
 
 // --- Fortschreiben, nicht neu schreiben -----------------------------------
@@ -353,7 +273,7 @@ async function main() {
     return
   }
 
-  const metrics = await collect()
+  const metrics = collect()
   const column = stamp()
 
   if (conflicted) {

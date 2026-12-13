@@ -246,6 +246,12 @@ try {
   ok('skills.safe_parse_fallback_param',
     safeParseBase('kein json', null) === null && safeParseBase('{"a":1}', null)?.a === 1,
     String(safeParseBase('kein json', null)))
+  // Gueltiges JSON, das kein Objekt ist (Zahl, String, `null`), ist kein
+  // Ergebnis: es faellt auf den Fallback zurueck, nicht auf eine Ersatzform.
+  // Genau dort stand einmal `{}` statt `fallback`.
+  ok('skills.safe_parse_guard_returns_fallback',
+    safeParseBase('123', null) === null && safeParseBase('null', null) === null && Array.isArray(safeParseBase('[1]', null)),
+    `123 -> ${JSON.stringify(safeParseBase('123', null))}`)
 } finally {
   // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}

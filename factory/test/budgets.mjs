@@ -11,20 +11,22 @@
 // `suites.mjs` ist ein Startwert vom 06.12. und unterschaetzt den Lauf.
 import fs from 'node:fs'
 
-// Faktor 3: der Messwert ist auf freier Maschine entstanden. Unter zwei
-// fremden Gate-Laeufen braucht dieselbe Suite gut das Doppelte; mit 2x war die
-// Grenze selbst eine Wette. Ein Timeout heisst weiterhin "falsch bemessen".
-export const BUDGET_FACTOR = 3
-// Untergrenze: Prozessstart, Daemon, DB-Init kosten auf Windows Sekunden. Ein
-// Limit von 4 s fuer eine 2-s-Suite waere eine Wette auf den Prozessstart.
-export const BUDGET_FLOOR_MS = 60000
+// Faktor 2: der Messwert ist die gemessene Wandzeit derselben Maschine. Das
+// Doppelte deckt Lastspitzen; ein 3-facher Aufschlag war keine Reserve, sondern
+// drei Schaetzungen uebereinander. Ein Timeout heisst "falsch bemessen".
+export const BUDGET_FACTOR = 2
+// Untergrenze: Prozessstart und DB-Init kosten auf Windows Sekunden. Ein Limit
+// von 4 s fuer eine 2-s-Suite waere eine Wette auf den Prozessstart.
+export const BUDGET_FLOOR_MS = 30000
 // Nie gemessen: 120 s. Gross genug fuer eine echte Suite unter Last, klein
 // genug, dass ein Haenger nicht den halben Lauf frisst.
 export const BUDGET_UNMEASURED_MS = 120000
 // Obergrenze: eine Suite, die 150 s braucht, ist ein eigener Block, kein Pool.
 export const BUDGET_MAX_MS = 300000
 // Gesamtbudget: mindestens der alte, gemessene Wert, sonst aus der Summe.
-export const TOTAL_MIN_MS = 240000
+// Die Standardlinie ist auf 120 s ausgelegt; 120 s ist damit auch die
+// Untergrenze des Gesamtbudgets, nicht die alte 240-s-Zahl aus dem 53-Suiten-Gate.
+export const TOTAL_MIN_MS = 120000
 export const TOTAL_FACTOR = 2
 // Unbekannte Teile zaehlen in die Summe mit einem mittleren Startwert, nicht
 // mit 0: eine Summe aus Nullen behauptet, unbekannte Teile seien kostenlos.

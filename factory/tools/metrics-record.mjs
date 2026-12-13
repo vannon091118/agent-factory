@@ -13,7 +13,7 @@
 //
 // Aufruf: `npm run metrics:record`. Exit-Code ist der des Laufs.
 
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,7 +53,10 @@ const wallMs = measured.wallMs
 
 // Auch ein roter Lauf wird festgehalten: die Zeitmarke nennt dann einen
 // Fehllauf. `docs:metrics` prueft GATE und schreibt nur einen gruenen Stand.
-fs.writeFileSync(abs(TIME), `# Datum: ${stamp}\nwall_ms=${wallMs}\n`)
+// Der Commit gehoert zur Messung: die Doku nennt "letzter voller Lauf" mit
+// Datum und Hash, sonst ist die Zahl an keinen Baum gebunden.
+const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
+fs.writeFileSync(abs(TIME), `# Datum: ${stamp}\n# Commit: ${commit}\nwall_ms=${wallMs}\n`)
 
 const logText = fs.existsSync(abs(LOG)) ? fs.readFileSync(abs(LOG), 'utf8') : ''
 const status = parseRunStatus(logText)
@@ -108,12 +111,12 @@ if (measured.code !== 0) {
   process.exit(measured.code)
 }
 
+// Ein Messblock, eine Quelle. `doc-numbers.mjs` ist entfallen: es schrieb
+// dieselben Zahlen in CHANGELOG und README — zwei Wahrheiten fuer einen Lauf.
 const metrics = await run(['factory/test/docs-metrics.mjs', '--from-log'])
 if (metrics.code !== 0) process.exit(metrics.code)
-const numbers = await run(['factory/metrics/doc-numbers.mjs', '--write'])
-if (numbers.code !== 0) process.exit(numbers.code)
 
 // Ein alter Bericht von heute wuerde sonst neben einer gueltigen Messung
 // stehenbleiben und wie ein aktueller Befund aussehen.
 if (fs.existsSync(abs(REPORT))) fs.rmSync(abs(REPORT))
-console.log(`[metrics:record] Quelle ${LOG} (${wallMs} ms) -> docs/audits/testkette/metrics.json und Doku-Zahlen.`)
+console.log(`[metrics:record] Quelle ${LOG} (${wallMs} ms) -> docs/audits/testkette/metrics.json und Messblock.`)

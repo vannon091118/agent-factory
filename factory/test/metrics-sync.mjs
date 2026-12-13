@@ -63,10 +63,15 @@ try {
   const afterFirst = readFile()
   ok('sync.erstlauf_exit', first.status === 0, `Exit ${first.status}`)
   ok('sync.erstlauf_kopf', headerOf(afterFirst) === 'metric,2026-12-12T09:00Z', headerOf(afterFirst))
-  ok('sync.erstlauf_zeilen', bodyRows(afterFirst).length >= 30, `${bodyRows(afterFirst).length} Kennzahlen`)
-  ok('sync.erstlauf_werte', cell(afterFirst, 'registry_native_sum', '2026-12-12T09:00Z') !== undefined &&
-    cell(afterFirst, 'pkg_scripts', '2026-12-12T09:00Z') !== undefined,
-    `registry_native_sum=${cell(afterFirst, 'registry_native_sum', '2026-12-12T09:00Z')}`)
+  // Die CSV fuehrt nur noch gemessene Fakten eines Laufs (Datum, Commit, Dauer,
+  // PASS, FAIL, fehlende Faelle) und die Paketversion. Eine Zeile wie
+  // `suite_skills` war ein Sollwert, kein Messwert.
+  ok('sync.erstlauf_zeilen', bodyRows(afterFirst).length >= 4, `${bodyRows(afterFirst).length} Kennzahlen`)
+  ok('sync.erstlauf_werte', cell(afterFirst, 'testrun_pass', '2026-12-12T09:00Z') !== undefined &&
+    cell(afterFirst, 'pkg_version', '2026-12-12T09:00Z') !== undefined,
+    `testrun_pass=${cell(afterFirst, 'testrun_pass', '2026-12-12T09:00Z')} pkg_version=${cell(afterFirst, 'pkg_version', '2026-12-12T09:00Z')}`)
+  ok('sync.kein_sollwert', !keysOf(afterFirst).some((key) => /^suite_|^registry_native_sum$|testrun_native_expected/.test(key)),
+    'keine Sollzahl-Zeile in der CSV')
 
   // --- 2. Fremder Lauf: eigene Spalte, unbekannte Kennzahl ------------------
   const foreign = ['metric,2026-12-12T09:00Z,2026-12-12T09:01Z']
@@ -96,14 +101,14 @@ try {
     'alle Werte des fremden Laufs unveraendert')
   const lostRows = keysOf(beforeForeign).filter((key) => !keysOf(afterSecond).includes(key))
   ok('sync.anhaengen_keine_zeile_verloren', lostRows.length === 0, lostRows.length ? lostRows.join(', ') : 'keine')
-  ok('sync.anhaengen_neue_spalte_gefuellt', cell(afterSecond, 'pkg_scripts', '2026-12-12T09:02Z') === cell(afterFirst, 'pkg_scripts', '2026-12-12T09:00Z'),
-    `pkg_scripts=${cell(afterSecond, 'pkg_scripts', '2026-12-12T09:02Z')}`)
+  ok('sync.anhaengen_neue_spalte_gefuellt', cell(afterSecond, 'pkg_version', '2026-12-12T09:02Z') === cell(afterFirst, 'pkg_version', '2026-12-12T09:00Z'),
+    `pkg_version=${cell(afterSecond, 'pkg_version', '2026-12-12T09:02Z')}`)
 
   // --- 4. Dieselbe Minute: auffrischen, nicht anhaengen --------------------
   // Ein falscher Wert in der letzten Spalte, so wie ihn ein alter Lauf
   // hinterlassen wuerde. Der naechste Lauf muss ihn ersetzen, nicht duplizieren.
   const patched = afterSecond.split('\n').map((line) => {
-    if (!line.startsWith('pkg_scripts,')) return line
+    if (!line.startsWith('pkg_version,')) return line
     const cells = line.split(',')
     cells[cells.length - 1] = '1'
     return cells.join(',')
@@ -115,9 +120,9 @@ try {
   ok('sync.auffrischen_keine_neue_spalte', columnsOf(afterThird).length === 3, `${columnsOf(afterThird).length} Spalten`)
   // Gegen den echten Wert aus dem Erstlauf, nicht gegen "nicht 1": eine
   // fehlende Zelle waere sonst auch "korrigiert".
-  const want = cell(afterFirst, 'pkg_scripts', '2026-12-12T09:00Z')
-  ok('sync.auffrischen_wert_korrigiert', cell(afterThird, 'pkg_scripts', '2026-12-12T09:02Z') === want,
-    `pkg_scripts=${cell(afterThird, 'pkg_scripts', '2026-12-12T09:02Z')} (Soll ${want})`)
+  const want = cell(afterFirst, 'pkg_version', '2026-12-12T09:00Z')
+  ok('sync.auffrischen_wert_korrigiert', cell(afterThird, 'pkg_version', '2026-12-12T09:02Z') === want,
+    `pkg_version=${cell(afterThird, 'pkg_version', '2026-12-12T09:02Z')} (Soll ${want})`)
   ok('sync.auffrischen_kopfzeile', afterThird.split(/\r?\n/).filter((line) => line.startsWith('metric,')).length === 1,
     'genau eine Kopfzeile')
 
@@ -128,7 +133,7 @@ try {
   ok('sync.unveraendert_meldung', /unveraendert/i.test(again.out), again.out.trim().split('\n').pop() || 'keine Meldung')
 
   // --- 6. Nicht fortschreibbar: stehen lassen und sagen -------------------
-  const broken = 'metric,2026-12-12T09:00Z\npkg_scripts,1,2,3\n'
+  const broken = 'metric,2026-12-12T09:00Z\npkg_version,1,2,3\n'
   writeFile(broken)
   const refusal = run('2026-12-12T09:03Z')
   ok('sync.kaputt_bytes_gleich', readFile() === broken, 'Datei byte-gleich geblieben')

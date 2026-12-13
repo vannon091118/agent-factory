@@ -81,6 +81,14 @@ for (const file of files) {
 
 ok('catch.scan', files.length > 100 && found.length > 100,
   `${files.length} Dateien, ${found.length} leere Catches`)
+
+// Der Defekt, der den Scan still machte: ein kaputter Walk findet keine Datei,
+// und "0 ohne Grund" ist dann gruen. Die vier Laufzeitordner muessen vertreten
+// sein; fehlt einer, ist der Scan blind, nicht die Welt sauber.
+const runtimeDirs = ['factory/lib/', 'factory/server/', 'factory/ui/', 'factory/web/']
+const blind = runtimeDirs.filter((dir) => !files.some((file) => file.split(path.sep).join('/').includes(dir)))
+ok('catch.coverage', blind.length === 0,
+  blind.length ? `Scan blind fuer: ${blind.join(', ')}` : `Scan deckt ${runtimeDirs.length} Laufzeitordner` )
 ok('catch.explained', unexplained.length === 0,
   unexplained.length
     ? `${unexplained.length} ohne Grund: ${unexplained.slice(0, 12).map((entry) => `${entry.rel}:${entry.line}`).join(', ')}${unexplained.length > 12 ? ` … +${unexplained.length - 12}` : ''}`

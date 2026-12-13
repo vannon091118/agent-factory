@@ -12,7 +12,7 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
 | Dokument | Wahrheit | Wann ändern | Gate |
 |---|---|---|---|
 | [`0-REVIEW-VECTOR-MATRIX.md`](../0-REVIEW-VECTOR-MATRIX.md) | Bewertungsmodell für jedes unabhängige Review: Analyse-Gate, Vektoren, Evidenz, Priorität | nur wenn sich die Bewertungsregel ändert | keins (Regelwerk, kein Messartefakt) |
-| [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ, keine Zahlen) |
+| [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ; nennt es ein Testergebnis, muss die Zahl zum Messstand passen) |
 | [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
 | [`docs/DEFINITIONEN.md`](DEFINITIONEN.md) | Gate, Probe, Beweis, belegt, UNVERIFIED, behoben, entschieden, Eigentümer, akzeptiert, Release-Score | bei jeder Begriffsänderung | kein eigenes Gate; `docs-kanon.mjs` prüft die verlinkten Pflichtdokumente |
 | [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |
@@ -20,9 +20,10 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
 | [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`) |
 | [`CHANGELOG.md`](../CHANGELOG.md) | abgeschlossene Arbeit je Version | je Version | `docs-kanon.mjs` (Cut, Version, Reihenfolge) |
 | [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md) | Changelog-Überlauf, persistent | beim Cut bei 300 Zeilen | `docs-kanon.mjs` (existiert, verlinkt) |
-| [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
+| [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Pfade, Anker, Fassade, kein zweiter Messstand) |
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
-| [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
+| [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | der letzte Messstand, datiert: Datum, Commit, Dauer, PASS, FAIL, fehlende Pflichtfälle | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
+| [`docs/audits/testkette/runner-messung.md`](audits/testkette/runner-messung.md) | **der eine** Messblock: Datum, Commit, Dauer, PASS/FAIL/fehlend, Rotation | nach einem vollständigen Lauf (`npm run metrics:record`) | `docs-metrics.mjs --check` (Quelle, Block, Frische) |
 | [`docs/archiv/**`](archiv/README.md) | verdichtete Phasen-Audits: Beleg mit Datum, keine Pflichtwahrheit | beim Schnitt, wenn ein Audit abgeschlossen ist | kein Gate; offene Arbeit gehört nach `todo.md` |
 | `docs/audits/**` | nur noch Messquellen und laufende Audits: `runner-messung.md`, `metrics.json`, `cvar-stichprobe.md`, `governance/2026-12-12.md`, `statik-2026-12-12.md` mit den Rohbelegen unter `statik-teile/`, Pflichtziele aus Verträgen | eingefroren, nur Nachtrag | kein Gate außer den Quellen, die ein Gate liest |
 | [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
@@ -60,7 +61,8 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
    erklärt den Einstieg und beantwortet Fragen; es wird deshalb seltener
    angefasst.
 8. **Keine erfundene Doku.** Ein Abschnitt ohne prüfbaren Bezug ist Prosa. Wo
-   eine Zahl behauptet wird, steht sie in der CSV oder in einem Gate.
+   eine Zahl behauptet wird, muss sie stimmen: Testergebnisse stehen im
+   Messblock, alles andere wird am Baum gemessen, nicht abgeschrieben.
 9. **Ein Audit ist ein Beleg, keine Wahrheit.** Eine Aussage aus
    `docs/audits/**` gilt für den Tag, an dem sie gemessen wurde. Sobald sie in
    Changelog oder `todo.md` steht, ist die Audit-Datei historisch; niemand
@@ -68,7 +70,9 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → READM
    `docs/audits/testkette/metrics.json`, `runner-messung.md` und die beiden
    `merge-verify`-Dateien. Sie bleiben liegen, bis das Gate eine neue Quelle
    bekommt.
-10. **Zahlen haben einen Besitzer.** Testsummen gehören in den Messblock,
-   Struktur- und Größenzahlen in die CSV, Abnahmeschwellen in
-   `factory/test/suites.mjs`. Ein Dokument, das eine dieser Zahlen selbst
-   führt, ist die zweite Wahrheit — und wird auf einen Verweis gekürzt.
+10. **Zahlen haben einen Besitzer.** Ein Testergebnis gehört in den Messblock
+   (`runner-messung.md`), der Lauf selbst in die CSV, die Pflichtfälle in
+   `factory/test/checks.mjs`. Modul-, Zeilen- und Prüfzahlen je Suite haben
+   keinen Besitzer mehr: sie wurden entfernt, nicht gepflegt. Ein Dokument,
+   das eine Zahl selbst führt, führt die zweite Wahrheit — und ein Gate, das
+   nur prüft, dass eine Zahl irgendwo vorkommt, prüft nichts.

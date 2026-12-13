@@ -1,6 +1,6 @@
 // Schreibfreigabe ist Pflicht: ein Editor-Job schreibt nur mit `edit` im Job-
-// Datensatz. Der Test laeuft ausserhalb des Gates (EXPECTED haengt an einer
-// festen Summe) und prueft Guard, Ausfuehrung und die Herkunft der Freigabe.
+// Datensatz. Der Test laeuft ausserhalb der Standardlinie (eigener Daemon) und
+// prueft Guard, Ausfuehrung und die Herkunft der Freigabe.
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
