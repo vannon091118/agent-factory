@@ -6,6 +6,7 @@
 // Cancel, Manager-Wake, Heartbeat und Abschluss jeweils eigene UPDATEs; ein
 // Abbruch konnte einen gerade geclaimten Job ueberschreiben.
 import { get, run } from '../db.mjs'
+import { TERMINAL_STATES } from './hierarchy.mjs'
 
 export const JOB_STATES = new Set([
   'queued', 'running', 'waiting',
@@ -14,9 +15,11 @@ export const JOB_STATES = new Set([
 
 // Ein terminaler Job ist ein Ergebnis. Er wird nicht wiederbelebt; eine
 // Reparatur ist ein neuer Job mit `replaces_job_id`, kein Zustandswechsel.
-export const TERMINAL_JOB_STATES = new Set([
-  'complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired',
-])
+//
+// Dieselbe Menge wie im Ledger und im Release-Pfad: `domain/hierarchy.mjs` ist
+// der Besitzer. Eine eigene Kopie hier war die vierte Fassung desselben Fakts
+// und lief bei der naechsten Zustaendsaenderung auseinander.
+export const TERMINAL_JOB_STATES = TERMINAL_STATES
 
 // Eine Kante, eine Bedeutung. `finish` traegt das Ziel im Patch (complete,
 // failed, blocked, cancelled, complete_with_errors), weil der Abschlusspfad

@@ -46,7 +46,7 @@ function jobSample(job) {
 // Derselbe Nenner wie das Ledger: `queued`/`running` haben nichts geliefert
 // und wuerden jede Rate kuenstlich druecken. Vorher zaehlte der Report sie mit,
 // waehrend die UI-Rate nur terminale Jobs kannte — zwei Zahlen fuer eine Frage.
-const terminalMarks = TERMINAL_STATES.map(() => '?').join(', ')
+const terminalMarks = [...TERMINAL_STATES].map(() => '?').join(', ')
 const jobs = all(
   `SELECT id, role, model, provider, status, exit, error, usage, trimmed, created_at FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT 5000`,
   ...TERMINAL_STATES,

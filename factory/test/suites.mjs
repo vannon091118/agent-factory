@@ -63,7 +63,10 @@ export const EXPECTED = {
   // `authRejected` blockt nicht, `reloadKeys` gibt bewusst frei, eine kaputte
   // Datenbankdatei bricht den Start ab.
   keystoreCorrupt: 7,
-  ledger: 11,
+  // 11 + 3: eine Terminal-Menge (Identitaet ueber Ledger, Release und
+  // Transitions), `cancelled` ist darin, und die Menge enthaelt Zustaende statt
+  // Ausgaenge.
+  ledger: 14,
   contractAdvance: 8,
   // 58 statt 54: Warnungsregel im Baum und am Stufenjob (ein Leser, eine
   // Regel), zwei Faelle fuer `jobSucceeded` (Exit UND Urteil).

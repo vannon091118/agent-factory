@@ -31,6 +31,32 @@ try {
   const { loadScores } = await import('../lib/scoring/ledger.mjs')
   const { rankCandidates, SCOPE_WEIGHTS } = await import('../lib/routing-policy.mjs')
 
+  // --- Eine Terminal-Menge ------------------------------------------------
+  // Vorher vier Listen mit drei Mengen: `hierarchy` (6 Zustaende), `job-ledger`
+  // (7, darunter das nie geschriebene `invalid_contract`), `release/common` (5,
+  // ohne `cancelled`), `transitions` (6). Die Identitaetspruefung macht aus der
+  // Kopie einen Fehler statt aus dem Ergebnis.
+  const { TERMINAL_STATES: ledgerTerminal } = await import('../lib/job-ledger.mjs')
+  const hierarchyModule = await import('../lib/domain/hierarchy.mjs')
+  const releaseCommon = await import('../lib/release/common.mjs')
+  const transitionsModule = await import('../lib/domain/transitions.mjs')
+  ok('ledger.terminal_one_set',
+    ledgerTerminal === hierarchyModule.TERMINAL_STATES &&
+    releaseCommon.TERMINAL === hierarchyModule.TERMINAL_STATES &&
+    transitionsModule.TERMINAL_JOB_STATES === hierarchyModule.TERMINAL_STATES,
+    `ledger=${ledgerTerminal === hierarchyModule.TERMINAL_STATES} release=${releaseCommon.TERMINAL === hierarchyModule.TERMINAL_STATES} transitions=${transitionsModule.TERMINAL_JOB_STATES === hierarchyModule.TERMINAL_STATES}`)
+  // Der belegte Fehler: `cancelled` fehlte in der Release-Menge. Ein
+  // abgebrochener Job galt dort als aktiv, `prepareSessionRelease()` blockte
+  // die Session dauerhaft mit "noch nicht fertig".
+  ok('ledger.terminal_cancelled_is_terminal',
+    hierarchyModule.TERMINAL_STATES.has('cancelled') && releaseCommon.TERMINAL.has('cancelled'))
+  // Die Menge enthaelt Zustaende, nicht Ausgaenge: `running` und `queued` sind
+  // nicht terminal, `complete` ist es.
+  ok('ledger.terminal_states_are_states',
+    hierarchyModule.isTerminalState('running') === false &&
+    hierarchyModule.isTerminalState('queued') === false &&
+    hierarchyModule.isTerminalState('complete') === true)
+
   const at = (seconds) => new Date(Date.UTC(2026, 11, 6, 9, 0, seconds)).toISOString()
   const job = (id, { role = 'orchestrator', provider = 'agnes', model = 'agnes-2.5-flash', state = 'complete', status = 'complete', exit = 0, ms = 2000, tokens = 1000, task = 'Stage planen und delegieren', replaces = null } = {}) => {
     run(

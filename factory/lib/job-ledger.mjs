@@ -4,6 +4,7 @@
 // wenn er intern drei Routen probiert hat.
 import { all } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
+import { TERMINAL_STATES } from './domain/hierarchy.mjs'
 import { blockingFindings } from './domain/contract.mjs'
 
 // Erfolg ist Exit UND Urteil. Forum, Ledger, Risiko und Rollenmodus lasen
@@ -27,8 +28,14 @@ export function jobSucceeded(row = {}) {
 }
 
 // Eine Quelle fuer "entschieden": Report, API-Rate und Ledger muessen dieselbe
-// Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report.
-export const TERMINAL_STATES = Object.freeze(['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired'])
+// Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report. Die Menge
+// steht in `domain/hierarchy.mjs`; hier wird sie re-exportiert, damit
+// `report-weights.mjs` und `routing/metrics.mjs` ihren Import behalten.
+//
+// Achtung beim Lesen: ein `Set` hat kein `.map`. Wo eine SQL-Platzhalterliste
+// gebraucht wird, steht `[...TERMINAL_STATES]` — vorher war es ein Array mit
+// sieben Eintraegen, darunter das nie geschriebene `invalid_contract`.
+export { TERMINAL_STATES }
 const TERMINAL = TERMINAL_STATES
 
 const round = (value) => Number(Number(value).toFixed(4))
@@ -73,7 +80,7 @@ export function jobOutcomeFromRow(row = {}) {
 }
 
 export function jobOutcomes({ provider = '', model = '', scope = '' } = {}) {
-  const marks = TERMINAL.map(() => '?').join(', ')
+  const marks = [...TERMINAL].map(() => '?').join(', ')
   const rows = all(
     `SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage, replaces_job_id
        FROM jobs
