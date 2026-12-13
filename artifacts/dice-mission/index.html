@@ -42,6 +42,11 @@
       box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
       user-select: none;
     }
+    /* Startzustand: noch keine Augenzahl. Der Platzhalter ist kein Ergebnis,
+       sondern sagt genau das. */
+    .die--empty {
+      color: #767676;
+    }
     .result {
       font-size: 1.25rem;
       color: #555;
@@ -69,27 +74,33 @@
     button:active {
       background: #222;
     }
+    /* Greift während der Wurf-Animation: beide Knöpfe sind kurz gesperrt.
+       Feste Farben statt Deckkraft, damit die Beschriftung lesbar bleibt. */
     button:disabled {
-      opacity: 0.5;
+      background: #cfcfcf;
+      color: #333;
       cursor: not-allowed;
+      /* Ohne Übergang: der gesperrte Zustand springt, statt durch blasse
+         Zwischenfarben zu laufen. */
+      transition: none;
     }
     .restart {
-      background: #888;
+      background: #555;
     }
     .restart:hover {
-      background: #aaa;
+      background: #444;
     }
   </style>
 </head>
 <body>
   <h1>Würfelspiel</h1>
 
-  <div class="dice-container">
-    <div class="die" id="die1">⚀</div>
-    <div class="die" id="die2">⚀</div>
+  <div class="dice-container" role="group" aria-label="Zwei Würfel">
+    <div class="die die--empty" id="die1" role="img" aria-label="Würfel 1: noch nicht gewürfelt">–</div>
+    <div class="die die--empty" id="die2" role="img" aria-label="Würfel 2: noch nicht gewürfelt">–</div>
   </div>
 
-  <div class="result" id="result">Würfeln Sie!</div>
+  <div class="result" id="result" role="status" aria-live="polite">Würfeln Sie!</div>
 
   <div class="button-group">
     <button id="rollButton">Würfeln</button>
@@ -104,19 +115,53 @@
     const restartButton = document.getElementById('restartButton');
 
     const diceFaces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+    const STEPS = 5;
+    const STEP_MS = 60;
+    let rolling = false;
+
+    function value() {
+      return Math.floor(Math.random() * 6) + 1;
+    }
+
+    // Zeichen für das Auge, Zahl für die Vorlesesoftware. Die Augenzahl ist
+    // das Ergebnis, nicht das Symbol.
+    function setDie(el, number, name) {
+      el.textContent = number ? diceFaces[number - 1] : '–';
+      el.classList.toggle('die--empty', !number);
+      el.setAttribute('aria-label', number ? `Würfel ${name}: ${number}` : `Würfel ${name}: noch nicht gewürfelt`);
+    }
+
+    function setBusy(busy) {
+      rolling = busy;
+      rollButton.disabled = busy;
+      restartButton.disabled = busy;
+    }
 
     function rollDice() {
-      const d1 = Math.floor(Math.random() * 6) + 1;
-      const d2 = Math.floor(Math.random() * 6) + 1;
-
-      die1El.textContent = diceFaces[d1 - 1];
-      die2El.textContent = diceFaces[d2 - 1];
-      resultEl.textContent = `Ergebnis: ${d1} + ${d2} = ${d1 + d2}`;
+      if (rolling) return;
+      setBusy(true);
+      let step = 0;
+      const timer = setInterval(() => {
+        step += 1;
+        if (step < STEPS) {
+          setDie(die1El, value(), 1);
+          setDie(die2El, value(), 2);
+          return;
+        }
+        clearInterval(timer);
+        const d1 = value();
+        const d2 = value();
+        setDie(die1El, d1, 1);
+        setDie(die2El, d2, 2);
+        resultEl.textContent = `Ergebnis: ${d1} + ${d2} = ${d1 + d2}`;
+        setBusy(false);
+      }, STEP_MS);
     }
 
     function resetGame() {
-      die1El.textContent = '⚀';
-      die2El.textContent = '⚀';
+      if (rolling) return;
+      setDie(die1El, 0, 1);
+      setDie(die2El, 0, 2);
       resultEl.textContent = 'Würfeln Sie!';
     }
 

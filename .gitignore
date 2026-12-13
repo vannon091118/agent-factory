@@ -118,3 +118,9 @@ docs/audits/testkette/*.log
 
 # Laufzeitdaten der Suite runtime-mode (Probelauf, nicht Quelle)
 factory/test/.runtime-mode/
+
+# Laufzeitmuell aus Beobachtungs- und Tiefenlaeufen: kein Quellstand.
+artifacts/daemon-*.log
+.env.*
+factory/test/.tools-test/
+.worktrees/
