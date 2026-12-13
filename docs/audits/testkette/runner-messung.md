@@ -4,7 +4,7 @@ Zwei Dinge zählen: was der letzte volle Lauf ergeben hat, und wie lange die
 Standardlinie braucht. Alles andere steht im Lauf-Log, nicht in der Doku.
 
 <!-- testmetrics:start -->
-**Letzter voller Lauf (2026-12-13 @ `95e9383`):** 54.422 ms · PASS=512 FAIL=0 missing=0 not_run=0 · rotation=9/9 · GATE pass.
+**Letzter voller Lauf (2026-12-13 @ `3951de6`):** 72.071 ms · PASS=512 FAIL=0 missing=0 not_run=0 · rotation=9/9 · GATE pass.
 <!-- testmetrics:end -->
 
 - **Standardlinie** (`npm test`): die Suiten mit `fast: true`, ohne Netz,
