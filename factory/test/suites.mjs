@@ -486,7 +486,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2712 -> 2723 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2725 -> 2730 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2730 }
+// 13.12.2026, registry:record: gate 53 -> 54, nativeSum 2730 -> 2757 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 54, deep: 87, nativeSum: 2757 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 // 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
 // Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
