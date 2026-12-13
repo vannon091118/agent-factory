@@ -115,3 +115,14 @@ export function capacityWorkers({ configured, freeSlots = 0, keyCount = 0, load 
   }
   return Math.max(1, limit)
 }
+
+// Zeilen aus allen Stores in einer Ordnung: die Wiederaufnahme nach einem
+// Neustart sieht jeden Store, schreibt aber je Zeile nur in ihrem eigenen.
+export function rowsInStores(sql, limit) {
+  const rows = []
+  for (const { storeId, value } of mapStores(() => all(sql, limit))) {
+    for (const row of value) rows.push({ ...row, _store: storeId })
+  }
+  rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+  return rows.slice(0, limit)
+}

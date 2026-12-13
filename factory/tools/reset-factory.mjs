@@ -60,6 +60,7 @@ function wipe(conn) {
     }
     conn.exec('COMMIT')
   } catch (error) {
+    // Aufraeumen: ein Rollback-Fehler darf den Originalfehler nicht ersetzen.
     try { conn.exec('ROLLBACK') } catch {}
     throw error
   } finally {

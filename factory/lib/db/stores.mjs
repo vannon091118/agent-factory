@@ -114,14 +114,18 @@ export function closeStore(id) {
   const clean = String(id || '').trim()
   const handle = handles.get(clean)
   if (!handle) return
+  // Aufraeumen: ein Checkpoint-Fehler aendert den Zustand nicht mehr.
   try { handle.exec('PRAGMA wal_checkpoint(TRUNCATE)') } catch {}
+  // Aufraeumen: ein Schliessfehler laesst die Datei hoechstens offen.
   try { handle.close() } catch {}
   handles.delete(clean)
 }
 
 export function closeAllStores() {
   for (const handle of handles.values()) {
+    // Aufraeumen: ein Checkpoint-Fehler aendert den Zustand nicht mehr.
     try { handle.exec('PRAGMA wal_checkpoint(TRUNCATE)') } catch {}
+    // Aufraeumen: ein Schliessfehler laesst die Datei hoechstens offen.
     try { handle.close() } catch {}
   }
   handles.clear()

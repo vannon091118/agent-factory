@@ -12,6 +12,7 @@ import { JOB_EXIT } from '../job-exit.mjs'
 import { getWorkspace } from '../workspaces.mjs'
 import { blockMission } from '../mission/markers.mjs'
 import { activeChildren } from './prompt.mjs'
+import { rowsInStores } from './scheduler.mjs'
 
 export const RESUME_LOCK_KEY = 'restart.resume.lock'
 export const RESUME_KIND = 'restart_resume'
@@ -152,46 +153,30 @@ function blockJob(row, plan) {
   releaseResources(row.id)
   run('DELETE FROM job_waits WHERE job_id = ?', row.id)
   const blocked = transition(row.id, 'block', {
-    exit: JOB_EXIT.blockedBeforeStart,
-    error: `Wiederaufnahme verweigert: ${plan.block}`,
-    finished_at: nowIso(),
+    exit: JOB_EXIT.blockedBeforeStart, error: `Wiederaufnahme verweigert: ${plan.block}`, finished_at: nowIso(),
   }, { expectState: row.state })
   if (!blocked.changed) return false
   recordResume(row.id, 'block', plan.block, `blocked (${JOB_EXIT.blockedBeforeStart})`)
   return true
 }
 
-function rowsInStores(sql, limit) {
-  const rows = []
-  for (const { storeId, value } of mapStores(() => all(sql, limit))) {
-    for (const row of value) rows.push({ ...row, _store: storeId })
-  }
-  rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
-  return rows.slice(0, limit)
-}
-
 function resumeRunningJobs(out, maxAttempts, limit) {
   const rows = rowsInStores(`SELECT * FROM jobs_active WHERE state = 'running' ORDER BY created_at ASC LIMIT ?`, limit)
   for (const row of rows) {
-    // Jede Zeile wird in ihrem eigenen Store wieder aufgenommen.
     withWorkspace(row._store || '', () => {
       const plan = planJobResume(row, { maxAttempts })
       if (!plan.resume) {
         if (blockJob(row, plan)) out.blocked.push({ jobId: row.id, reason: plan.block })
         return
       }
-      if (requeueJob(row, plan)) {
-        out.resumed.push({ jobId: row.id, phase: plan.phase, attempt: plan.attempts + 1 })
-      }
+      if (requeueJob(row, plan)) out.resumed.push({ jobId: row.id, phase: plan.phase, attempt: plan.attempts + 1 })
     })
   }
 }
 
 function resumeWaitingJobs(out, maxAttempts, limit) {
   const rows = rowsInStores(`SELECT * FROM jobs_active WHERE state = 'waiting' ORDER BY created_at ASC LIMIT ?`, limit)
-  for (const row of rows) {
-    withWorkspace(row._store || '', () => resumeWaitingRow(out, row, maxAttempts))
-  }
+  for (const row of rows) withWorkspace(row._store || '', () => resumeWaitingRow(out, row, maxAttempts))
 }
 
 function resumeWaitingRow(out, row, maxAttempts) {
