@@ -2551,6 +2551,56 @@ bleibt Fassade und unberuehrt.
   angefasst. `gateBudgetScope` 24/24, `keystoreCorrupt` 7/7,
   `docs-kanon` alle Pruefungen ausser der CSV.
 
+Stand 2026-12-13: `0.0.17i` ist hier, weil `0.0.17p` (Katalog-Routen)
+den Changelog ueber 300 Zeilen schob. Unveraendert uebernommen.
+
+## 0.0.17i — 2026-12-12 — Sieben Fehlerklassen ausserhalb der Missionskette
+
+**Zweig `fix/fehlerklassen-flaeche`**, gestapelt auf `fix/mission-replan` (#160,
+`643fa18`); Basis `main` @ `7f11947`. Kein Force, kein Merge, keine neue
+Abhaengigkeit. Jeder Fund wurde vor der Reparatur am Code nachgestellt; was
+sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
+
+- **Der Vorlauf ist eine bekannte Stufe, keine Pflichtstufe.**
+  `stageDefinition` ist die eine Antwort auf "kennt die Runtime diese Stufe":
+  die sieben Pflichtstufen behalten ihre Indizes, `team-meeting` meldet
+  `prelude: true` und `index: -1`. Vorher schrieb `startMission({ battle: true })`
+  die Stufe, `MISSION_STAGES` kannte die ID nicht, und `resumeMission`,
+  `enqueueStage` sowie der Replan-Pfad warfen "Stufe unbekannt" — 400 fuer einen
+  Zustand, den die Runtime selbst erzeugt.
+- **Erst pruefen, dann schreiben.** `assertStageOrderable` prueft Session und
+  Stufe vor dem ersten Schreibvorgang; der Scope-PATCH ruft dieselbe Pruefung.
+  Vorher stand nach einem 400 eine erhoehte Revision, ein neuer Preflight und
+  ein Stufenbericht in der Datenbank.
+- **Eine Regel "Warnung".** `pass_with_notes` und `complete_with_warnings` sind
+  ab `harden` dieselbe Aussage; Zaehler und Gate lesen dieselbe Funktion. Der
+  Test `stage.harden_without_findings_passes` hielt die Luecke als Erwartung
+  fest und ist durch `stage.harden_notes_without_findings_rejected` ersetzt.
+- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `job-ledger.mjs` ist
+  die eine Regel und wird von Forum, Ledger, Risiko und Rollenmodus benutzt.
+  Ein `verdict: block` bei Exit 0 verdient keinen Erfolgs-XP, keinen
+  `erledigt`-Post, keine `completed`-Zaehlung und keine Rollen-Verstaerkung.
+- **Die Gate-Marke entscheidet.** `advance.mjs` liest `stage.gate`, nicht den
+  Namen `push`.
+- **Tote Regel und tote Exporte entfernt.** `managerWithoutChild` in
+  `queue-guard.mjs` hatte keinen Aufrufer; die Regel steht im Gate. Neun Exporte
+  ohne Leser sind weg (`inputKind`, `resetForumHandlerFlag`, `POST_KINDS`,
+  `personasForRole`, `unbindPersonaAgent`, `CATALOG_SCHEMA`, `validateProtocol`,
+  `hasAnyChild`, `compressionHasSubstance`). Die Katalog-Bearbeitung bleibt als
+  offene Faehigkeit in `todo.md` stehen.
+- **Anker sind Belege.** Dreizehn falsche Anker in `docs/ARCHITEKTUR.md` (neun
+  in der Routen-Tabelle, vier im Rest) und 27 in den sieben Stufen-Contracts
+  nachgezogen (Stufen-Definition, `stageGate`, `startMission`, `evidenceProblem`,
+  README-/todo-Verweis); vier Pfadangaben in `todo.md` tragen jetzt den Ordner.
+  `factory/test/docs-kanon.mjs` prueft jeden Anker auf existierende Datei und
+  Zeile (97 Anker in `kanon.anker`). Changelog und Archiv sind ausgenommen: sie
+  beschreiben einen Stand von damals, ihre Zeilenzahlen sind nicht mehr pruefbar.
+- **todo.md:** die getippte Zahl im Prosasatz ist weg (jetzt "jeden Punkt"),
+  Zaehlung 58 offene Punkte (`P2` 43).
+- **Belege.** `contract-gate` 58/58, `mission` 63/63, `npm run test:docs` Exit 0,
+  `kanon.anker` gruen, `docs.sizes` nachgezogen (`ledger.mjs` 261,
+  `queue-guard.mjs` 99, `turn/finish.mjs` 234).
+
 ## 0.0.17h — 2026-12-12 — Der Replan liest das Urteil, das Gate gibt den Plan frei
 
 Zweig `fix/mission-replan`, gestapelt auf `fix/status-und-gate` (#159) von

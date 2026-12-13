@@ -366,10 +366,23 @@ const stub = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
   try { lastChatBody = JSON.parse(raw) } catch { lastChatBody = {} }
+  // Der Thinker des Fragenkatalogs braucht eine JSON-Antwort mit Vorschlaegen;
+  // alles andere ist der Chat-Pfad mit seiner Direktantwort.
+  const systemText = String(lastChatBody?.messages?.[0]?.content || '')
+  const content = systemText.includes('Thinker der Factory')
+    ? JSON.stringify({ questions: [{
+        key: 'thinker:deadline',
+        text: 'Bis wann muss der Umbau stehen?',
+        kind: 'single',
+        required: false,
+        reason: 'Im Katalog fehlt jede Frist.',
+        options: [{ label: 'Diese Woche' }, { label: 'Diesen Monat' }],
+      }] })
+    : 'Paris.'
   res.writeHead(200, { 'Content-Type': 'application/json' })
   res.end(JSON.stringify({
     id: 'intake-stub',
-    choices: [{ index: 0, message: { role: 'assistant', content: 'Paris.' }, finish_reason: 'stop' }],
+    choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
     usage: { prompt_tokens: 4, completion_tokens: 1 },
   }))
 })
@@ -426,6 +439,11 @@ const call = async (route, options = {}) => {
 }
 const post = (route, body) => call(route, {
   method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: base },
+  body: JSON.stringify(body),
+})
+const patch = (route, body) => call(route, {
+  method: 'PATCH',
   headers: { 'Content-Type': 'application/json', Origin: base },
   body: JSON.stringify(body),
 })
@@ -487,6 +505,44 @@ try {
   ok('route.catalog_approve_requires_answers',
     approveEmpty.status === 400 && approveEmpty.body.code === 'catalog_unanswered',
     `status=${approveEmpty.status}, code=${approveEmpty.body.code}`)
+
+  // Katalog-Bearbeitung ueber HTTP: add, edit, rejected, propose.
+  const catalogPath = `/api/catalogs/${encodeURIComponent(missionCatalogId)}`
+  const added = await post(`${catalogPath}/questions`, {
+    key: 'user:zeitfenster',
+    text: 'Welches Zeitfenster gilt fuer den Umbau?',
+    kind: 'single',
+    required: false,
+    reason: 'Route-Test',
+    options: ['Diese Woche', 'Diesen Monat'],
+  })
+  const addedQ = added.body.catalog?.questions?.find((q) => q.key === 'user:zeitfenster')
+  ok('route.catalog_add_question',
+    added.status === 201 && addedQ?.source === 'user' && addedQ?.options?.length === 2,
+    `status=${added.status}, key=${addedQ?.key}, code=${added.body.code}`)
+  const edited = addedQ
+    ? await patch(`${catalogPath}/questions/${encodeURIComponent(addedQ.id)}`, { text: 'Welches Zeitfenster gilt fuer den Umbau (Route-Test)?' })
+    : { status: 0, body: {} }
+  const editedQ = edited.body.catalog?.questions?.find((q) => q.id === addedQ?.id)
+  ok('route.catalog_edit_question',
+    edited.status === 200 && editedQ?.edited === true && editedQ?.text.includes('Route-Test'),
+    `status=${edited.status}, text=${editedQ?.text}, code=${edited.body.code}`)
+  const editUnknown = await patch(`${catalogPath}/questions/gibt-es-nicht`, { text: 'x' })
+  ok('route.catalog_edit_unknown_rejected',
+    editUnknown.status === 400,
+    `status=${editUnknown.status}, code=${editUnknown.body.code}`)
+  const rejected = addedQ
+    ? await post(`${catalogPath}/questions/${encodeURIComponent(addedQ.id)}/status`, { status: 'rejected' })
+    : { status: 0, body: {} }
+  const rejectedQ = rejected.body.catalog?.questions?.find((q) => q.id === addedQ?.id)
+  ok('route.catalog_reject_question',
+    rejected.status === 200 && rejectedQ?.status === 'rejected',
+    `status=${rejected.status}, frage=${rejectedQ?.status}, code=${rejected.body.code}`)
+  const proposed = await post(`${catalogPath}/propose`, {})
+  const thinkerQ = proposed.body.catalog?.questions?.find((q) => q.key === 'thinker:deadline')
+  ok('route.catalog_propose_questions',
+    proposed.status === 200 && thinkerQ?.source === 'thinker' && proposed.body.added?.length === 1,
+    `status=${proposed.status}, added=${JSON.stringify(proposed.body.added)}, code=${proposed.body.code}, error=${proposed.body.error}`)
 
   // Status ist eine Session-Sicht, kein globaler Eimer. Die Session kommt aus
   // der Anlage, nicht aus dem Katalog: der Katalog gibt keinen Scope zurueck.

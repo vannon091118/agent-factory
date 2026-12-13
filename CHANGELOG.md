@@ -28,6 +28,35 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17p — 2026-12-13 — Katalog-Bearbeitung hat Routen, tote Redner sind entfernt
+
+- **Katalog ohne API erledigt** (todo-Punkt vom 12.12., Audit A1–A5):
+  `POST /api/catalogs/:id/questions` legt eine Frage an,
+  `PATCH .../questions/:questionId` editiert sie, `POST .../status` setzt
+  `rejected`/`proposed`, `POST .../propose` haengt `proposeMissingQuestions`
+  ein und speichert die Thinker-Antwort in den Entwurf. Die Store-Funktionen
+  (`addCatalogQuestion`, `editCatalogQuestion`, `setCatalogQuestionStatus`,
+  `proposeCatalogQuestions`) liegen in `factory/lib/intake/catalog-store.mjs`;
+  `serializeCatalog` schreibt dort jetzt die Zeile statt `JSON.stringify`.
+  Tests in `factory/test/intake.mjs`: `route.catalog_add_question`,
+  `route.catalog_edit_question`, `route.catalog_edit_unknown_rejected`,
+  `route.catalog_reject_question`, `route.catalog_propose_questions`.
+- **Befund 5 geschlossen** (Audit A6–A10): `narrateXpEvent`,
+  `narrateJobSuccessReason`, `narrateSkillImpulse`, `narrateAgentStateWord`,
+  `narrateHandoffBanner` (`factory/shared/domain.mjs`) sowie
+  `renderCustomSkillFxMarkup`, `renderProgressionAkteMarkup` und mit ihnen
+  `renderSkillPoolAkteMarkup` (`factory/ui/progression.js`) sind entfernt —
+  null Aufrufer im Baum, weder produktiv noch in Tests. Die React-Fassung
+  (`web/ui/stage/SkillFx.jsx`) nutzt `customFxShapePath` und
+  `normalizeAnimSpec` weiter; die zwei Markup-Checks in
+  `factory/test/progression.mjs` entfallen mit den Funktionen.
+- **Abgleich:** `todo.md` ohne den Katalog-Punkt (59 Punkte), Audit
+  `statik-2026-12-12.md` A1–A10 als behoben markiert, Nachtrag korrigiert.
+
+Nachweis: `node factory/test/intake.mjs` (neue Routen-Checks PASS),
+`node factory/test/progression.mjs` gruen, `node factory/test/ui-modules.mjs`
+gruen, `node factory/test/docs-kanon.mjs` gruen, `node factory/test/loc-limit.mjs` gruen.
+
 ## 0.0.17o — 2026-12-13 — Pflichtfaelle statt Sollzahlen
 
 Die Testlinie hat sich selbst gemessen. `testrun_pass` und
@@ -248,50 +277,3 @@ Commit `ccc462d`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit
 - **Belege.** `npm ci` Exit 0, Hook danach aktiv (`core.hooksPath = .githooks`),
   `npm run test:docs` Exit 0, `npm test` mit `GATE pass` und `not_run=0`,
   `loc-limit` 6 Pruefungen ohne Fehler, `registry:record` nativeSum 2725.
-
-## 0.0.17i — 2026-12-12 — Sieben Fehlerklassen ausserhalb der Missionskette
-
-**Zweig `fix/fehlerklassen-flaeche`**, gestapelt auf `fix/mission-replan` (#160,
-`643fa18`); Basis `main` @ `7f11947`. Kein Force, kein Merge, keine neue
-Abhaengigkeit. Jeder Fund wurde vor der Reparatur am Code nachgestellt; was
-sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
-
-- **Der Vorlauf ist eine bekannte Stufe, keine Pflichtstufe.**
-  `stageDefinition` ist die eine Antwort auf "kennt die Runtime diese Stufe":
-  die sieben Pflichtstufen behalten ihre Indizes, `team-meeting` meldet
-  `prelude: true` und `index: -1`. Vorher schrieb `startMission({ battle: true })`
-  die Stufe, `MISSION_STAGES` kannte die ID nicht, und `resumeMission`,
-  `enqueueStage` sowie der Replan-Pfad warfen "Stufe unbekannt" — 400 fuer einen
-  Zustand, den die Runtime selbst erzeugt.
-- **Erst pruefen, dann schreiben.** `assertStageOrderable` prueft Session und
-  Stufe vor dem ersten Schreibvorgang; der Scope-PATCH ruft dieselbe Pruefung.
-  Vorher stand nach einem 400 eine erhoehte Revision, ein neuer Preflight und
-  ein Stufenbericht in der Datenbank.
-- **Eine Regel "Warnung".** `pass_with_notes` und `complete_with_warnings` sind
-  ab `harden` dieselbe Aussage; Zaehler und Gate lesen dieselbe Funktion. Der
-  Test `stage.harden_without_findings_passes` hielt die Luecke als Erwartung
-  fest und ist durch `stage.harden_notes_without_findings_rejected` ersetzt.
-- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `job-ledger.mjs` ist
-  die eine Regel und wird von Forum, Ledger, Risiko und Rollenmodus benutzt.
-  Ein `verdict: block` bei Exit 0 verdient keinen Erfolgs-XP, keinen
-  `erledigt`-Post, keine `completed`-Zaehlung und keine Rollen-Verstaerkung.
-- **Die Gate-Marke entscheidet.** `advance.mjs` liest `stage.gate`, nicht den
-  Namen `push`.
-- **Tote Regel und tote Exporte entfernt.** `managerWithoutChild` in
-  `queue-guard.mjs` hatte keinen Aufrufer; die Regel steht im Gate. Neun Exporte
-  ohne Leser sind weg (`inputKind`, `resetForumHandlerFlag`, `POST_KINDS`,
-  `personasForRole`, `unbindPersonaAgent`, `CATALOG_SCHEMA`, `validateProtocol`,
-  `hasAnyChild`, `compressionHasSubstance`). Die Katalog-Bearbeitung bleibt als
-  offene Faehigkeit in `todo.md` stehen.
-- **Anker sind Belege.** Dreizehn falsche Anker in `docs/ARCHITEKTUR.md` (neun
-  in der Routen-Tabelle, vier im Rest) und 27 in den sieben Stufen-Contracts
-  nachgezogen (Stufen-Definition, `stageGate`, `startMission`, `evidenceProblem`,
-  README-/todo-Verweis); vier Pfadangaben in `todo.md` tragen jetzt den Ordner.
-  `factory/test/docs-kanon.mjs` prueft jeden Anker auf existierende Datei und
-  Zeile (97 Anker in `kanon.anker`). Changelog und Archiv sind ausgenommen: sie
-  beschreiben einen Stand von damals, ihre Zeilenzahlen sind nicht mehr pruefbar.
-- **todo.md:** die getippte Zahl im Prosasatz ist weg (jetzt "jeden Punkt"),
-  Zaehlung 58 offene Punkte (`P2` 43).
-- **Belege.** `contract-gate` 58/58, `mission` 63/63, `npm run test:docs` Exit 0,
-  `kanon.anker` gruen, `docs.sizes` nachgezogen (`ledger.mjs` 261,
-  `queue-guard.mjs` 99, `turn/finish.mjs` 234).

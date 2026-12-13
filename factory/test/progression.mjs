@@ -573,7 +573,7 @@ try {
     `secret=${secretSkill?.name || 'missing'}, used=${afterFuseAgent.profile.skillPool.used}/${afterFuseAgent.profile.skillPool.capacity}`)
 
   // --- 4. UI-Darstellung: Teamstreifen, Akte, Skill-Slots ---
-  const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup, renderCustomSkillFxMarkup, resolveActiveSkillActivations } = await import('../ui/progression.js')
+  const { resolveActiveSkillActivations } = await import('../ui/progression.js')
   const { deriveTeamSlots } = await import('../ui/l4-team.js')
   const highProgSnapshot = {
     ...httpProg1,
@@ -589,13 +589,6 @@ try {
   ok('progression.ui_team_slots_carry_level',
     slots.length === 9 && editorSlot?.level === 4 && editorSlot?.xp === 380,
     `slots=${slots.length}, editorLevel=${editorSlot?.level}, xp=${editorSlot?.xp}`)
-  const dossierMarkup = renderProgressionAkteMarkup(httpAgent)
-  const telemetryPoolMarkup = renderSkillPoolAkteMarkup(telemetryPool)
-  ok('progression.ui_agent_dossier_shows_evidence',
-    dossierMarkup.includes('Warum hat dieser Agent XP erhalten?') &&
-    dossierMarkup.includes('Skill-Pool') &&
-    dossierMarkup.includes('#11'),
-    'Team-Level/XP und belegte Agentenakte sichtbar')
   const activationsForUi = resolveActiveSkillActivations(
     { id: 'ag-ed-1', role: 'editor' },
     [{ id: 'job-ed-followup', agentId: 'ag-ed-1', role: 'editor', state: 'running', activatedSkills: activationResult.activations }],
@@ -604,13 +597,6 @@ try {
     Date.now(),
   )
   const activationMapForUi = new Map(activationsForUi.map((activation) => [activation.skillKey, activation]))
-  const customFxMarkup = renderCustomSkillFxMarkup({ x: 400, y: 180, activations: activationsForUi })
-  ok('progression.ui_skill_pool_and_fx_markup',
-    telemetryPoolMarkup.includes('skill-learning-metrics') &&
-    telemetryPoolMarkup.includes('skill-combo-summary') &&
-    renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle') &&
-    customFxMarkup.includes('skill-custom-fx'),
-    'Pool-Metriken, Autofuse und Effektform im Markup')
   ok('progression.ui_activation_map_for_running_job',
     activationMapForUi.size > 0 &&
     activationsForUi.every((activation) => typeof activation.skillKey === 'string'),
