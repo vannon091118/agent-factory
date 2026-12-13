@@ -13,7 +13,7 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   erste `x.y.zz`, die nächste bekommt `x.y.zzb`, dann `x.y.zzc`. Der Suffix ist
   Teil der Version und wird hier genannt. Niemand renumeriert im Nachhinein.
   Nach `z` ist die Buchstabenreihe zu Ende: der nächste Schnitt ist die nächste
-  Patchstelle (`0.0.14`), kein Doppelbuchstabe, keine dritte Stelle.
+  Patchstelle (sie zählt um eins hoch), kein Doppelbuchstabe, keine dritte Stelle.
 - **Kein GitHub Actions.** Prüfungen laufen lokal. Ein Workflow ist kein Beleg
   und wird hier nicht als Etappe geführt.
 - **Kein Datum raten.** Ein Eintrag nennt den Tag, an dem der Nachweis lief.

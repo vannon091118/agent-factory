@@ -45,7 +45,7 @@ Pflichtreihenfolge: AGENTS.md → (nur bei einem Review: 0-REVIEW-VECTOR-MATRIX.
    Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
    `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`,    `0.0.10i`, `0.0.10j`. Der Suffix steht nur im Changelog; die Roadmap
    führt keine zweite Chronik. Niemand renumeriert hinterher. Nach `z` ist die Reihe zu Ende: die
-   nächste Version ist die nächste Patchstelle (`0.0.14`), kein Doppelbuchstabe,
+   nächste Version ist die nächste Patchstelle (sie zählt um eins hoch), kein Doppelbuchstabe,
    keine dritte Stelle.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
    CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale
