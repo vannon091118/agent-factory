@@ -1,0 +1,164 @@
+{
+  "kind": "dice-mission",
+  "label": "lauf16",
+  "note": "Treiber nach 110 Routing-Aufrufen mit Ctrl+C beendet; dieses Protokoll ist aus der Lauf-DB nachgezogen (gleiche Felder, kein Treiber-Finally).",
+  "mission": {
+    "id": "mission-mxku8rkr-f8756c",
+    "state": "running",
+    "stage": "plan-review",
+    "revision": 1,
+    "createdAt": "2026-12-12T19:59:08.187Z",
+    "updatedAt": "2026-12-12T20:04:08.122Z",
+    "stages": [
+      {
+        "stage": "plan",
+        "state": "complete",
+        "jobId": "job-mxku8rl8-8d280d",
+        "error": null,
+        "report": "Planning-Stufe 1/7 abgeschlossen: thinker (job-mxku9g9r-5051bd) und atomizer (job-mxku9r0j-df172b) sind beide terminal (complete/complete, exit 0). Beide haben den bestehenden 2-Schritte-Plan (Revision 1) validiert und als nicht vollständig gültig eingestuft (überlappende Schritte, abgeschnittener Titel, nicht verifizierbare Acceptance-Kriterien). Ein verfeinerter Plan (Revision 2) wurde vorgeschlagen. Keine Dateien gebaut, kein Code erstellt, kein Write/Replace ausgeführt. Ready für Stufe 2 (im"
+      },
+      {
+        "stage": "plan-review",
+        "state": "running",
+        "jobId": "job-mxkuf70a-cce2ed",
+        "error": null,
+        "report": "Adversarial review of .factory/mission-plan.json Revision 2 in progress. Analyzing title completion, acceptance separation, and incremental criteria."
+      },
+      {
+        "stage": "implement",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "adversarial-review",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "harden",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "final-gate",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "push",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      }
+    ]
+  },
+  "jobs": {
+    "total": 19,
+    "byRole": {
+      "orchestrator": 2,
+      "thinker": 1,
+      "atomizer": 1,
+      "department-manager": 1,
+      "evil-twin": 10,
+      "static-analyst": 3,
+      "team-lead": 1
+    },
+    "failed": [
+      {
+        "id": "job-mxkuhb1p-fdbf1b",
+        "parent": "job-mxkufzug-fcfcce",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkuoyay-88fe41",
+        "parent": "job-mxkufzug-fcfcce",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkuw6af-5d81fc",
+        "parent": "job-mxkufzug-fcfcce",
+        "role": "evil-twin",
+        "state": "complete_with_errors",
+        "exit": 95,
+        "error": "CONTRACT-Block fehlt: weder \"CONTRACT:\" noch ein JSON-Block mit role/status/board"
+      },
+      {
+        "id": "job-mxkv488o-867362",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "evil-twin",
+        "state": "complete_with_errors",
+        "exit": 95,
+        "error": "findings fehlt"
+      },
+      {
+        "id": "job-mxkv4akr-431b97",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "static-analyst",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkv9n5p-ec8c61",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkvicsh-dd1c0c",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkvkm2c-2e174b",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      },
+      {
+        "id": "job-mxkvmka9-54cd53",
+        "parent": "job-mxkv0awy-09dd71",
+        "role": "evil-twin",
+        "state": "blocked",
+        "exit": 96,
+        "error": ""
+      }
+    ]
+  },
+  "trace": {
+    "calls": 111,
+    "tokens": 1142830,
+    "models": [
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    ]
+  },
+  "game": {
+    "path": "factory/workspaces/tmp/dice/index.html",
+    "exists": false
+  },
+  "exit": 130,
+  "finishedAt": "2026-12-12T20:39:21.706Z"
+}
