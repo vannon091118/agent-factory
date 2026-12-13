@@ -29,7 +29,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkNames, decideGate, isCleanUnit, registryFaults, shouldRetrySpawn, skipVerdict } from './runner-gate.mjs'
+import { checkNames, decideGate, effectiveJobs, isCleanUnit, registryFaults, shouldRetrySpawn, skipVerdict } from './runner-gate.mjs'
 import { budgetNote, measuredFallbackMs, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
 import { AREAS, planScope } from './scope.mjs'
 import {
@@ -104,7 +104,23 @@ function intInRange(value, fallback, min, max) {
 // Testcode lief. Default dort 2; `--jobs`/`FACTORY_TEST_JOBS` bleibt die
 // ausdrueckliche Uebersteuerung.
 const defaultJobs = process.platform === 'win32' ? 2 : 4
-const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
+const requestedJobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
+// Ausweichen (`FACTORY_TEST_YIELD`, Default auto): erkennt dieser Lauf beim
+// Start einen fremden Testlauf auf dieser Maschine, nimmt er je fremdem Lauf
+// einen Worker weniger. Parallele Arbeit wird nicht durch einen zweiten Pool
+// gebremst; der Lauf meldet das als YIELD-Zeile statt still langsamer zu sein.
+// `FACTORY_TEST_YIELD=1` senkt ausserdem die eigene Prozessprioritaet
+// (Windows: BelowNormal; Kinder erben sie), `=0` schaltet beides ab.
+const yieldMode = process.env.FACTORY_TEST_YIELD || 'auto'
+const foreignAtStart = yieldMode === '0' ? 0 : Math.max(liveRuns().length, foreignNodeRuns())
+const jobs = effectiveJobs(requestedJobs, foreignAtStart)
+if (foreignAtStart > 0) {
+  console.log(`YIELD  ${foreignAtStart} fremde(r) Lauf/Läufe erkannt — Worker ${requestedJobs} → ${jobs} (FACTORY_TEST_YIELD=${yieldMode})`)
+}
+if (yieldMode === '1' && process.platform === 'win32') {
+  // Testaufbau: Priorität ist ein Angebot an das System, kein Testergebnis
+  try { spawnSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${process.pid}).PriorityClass='BelowNormal'`], { stdio: 'ignore' }) } catch {}
+}
 
 // Bereichslauf: `--scope <bereich>` (auch mehrere, Komma) oder `--scope auto`
 // aus den geaenderten Dateien gegen `--base` (Default `origin/main`). Er laeuft
