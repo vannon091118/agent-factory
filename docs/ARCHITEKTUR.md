@@ -587,7 +587,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Die Prueffunktion `driftProblems` ist rein; vier Faelle schieben eine
    absichtliche Abweichung hinein und verlangen Ort und Rolle im FAIL.
 5. **Daemon-Identität.** `factory/test/lib/daemon-identity.mjs`. Ein fester
-   Testport (7806 in `session-api`, 7814 in `delegation-loop`, 7804, 7821,
+   Testport (7806 in `session-api`, 7814 in `release-api`, 7804, 7821,
    7826, 7827) gehört der Suite: `portHold` belegt ihn vor dem Start,
    `assureOwnDaemon` vergleicht die `pid` aus `/api/health` mit dem gestarteten
    Kind. Vorher galt jede `200` als Beweis; ein fremder Daemon mit totem Stub

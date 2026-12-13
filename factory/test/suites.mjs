@@ -566,8 +566,9 @@ export const ROTATION_EST_MS = {
 
 // Sperren aus `docs/audits/testkette/parallelsicherheit.md`:
 // - `tmp-root`: e2e und patch-api teilen eine Temp-Wurzel bzw. raeumen sie auf.
-// - `port-7814`: delegation-loop und release-api binden denselben festen Port
-//   (`delegation-loop.mjs:138`, `release-api.mjs:10`).
+// - `port-7814`: release-api bindet den festen Port (`release-api.mjs:10`).
+//   delegation-loop hat seit dem 13.12.2026 keinen festen Port mehr und
+//   braucht die Sperre nicht: der Port kommt aus `freePort()` je Lauf.
 // - `rotation`: keine Sperre im Runner. `verify.mjs` pinnt jeden Fall per
 //   `FACTORY_TEST_CASE`; `rotation.mjs` legt dann eigenen Temp-Root/DB an und
 //   oeffnet den gemeinsamen SQLite-Zaehler nur im Standalone-Modus. Der
@@ -881,7 +882,7 @@ export const NATIVE_SUITES = [
   // laeuft sie separiert: seriell nach dem Pool, eigenes Timeout 600 s, kein
   // Pool-Deckel — und weiter Pflicht, ihre Ergebnisse zaehlen ins selbe Gate.
   // Am Inhalt der Pruefung aendert das nichts: dieselben 39 Faelle.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, lock: 'port-7814', separated: true },
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, separated: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },

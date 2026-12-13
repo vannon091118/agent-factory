@@ -6,10 +6,11 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { assureOwnDaemon, portHold } from './lib/daemon-identity.mjs'
+import { freePort } from './daemon-fixture.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -135,8 +136,17 @@ try {
 rmSync(unitDir, { recursive: true, force: true })
 
 // ── Teil 2: echte vierstufige Delegationskette ueber HTTP ────────────────────
-const E2E_DIR = mkdtempSync(path.join(os.tmpdir(), 'factory-loop-e2e-'))
-const PORT = 7814
+// Das Datenverzeichnis muss im Baum liegen. Im System-Temp (ausserhalb von
+// ROOT) startet `factory/server.mjs` stumm gar nicht: kein Log, kein Port,
+// nur "Daemon nicht erreichbar". Deshalb unter `factory/test/.tmp/`, das ist
+// ohnehin ignoriert und wird hier aufgeraeumt.
+const E2E_ROOT = path.join(ROOT, 'factory', 'test', '.tmp')
+mkdirSync(E2E_ROOT, { recursive: true })
+const E2E_DIR = mkdtempSync(path.join(E2E_ROOT, 'delegation-loop-'))
+// Der Port wird je Lauf gewaehlt, nicht fest vergeben. Mit der festen 7814 war
+// die Suite nicht messbar, sobald irgendein Daemon der Maschine lief — und ein
+// Test, der von einem fremden Prozess abhaengt, misst irgendwann irgendwas.
+const PORT = await freePort()
 const BASE = `http://127.0.0.1:${PORT}`
 
 const contractFor = (role, summary) => JSON.stringify({
@@ -518,11 +528,11 @@ async function stopDaemon() {
   await Promise.race([exited, sleep(3000)])
   daemon = null
 }
-// Der feste Port 7814 gehoert dieser Suite. Ein fremder Prozess darauf ist kein
-// Umgebungsfall, sondern ein nicht durchgefuehrter Test: die Kette haette gegen
-// einen unbekannten Daemon gemessen und jeder Job waere mit
-// `Provider nicht erreichbar (netz)` gestorben, ohne dass der Stub einen
-// einzigen Aufruf sieht.
+// Der Port ist seit dem 13.12.2026 frei gewaehlt (siehe oben). Diese Pruefung
+// bleibt als Wettlauf-Schutz: zwischen Wahl und Start koennte ihn ein anderer
+// Prozess nehmen. Dann haette die Kette gegen einen unbekannten Daemon
+// gemessen und jeder Job waere mit `Provider nicht erreichbar (netz)`
+// gestorben, ohne dass der Stub einen einzigen Aufruf sieht.
 const held = await portHold(PORT)
 if (held) {
   console.log(`FAIL  loop.port — ${held}; die Suite startet keinen zweiten Daemon auf einem fremden Port.`)
