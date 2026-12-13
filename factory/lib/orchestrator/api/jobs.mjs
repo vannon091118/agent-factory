@@ -20,7 +20,7 @@ function messageTarget(id, input) {
   if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
   const body = String(input.body || '').trim()
   if (!body) throw Object.assign(new Error('body fehlt'), { code: 'bad_request' })
-  if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired', 'invalid_contract'].includes(row.state)) {
+  if (isTerminalState(row.state)) {
     throw Object.assign(new Error(`Job ist terminal (${row.state}); Nachricht nicht zustellbar`), { code: 'job_terminal' })
   }
   return { row, body, source: String(input.source || 'user') }

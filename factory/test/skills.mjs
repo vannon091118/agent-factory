@@ -233,6 +233,19 @@ try {
   const base = defaultAnimationSpecForDomain('frontend')
   const secret = defaultAnimationSpecForDomain('frontend', true)
   ok('skills.animation_secret_power', secret.intensity === 3 && secret.particleCount >= base.particleCount && secret.label.endsWith('⚡') && secret.primaryColor === '#fbbf24', `${secret.label}/${secret.intensity}`)
+
+  // --- 10. safeParse: eine Fassung ---------------------------------------
+  // Vorher stand die Funktion dreimal im Baum (skills/shared, progression/rules,
+  // forum/scribe). Die erste Pruefung vergleicht die Exporte als Objekt, nicht
+  // ihr Ergebnis: zwei gleiche Kopien sind genau der Fehler, den niemand sieht.
+  const { safeParse: safeParseBase } = await import('../lib/skills/shared.mjs')
+  const { safeParse: safeParseRules } = await import('../lib/progression/rules.mjs')
+  ok('skills.safe_parse_one_definition', safeParseBase === safeParseRules,
+    safeParseBase === safeParseRules ? 'eine Funktion' : 'zwei Funktionen')
+  // Der Fallback ist ein Parameter. Die Forum-Kopie lieferte immer `{}`.
+  ok('skills.safe_parse_fallback_param',
+    safeParseBase('kein json', null) === null && safeParseBase('{"a":1}', null)?.a === 1,
+    String(safeParseBase('kein json', null)))
 } finally {
   // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}

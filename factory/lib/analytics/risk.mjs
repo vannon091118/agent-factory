@@ -13,6 +13,8 @@
 // keine erfundene Zahl.
 import { all } from '../db.mjs'
 import { jobSucceeded } from '../job-ledger.mjs'
+// Keine eigene Kopie: `clamp01` hat eine Fassung in `weighting.mjs`.
+import { clamp01 } from '../weighting.mjs'
 
 /** Tail-Niveau des CVaR. 0.10 heisst: die schlechtesten zehn Prozent. */
 export const CVAR_ALPHA = 0.10
@@ -46,7 +48,6 @@ export const WILSON_Z = 1.96
  */
 export const CVAR_STABILITY_EPSILON = 0.01
 
-const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0))
 const round4 = (value) => Number(Number(value).toFixed(4))
 
 /**

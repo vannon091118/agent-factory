@@ -148,7 +148,9 @@ check('deep_without_e2e', () => {
 check('separated_marked_not_gate', () => {
   const gateKeys = selectSuites({ deep: false }).map((suite) => suite.key)
   const deepKeys = selectSuites({ deep: true }).map((suite) => suite.key)
-  assert.deepEqual([...SEPARATED_KEYS].sort(), ['mission', 'progression', 'releaseLocal'].sort())
+  // 13.12.2026: `delegation` kam dazu, weil sie auf langsamen Hosts im Pool
+  // 300 s Wandzeit braucht und dort in die Zeitgrenze lief (kein FAIL).
+  assert.deepEqual([...SEPARATED_KEYS].sort(), ['delegation', 'mission', 'progression', 'releaseLocal'].sort())
   assert.equal(SEPARATED_SUITES.every((suite) => suite.separated === true && !suite.gate), true)
   for (const suite of SEPARATED_SUITES) {
     assert.equal(gateKeys.includes(suite.key), false, `${suite.key} darf nicht im 60-s-Pool liegen`)
@@ -163,9 +165,17 @@ check('separated_marked_not_gate', () => {
 // Replan aus dem Kindbaum, Plan im Pruefer-Prompt, fehlenden Plan und die
 // Uebernahme des zweiten Plans, danach der Vorlauf team-meeting als bekannte
 // Stufe (sieben Faelle in `mission`). Summe 101 -> 105 -> 112.
+// 13.12.2026: `delegation` (39) kam in den separierten Block, weil sie auf
+// diesem Host im Pool die Zeitgrenze riss, ohne rot zu sein. 112 + 39 = 151.
+// Die Zahlen der drei alten Teile bleiben unveraendert; die Zusatzpruefung
+// nennt jede Erwartung einzeln, damit ein stilles Verschieben auffaellt.
 check('separated_expectations_unchanged', () => {
   assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
-  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 112)
+  assert.deepEqual(
+    Object.fromEntries(SEPARATED_SUITES.map((suite) => [suite.key, suite.expected])),
+    { mission: 63, releaseLocal: 22, progression: 27, delegation: 39 },
+  )
+  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 151)
 })
 
 // p) Die Anti-Falschgruen-Regel der separierten Summary.

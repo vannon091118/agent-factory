@@ -10,10 +10,12 @@
 //   89  Anfrage falsch: `bad_request` (400/404/422) — kein Retry, kein Cooldown
 //   93  Kontextbudget: `context_overflow` — der Prompt passt nicht mehr
 //   94  Route erschoepft: `no_pool_model` — kein routbarer Kandidat im Pool
-//   95  Contract ungueltig — BESTEHEND, nicht recyceln: `job-ledger.mjs:30` und
-//       `metrics.mjs:20` zaehlen 95 als Contract-Reject, `orchestrator.mjs`
-//       schreibt es bei `contractError`. Eine Umdeutung auf das Budget wuerde
-//       die Reject-Rate verfaelschen.
+//   95  Contract ungueltig — BESTEHEND, nicht recyceln: die Regel steht in
+//       `job-ledger.isContractRejected` und liest diesen Wert; geschrieben wird
+//       er in `orchestrator/turn/finish.mjs` (`contractError`). Die frueheren
+//       Zahlstellen in `job-ledger.mjs`, `metrics.mjs`, `skill-quality.mjs`,
+//       `skill-telemetry.mjs` und `turn/finish.mjs` lesen jetzt diesen Eintrag.
+//       Eine Umdeutung auf das Budget wuerde die Reject-Rate verfaelschen.
 //   92  nicht gestartet: Guard/Queue (stale Revision, terminaler Parent,
 //       Rollen-Whitelist). 98 bleibt aussschliesslich der Nutzerabbruch —
 //       eine Zahl mit zwei Bedeutungen kann die UI nicht klassifizieren.

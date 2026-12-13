@@ -1,8 +1,13 @@
 // Reine Routing-Politik: Klassifikation und Rangfolge ohne DB, Netz oder Secrets.
 // Die ausfuehrende Schicht (model-router.mjs) liefert Kandidaten, Kapazitaet und
 // gelernte Vektoren; hier bleibt die Entscheidung deterministisch und testbar.
-// Die Pool-Praeferenz kommt aus weighting.mjs: eine Definition, keine Kopie.
-import { preferenceBonus } from './weighting.mjs'
+// Die Pool-Praeferenz und `clamp01` kommen aus weighting.mjs: eine Definition,
+// keine Kopie.
+import { clamp01, preferenceBonus } from './weighting.mjs'
+
+// Re-Export: `job-ledger.mjs:6` importiert `clamp01` von hier. Der Import bleibt
+// damit gueltig, die Definition steht aber nur noch an einer Stelle.
+export { clamp01 }
 
 // `contractValidity` ist die S4-Dimension: 1 - Anteil Jobs ohne gueltigen
 // Contract. Sie heisst bewusst nicht `contractRejectRate`, weil jede Dimension
@@ -112,12 +117,6 @@ export function classifyTask(role, task = '') {
   const text = String(task || '')
   for (const [name, re] of KEYWORDS) if (re.test(text)) return name
   return 'general'
-}
-
-export function clamp01(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return 0
-  return Math.max(0, Math.min(1, n))
 }
 
 export function normalizeVector(value) {

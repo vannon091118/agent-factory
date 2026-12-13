@@ -74,6 +74,18 @@ const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_er
 // Ein Fakt, eine Stelle. Vorher stand diese Liste in vier Dateien, jeweils
 // leicht anders — genau daraus entstehen dann Zustaende, die niemand mehr
 // als terminal erkennt.
+//
+// Die Menge enthaelt genau die Zustaende, die `jobs.state` annehmen kann und
+// die kein Ergebnis mehr liefern. `invalid_contract` steht bewusst nicht darin:
+// das ist ein `jobs.status`, kein Zustand. `outcomeFor()` schreibt fuer einen
+// abgelehnten Contract `state = 'complete_with_errors'` und
+// `status = 'invalid_contract'` (`orchestrator/turn/finish.mjs:154`). Ein
+// Eintrag `invalid_contract` in einer Zustandsliste waere toter Bestand — und
+// er stand in `job-ledger.mjs` bis zu diesem Schnitt.
+//
+// `job-ledger.mjs`, `release/common.mjs` und `domain/transitions.mjs` lesen
+// diese eine Menge. `cancelled` ist darin enthalten: ein abgebrochener Job wird
+// nie fertig, er darf weder eine Stufe noch ein Release blockieren.
 export const TERMINAL_STATES = new Set(['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'])
 export const isTerminalState = (state) => TERMINAL_STATES.has(String(state || ''))
 

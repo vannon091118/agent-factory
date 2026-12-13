@@ -15,6 +15,9 @@
 // Warn-Job kann ueber einem leeren Clean-Job liegen; das ist gewollt, denn der
 // Zustand allein ist die schlechtere Aussage.
 
+// Exit 95 kommt aus der einen Tabelle, nicht als Zahl in den Rumpf.
+import { JOB_EXIT } from './job-exit.mjs'
+
 /** Grundwert je Job-Zustand. Der Zustand bleibt das erste Signal. */
 export const QUALITY_STATE_BASE = Object.freeze({
   clean: 0.50,
@@ -142,7 +145,7 @@ export function classifyQualityState({ state = '', status = '', exit = null, con
   const exitCode = exit === null || exit === undefined ? null : Number(exit)
   // Exit 95 ist seit jeher der Contract-Fehler. Er zaehlt hier als eigenes
   // Signal, damit ein `complete`-Job mit 95 nicht als clean durchgeht.
-  const breakage = Boolean(contractError) || exitCode === 95
+  const breakage = Boolean(contractError) || exitCode === JOB_EXIT.contractInvalid
   if (jobState === 'complete' && exitCode === 0 && !breakage && jobStatus !== 'complete_with_errors') return 'clean'
   if (jobStatus === 'complete_with_errors' || jobState === 'complete_with_errors') return 'warn'
   if (jobState === 'blocked' || exitCode === 96) return 'blocked'
@@ -153,7 +156,7 @@ export function classifyQualityState({ state = '', status = '', exit = null, con
 /** Signale aus einer Job-Zeile. Reine Ableitung, keine Seiteneffekte. */
 export function qualitySignals(job = {}) {
   const state = classifyQualityState(job)
-  const contractError = Boolean(job.contract_error || job.contractError || Number(job.exit) === 95)
+  const contractError = Boolean(job.contract_error || job.contractError || Number(job.exit) === JOB_EXIT.contractInvalid)
   const contract = contractError ? null : parseContract(job.contract)
   const evidence = Array.isArray(contract?.evidence) ? contract.evidence.filter((entry) => {
     if (entry === null || entry === undefined) return false

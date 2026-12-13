@@ -209,7 +209,7 @@ Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
 | `factory/lib/session/digest.mjs` | 164 | Digest mit Drop-Marker, Trace-Payload, Rebudgetierung |
 | `factory/lib/session/messages.mjs` | 37 | Direktkanal: Nachricht anhaengen und lesen |
 | `factory/lib/progression.mjs` | 16 | Fassade: 8 Exporte, keine Koerper |
-| `factory/lib/progression/rules.mjs` | 89 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
+| `factory/lib/progression/rules.mjs` | 86 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
 | `factory/lib/progression/ledger.mjs` | 261 | `syncProgression` und Levelaufstiege (einziger Ledger-Schreiber) |
 | `factory/lib/progression/snapshot.mjs` | 176 | Sicht je Rolle und Agent, `agentProgression` |
 | `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |
@@ -277,7 +277,7 @@ unten (base → focus → evidence → turn).
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Team-Meeting/Battle (optional) | `lib/intake/question-catalog.mjs` + `lib/intake/catalog-store.mjs` + `lib/mission/battle.mjs` + `lib/mission/battle-store.mjs` + `lib/mission/stages.mjs` | Katalogentwurf mit Pflichtfragen wird persistiert; `catalogView` liefert nur `id`, `goal`, `missionId`, `status`, `catalog` und Zeitstempel, keinen Session-, Workspace- oder Rohkontext; `POST /api/catalogs/:id/approve` startet erst nach Antworten und Freigabe eine blockierte Mission und den Job `team_meeting`; `runJob` führt das Battle aus und speichert es in `battles`; fünf unabhängige Antworten auf den freigegebenen Fragenkatalog, je eigenes gepinntes Modell mit SHA-256-Fingerprint aus Modell, Provider, deklarierter Capability und gelerntem Vektor; Overlay mit n/5 und Differenzen, fünf Stimmen, Nutzer-Veto und -Freigabe; `approveBattleForMission` ruft `releaseBattleJobs` als einzigen Folgepfad auf und ordnet den Plan-Job ein; Veto/Reopen bleiben vor dem Plan-Job; ein fehlgeschlagenes Team-Meeting ist ueber `POST /api/missions/:id/team-meeting/retry` wiederholbar, ein Claim ohne Mission wird mit derselben Missions-ID fortgesetzt; eigener `job_kind = 'team_meeting'`; die Mission uebernimmt die Abnahme aus der Katalog-Pflichtfrage `acceptance`, ein Battle ohne Abnahme startet nicht; ein Fehler vor oder im Battle-Executor setzt die Stage `failed` und den Job terminal `failed`, statt `blocked` + `running` zu hinterlassen; ein Providerfehler im Battle behaelt seinen Exit (91), eine ungueltige Modellantwort endet als Contract-Fehler 95 |
 | Atomizer-Split | `lib/atomizer.mjs` (Fassade) + `lib/atomizer/{config,mechanical,semantic}.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split. Die Fassade hält nur die Exportliste, `mechanical.mjs` ist rein (kein Modell, keine DB, keine Zeit), `semantic.mjs` prüft Adapter und Budget |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 395 + 345/174/100/138/31 Zeilen |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 395 + 345/174/100/138/37 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,gh,api,store,service,integration}.mjs` | OAuth-Code-Tausch und lokaler gh-Import, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees, Branch-/Diff-Übersicht, PR-Erzeugung und optionale Git-QA; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:161` |
 | LLM-Aufruf | `lib/llm.mjs` (Schleife) + `lib/llm/{prompt,setup,attempts,key-wait,outcomes,http-error,compression-hooks}.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. `setup.mjs` entscheidet Stufen, Capability, Werkzeuge und Rangfolge, `attempts.mjs` führt Fehlversuche und Ablehnungen je Aufruf, `key-wait.mjs` hält das Warten endlich, `http-error.mjs` klassifiziert eine Fehlerantwort. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
@@ -512,7 +512,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 246 | Modellschleife, Contract-Pruefung, Contract-Advance |
-| `factory/lib/orchestrator/turn/finish.mjs` | 234 | Manager-Entscheid, terminaler Zustand |
+| `factory/lib/orchestrator/turn/finish.mjs` | 235 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 122 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
@@ -600,13 +600,17 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
    `capabilities`, `hierarchy`, `sessions`, `skills`) —
    jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
-   entschieden wurde; die drei schweren Kerntests
-   `mission`, `releaseLocal` und `progression` sind **separiert**:
+   entschieden wurde; die schweren Kerntests
+   `mission`, `releaseLocal`, `progression` und seit 13.12.2026 auch
+   `delegation` sind **separiert**:
    sie laufen bei jedem `npm test` nach dem 60-s-Pool seriell und ohne
    Wanduhr, und ihre Ergebnisse zählen in dasselbe Gate. Der Grund ist der
    Host, nicht die Assertion — auf einem langsamen Windows-Rechner kippen sie
    im Pool an Prozessstarts und Wandzeit; die Mission war grün, aber zu
-   langsam, Release und Progression verloren ihre Kindprozesse. Die Laufzeit
+   langsam, Release und Progression verloren ihre Kindprozesse. Die
+   Delegationskette braucht auf dem langsamen Host 209 s allein und lief mit
+   dem Pool-Deckel 300 s in die Zeitgrenze (30 von 39, kein FAIL); `budgets.mjs`
+   sagt für diesen Fall selbst: eigener Block, kein Pool. Die Laufzeit
    steht ausschließlich im Messblock
    `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
    eine Ordnungsschätzung für die Reihenfolge, kein Messwert. Die Gate-Summe
@@ -645,7 +649,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | 92 | nicht gestartet: Guard/Queue (stale Revision, terminaler Parent, Rollen-Whitelist) | `job-exit.mjs` `blockedBeforeStart` |
 | 93 | Kontextbudget gesprengt | `orchestrator/turn/budget.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator/turn/route.mjs` `no_pool_model` |
-| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; gezählt von `factory/lib/job-ledger.mjs:30`, `metrics.mjs:20` |
+| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; die Regel steht in `factory/lib/job-ledger.mjs` (`isContractRejected`, liest `JOB_EXIT.contractInvalid`), `metrics.mjs` liest sie |
 | 96 | Delegationslimit/Rundenlimit (blocked) | `orchestrator/turn/finish.mjs` Rundenlimit, `orchestrator/heartbeat-steps.mjs` Warte-Timeout |
 | 97 | Fehler im Job-Körper | `orchestrator/turn/setup.mjs` `JOB_EXIT.jobError` |
 | 98 | vom Nutzer abgebrochen | `orchestrator/turn/finish.mjs`, `orchestrator/api/jobs.mjs` |

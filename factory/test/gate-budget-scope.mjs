@@ -32,6 +32,9 @@ ok('budget.floor_for_fast', suiteBudget(500) === BUDGET_FLOOR_MS, `${suiteBudget
 ok('budget.unmeasured_gets_default', suiteBudget(0) === BUDGET_UNMEASURED_MS && suiteBudget(undefined) === BUDGET_UNMEASURED_MS)
 ok('budget.caps_runaway', suiteBudget(900000) === BUDGET_MAX_MS, `${suiteBudget(900000)} ms`)
 ok('budget.note_names_source', budgetNote(69000) === `${suiteBudget(69000)} ms (3x 69000 ms)`, budgetNote(69000))
+// Der Deckel greift bei langen Suiten: dann nennt die Zeile den Deckel und
+// nicht "3x", sonst behauptet sie ein Limit von 627 s, das nie gilt.
+ok('budget.note_names_ceiling', budgetNote(209000).includes(`Deckel ${BUDGET_MAX_MS} ms`), budgetNote(209000))
 
 // --- 2. Gesamtbudget waechst mit der Messung --------------------------------
 ok('budget.total_floor', totalBudget([1000], 2) === TOTAL_MIN_MS, `${totalBudget([1000], 2)} ms`)

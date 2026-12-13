@@ -44,7 +44,10 @@ export const EXPECTED = {
   // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
   // melden dieselbe Zahl.
   models: 75,
-  weights: 43,
+  // 43 + 3: `clamp01` hat eine Fassung (Identitaet weighting/routing-policy),
+  // ein festgelegtes Randverhalten fuer Infinity/NaN und in den drei
+  // Analytics-Modulen keine eigene Kopie mehr.
+  weights: 46,
   // Seit 10.12.2026 Gate-Teil: die Sitzzuweisung ist eine Fachregel, kein
   // Nebenschauplatz. 36 statt 33 (zwei Instanzen derselben Rolle, gedrehte
   // IDs, `slot`-Zeilen), gemessen im Lauf, nicht geschaetzt.
@@ -60,7 +63,10 @@ export const EXPECTED = {
   // `authRejected` blockt nicht, `reloadKeys` gibt bewusst frei, eine kaputte
   // Datenbankdatei bricht den Start ab.
   keystoreCorrupt: 7,
-  ledger: 11,
+  // 11 + 6: eine Terminal-Menge (Identitaet ueber Ledger, Release und
+  // Transitions), `cancelled` ist darin, die Menge enthaelt Zustaende statt
+  // Ausgaenge, und die Reject-Regel steht nur im Ledger.
+  ledger: 17,
   contractAdvance: 8,
   // 58 statt 54: Warnungsregel im Baum und am Stufenjob (ein Leser, eine
   // Regel), zwei Faelle fuer `jobSucceeded` (Exit UND Urteil).
@@ -160,7 +166,9 @@ export const EXPECTED = {
   // Temp-Fixtures (Import-Graph, Lock). Kein Daemon, kein Netz. 24 statt 23:
   // jede Suite muss einem Bereich gehoeren oder als Vollauf markiert sein,
   // nicht nur die Gate-Suiten.
-  gateBudgetScope: 24,
+     // 25 = 24 plus `budget.note_names_ceiling`: greift der Deckel, nennt die
+   // Zeile den Deckel statt "3x" (13.12.2026, mit dem neuen `estMs`).
+   gateBudgetScope: 25,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -195,7 +203,10 @@ export const EXPECTED = {
   // wie bei jeder Suite mit dieser Fusszeile (`contextGamma` 29+1,
   // `skillQuality` 21+1). Die alte 49 war die Zahl der Pruefungen, nicht die
   // gezaehlte Zahl der Zeilen.
-  skills: 50,
+  // 50 + 2: `safeParse` hat eine Fassung (Identitaet der Exporte aus
+  // `skills/shared.mjs` und `progression/rules.mjs`) und gibt einen
+  // uebergebenen Fallback zurueck, statt `{}` zu erzwingen.
+  skills: 52,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
@@ -316,7 +327,8 @@ export const EXPECTED = {
   routingDb: 7,
   routingLive: 13,
   editApproval: 9,
-  exitCodes: 14,
+  // 14 + 1: keine Zahl 95 im Rumpf der fuenf Dateien, die sie vorher trugen.
+  exitCodes: 15,
   statusTable: 22,
   // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
   forum: 13,
@@ -487,7 +499,10 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2725 -> 2730 (gemessen, nicht geschaetzt).
 // 13.12.2026, registry:record: gate 53 -> 54, nativeSum 2730 -> 2757 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 54, deep: 87, nativeSum: 2757 }
+// 13.12.2026 nach dem Merge mit origin/main neu gemessen (registry:record),
+// weil `delegation` in den separierten Block wechselt: gate -1, deep +1.
+// 13.12.2026, registry:record: gate 54 -> 53, deep 87 -> 88, nativeSum 2757 -> 2770 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 88, nativeSum: 2770 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 // 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
 // Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
@@ -830,9 +845,17 @@ export const NATIVE_SUITES = [
   // ins Zeitlimit (37/39, kein FAIL) — die Suite war nicht rot, sie war nicht fertig.
   // Seit 12.12.2026 im Pflicht-Gate: der Kern des Systems ist die Delegation,
   // und ein Kern, den nur die Tiefenabnahme faehrt, hat keinen Pflichtnachweis.
-  // Die ~37 s gemessene Wandzeit liegen unter `GATE_SUITE_LIMIT_MS` (60 s); das
-  // Gesamtbudget waechst mit `totalBudget` aus den `estMs` der Gate-Teile.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814', gate: true },
+  // 13.12.2026 nachgemessen, nicht uebernommen: `estMs` 36958 stammte vom
+  // 06.12. Ein Lauf braucht hier 209 s allein — und 221 s auf `origin/main`
+  // ohne meine Aenderungen. Die Suite wurde also nicht langsamer, der Rechner
+  // ist es. Der Schaetzwert ist nachgezogen (209000), aber der Deckel
+  // `BUDGET_MAX_MS` (300 s) reichte im Pool trotzdem nicht: der Lauf kam bei
+  // 30/39 an, kein FAIL, nur Wandzeit. `budgets.mjs` nennt den Ausweg selbst
+  // („eine Suite, die 150 s braucht, ist ein eigener Block, kein Pool“), also
+  // laeuft sie separiert: seriell nach dem Pool, eigenes Timeout 600 s, kein
+  // Pool-Deckel — und weiter Pflicht, ihre Ergebnisse zaehlen ins selbe Gate.
+  // Am Inhalt der Pruefung aendert das nichts: dieselben 39 Faelle.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, lock: 'port-7814', separated: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },

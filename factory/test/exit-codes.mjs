@@ -27,7 +27,22 @@ ok('exit.no_error_object', exitForError(null) === 99)
 // lesen genau diese Zahl.
 const ledger = readFileSync(new URL('../lib/job-ledger.mjs', import.meta.url), 'utf8')
 const metrics = readFileSync(new URL('../lib/metrics.mjs', import.meta.url), 'utf8')
-ok('exit.95_is_contract', JOB_EXIT.contractInvalid === 95 && /exit === 95/.test(ledger) && /Number\(job\?\.exit\) === 95/.test(metrics))
+// Die Regel steht an einer Stelle: `job-ledger.isContractRejected`. `metrics.mjs`
+// liest sie, statt sie ein zweites Mal zu formulieren. Der Test prueft deshalb
+// die Zahl UND die Richtung des Zugriffs, nicht die Kopie.
+ok('exit.95_is_contract',
+  JOB_EXIT.contractInvalid === 95 && /JOB_EXIT\.contractInvalid/.test(ledger) && /isContractRejected/.test(metrics))
+
+// Fuenf Stellen fuehrten 95 als Zahl im Rumpf. `JOB_EXIT` ist der Besitzer; wo
+// die Zahl steht, kann sie umgedeutet werden, ohne dass jemand die Tabelle
+// anfasst. Der Test liest die Dateien, weil eine Zahl im Rumpf kein Export ist
+// und von aussen nicht sichtbar waere.
+const exitLiteralFiles = [
+  'job-ledger.mjs', 'metrics.mjs', 'skill-quality.mjs', 'skill-telemetry.mjs',
+  'orchestrator/turn/finish.mjs',
+]
+const exitLiterals = exitLiteralFiles.filter((rel) => /(=|:)\s*95\b/.test(readFileSync(new URL(`../lib/${rel}`, import.meta.url), 'utf8')))
+ok('exit.95_no_literal_in_body', exitLiterals.length === 0, exitLiterals.join(', ') || 'keine Zahl')
 
 // Die Crash-Recovery schreibt weiter 99, und der Pump benutzt die Klassifikation.
 // Der Anker prueft die echte Kette statt einer Zeilenform: der Sweep laeuft

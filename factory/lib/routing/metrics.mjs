@@ -46,7 +46,7 @@ function computeRoutingMetrics() {
   // und `report-weights` zaehlen dieselbe terminale Menge, damit UI und Report
   // nicht zwei verschiedene Zahlen fuer dieselbe Frage zeigen.
   // Eine Quelle: dieselbe terminale Menge wie Ledger und Report.
-  const terminalMarks = TERMINAL_STATES.map(() => '?').join(', ')
+  const terminalMarks = [...TERMINAL_STATES].map(() => '?').join(', ')
   const jobs = all(
     `SELECT status, exit, error FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT ?`,
     ...TERMINAL_STATES,

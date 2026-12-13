@@ -4,6 +4,8 @@
 // wenn er intern drei Routen probiert hat.
 import { all } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
+import { TERMINAL_STATES } from './domain/hierarchy.mjs'
+import { JOB_EXIT } from './job-exit.mjs'
 import { blockingFindings } from './domain/contract.mjs'
 
 // Erfolg ist Exit UND Urteil. Forum, Ledger, Risiko und Rollenmodus lasen
@@ -27,8 +29,14 @@ export function jobSucceeded(row = {}) {
 }
 
 // Eine Quelle fuer "entschieden": Report, API-Rate und Ledger muessen dieselbe
-// Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report.
-export const TERMINAL_STATES = Object.freeze(['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired'])
+// Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report. Die Menge
+// steht in `domain/hierarchy.mjs`; hier wird sie re-exportiert, damit
+// `report-weights.mjs` und `routing/metrics.mjs` ihren Import behalten.
+//
+// Achtung beim Lesen: ein `Set` hat kein `.map`. Wo eine SQL-Platzhalterliste
+// gebraucht wird, steht `[...TERMINAL_STATES]` — vorher war es ein Array mit
+// sieben Eintraegen, darunter das nie geschriebene `invalid_contract`.
+export { TERMINAL_STATES }
 const TERMINAL = TERMINAL_STATES
 
 const round = (value) => Number(Number(value).toFixed(4))
@@ -42,13 +50,23 @@ export function usageTokens(row = {}) {
   }
 }
 
+// Ein Contract ist abgelehnt, wenn der Ausgang `invalid_contract` lautet oder
+// der Job mit 95 endete. Eine Regel, ein Ort: `metrics.mjs` importiert diese
+// Funktion. Vorher stand dieselbe Bedingung zweimal im Baum, einmal hier und
+// einmal als `isRejected` in `metrics.mjs` — die P0-Kennzahl der UI und der
+// Lern-Ledger haetten bei einer zweiten Reject-Ursache verschiedene Raten
+// gezeigt.
+export function isContractRejected(job = {}) {
+  return String(job.status ?? '') === 'invalid_contract' || Number(job.exit) === JOB_EXIT.contractInvalid
+}
+
 // Ein Job ist ein Ergebnis. Was der Provider dabei an HTTP-Status geliefert hat,
 // steht im Trace, nicht im Score: der Job hat geliefert oder nicht.
 export function jobOutcomeFromRow(row = {}) {
   const state = String(row.state || '')
   const status = String(row.status || state)
   const exit = Number(row.exit)
-  const contractRejected = status === 'invalid_contract' || exit === 95
+  const contractRejected = isContractRejected({ status, exit })
   const cancelled = state === 'cancelled'
   const failed = state === 'failed' || state === 'blocked' || cancelled
   const valid = exit === 0 && !contractRejected && !cancelled
@@ -73,7 +91,7 @@ export function jobOutcomeFromRow(row = {}) {
 }
 
 export function jobOutcomes({ provider = '', model = '', scope = '' } = {}) {
-  const marks = TERMINAL.map(() => '?').join(', ')
+  const marks = [...TERMINAL].map(() => '?').join(', ')
   const rows = all(
     `SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage, replaces_job_id
        FROM jobs

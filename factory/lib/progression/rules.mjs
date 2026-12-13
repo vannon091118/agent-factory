@@ -26,14 +26,11 @@ export const MILESTONE_DEFS = Object.freeze([
   { id: 'veteran_ten', label: '10 bewiesene Beitraege', test: (s) => s.cleanJobs + s.delegations + s.missionStages >= 10 },
 ])
 
-export function safeParse(raw, fallback = {}) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : fallback
-  } catch {
-    return fallback
-  }
-}
+// Kein zweites `safeParse`: die eine Fassung steht in `skills/shared.mjs`. Die
+// dortige Datei hat keine Importe, also entsteht keine Kante zurueck und kein
+// Zyklus. Der Re-Export haelt die Aufrufer in `snapshot.mjs` und `ledger.mjs`
+// unveraendert.
+export { safeParse } from '../skills/shared.mjs'
 
 export function calibrateLevelThresholds(historyStats = {}) {
   const sampleJobs = Number(historyStats.sampleJobs || 0)

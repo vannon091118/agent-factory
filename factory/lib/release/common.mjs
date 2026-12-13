@@ -3,6 +3,7 @@
 // damit `git/`, `store/`, `markers/` und `background/` nicht kreisen.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { TERMINAL_STATES } from '../domain/hierarchy.mjs'
 
 export const CONFIG_KEY = 'release_config'
 export const DIFF_LIMIT = 120000
@@ -11,7 +12,12 @@ export const DIFF_LIMIT = 120000
 // Event-Loop bis zu vier Minuten. Das Budget gilt fuer den ganzen Vorgang.
 export const SNAPSHOT_BUDGET_MS = 20000
 export const execFileAsync = promisify(execFile)
-export const TERMINAL = new Set(['complete', 'failed', 'blocked', 'retired', 'complete_with_errors'])
+// Dieselbe Menge wie im Ledger, keine fuenfte Fassung. Vorher fehlten hier
+// `cancelled` und `complete_with_errors` stand ohne `cancelled` daneben: ein
+// abgebrochener Job galt im Release-Pfad als **aktiv**, also blockierte
+// `prepareSessionRelease()` die Session mit "noch nicht fertig" fuer immer.
+// `domain/hierarchy.mjs` hat keine Importe, die Kante kann nicht kreisen.
+export const TERMINAL = TERMINAL_STATES
 
 export const bad = (message) => Object.assign(new Error(message), { code: 'bad_request' })
 export const blocked = (message) => Object.assign(new Error(message), { code: 'release_blocked' })

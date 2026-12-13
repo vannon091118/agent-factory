@@ -2,7 +2,7 @@
 // Notiz-Rang, Prompt-Budget, Eskalationsschwellen und Kennzahlen rechnen
 // deterministisch. Ein Fehler hier ist ein Fehler im System, nicht im Modell.
 import {
-  WEIGHT_SCALES, preferenceBonus, preferenceLabel, noteScore,
+  WEIGHT_SCALES, preferenceBonus, preferenceLabel, noteScore, clamp01,
   PROMPT_TIERS, promptPlan, estimateTokens, ESCALATION, escalationLevel, weightCoverage,
 } from '../lib/weighting.mjs'
 import {
@@ -20,6 +20,23 @@ const ids = WEIGHT_SCALES.map((scale) => scale.id)
 ok('weights.scales_present', ids.length === 5, ids.join(','))
 ok('weights.scales_unique', new Set(ids).size === ids.length, ids.join(','))
 ok('weights.scales_ranges', WEIGHT_SCALES.every((scale) => Number.isFinite(scale.min) && Number.isFinite(scale.max) && scale.min < scale.max))
+
+// --- clamp01: eine Fassung, ein Randverhalten ---------------------------
+// Vorher stand die Funktion fuenfmal im Baum: zweimal exportiert
+// (weighting, routing-policy) und dreimal lokal in `lib/analytics/`. Die
+// Identitaetspruefung macht aus der Kopie einen Fehler, nicht aus dem Ergebnis.
+const policyModule = await import('../lib/routing-policy.mjs')
+ok('weights.clamp01_one_definition', policyModule.clamp01 === clamp01,
+  policyModule.clamp01 === clamp01 ? 'eine Funktion' : 'zwei Funktionen')
+// Der Unterschied, den niemand aufgeschrieben hatte: die lokalen Kopien lasen
+// `Number(value) || 0` und gaben fuer `Infinity` eine 1, die zwei Exporte 0.
+ok('weights.clamp01_edges',
+  clamp01(Infinity) === 1 && clamp01(-Infinity) === 0 && clamp01(NaN) === 0 &&
+  clamp01(2) === 1 && clamp01(-1) === 0 && clamp01('x') === 0,
+  `${clamp01(Infinity)}/${clamp01(-Infinity)}/${clamp01(NaN)}`)
+const analyticsFiles = ['analytics/risk.mjs', 'analytics/context-gamma.mjs', 'analytics/gamma-calibration.mjs']
+const ownCopies = analyticsFiles.filter((rel) => /const clamp01\s*=/.test(readFileSync(new URL(`../lib/${rel}`, import.meta.url), 'utf8')))
+ok('weights.clamp01_no_local_copy', ownCopies.length === 0, ownCopies.join(', ') || 'keine Kopie')
 
 ok('weights.preference_neutral', preferenceBonus(1) === 0, String(preferenceBonus(1)))
 ok('weights.preference_max', preferenceBonus(10) === 0.27, String(preferenceBonus(10)))

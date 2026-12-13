@@ -772,8 +772,10 @@ haben 60 s (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`); ein Riss ist ein
 namentlicher FAIL (`GATE fail: testzeit`), kein stilles Kürzen und kein größerer
 Timeout per Aufruf. Was nicht ins Gate gehört, wird im `SUMMARY` als `skip`
 genannt, nicht als 0 verkauft. Danach laufen die als `separated` markierten
-Kerntests — `mission` (30), `releaseLocal` (21), `progression` (27) — seriell
-und ohne Wanduhr; ihre Ergebnisse zählen in dasselbe Gate.
+Kerntests — `mission` (30), `releaseLocal` (21), `progression` (27),
+`delegation` (39, seit 13.12.2026: im Pool reichte die Zeitgrenze auf einem
+langsamen Host nicht) — seriell und ohne Wanduhr; ihre Ergebnisse zählen in
+dasselbe Gate.
 `npm run test:separated` fährt genau diesen Block allein. Ein abgebrochener
 Lauf hinterlässt eine Marke im System-Temp; der nächste Lauf nennt ihn, statt
 bei null anzufangen.
