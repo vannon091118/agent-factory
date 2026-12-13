@@ -5,6 +5,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { qualityForJob } from './skill-quality.mjs'
 import { takeContextSections } from './analytics/context-gamma.mjs'
+import { JOB_EXIT } from './job-exit.mjs'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0))
 const asNumber = (value, fallback = 0) => {
@@ -116,7 +117,7 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
     const usage = parseJson(job.usage, {}) || {}
     const tokens = Math.max(0, asNumber(usage.prompt_tokens)) + Math.max(0, asNumber(usage.completion_tokens))
     const durationMs = durationFor(job)
-    const contractError = Boolean(job.contract_error || job.contractError || exit === 95)
+    const contractError = Boolean(job.contract_error || job.contractError || exit === JOB_EXIT.contractInvalid)
     // Abgestufte Qualitaet statt Eimer: Contract-Gueltigkeit, Contract-Struktur,
     // Anzahl und Art der Evidence, Nachweis zum Auftrag, Warnung und
     // Contract-Fehler sind getrennte Signale (`lib/skill-quality.mjs`). Die

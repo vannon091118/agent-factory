@@ -5,6 +5,7 @@
 import { all } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
 import { TERMINAL_STATES } from './domain/hierarchy.mjs'
+import { JOB_EXIT } from './job-exit.mjs'
 import { blockingFindings } from './domain/contract.mjs'
 
 // Erfolg ist Exit UND Urteil. Forum, Ledger, Risiko und Rollenmodus lasen
@@ -56,7 +57,7 @@ export function usageTokens(row = {}) {
 // Lern-Ledger haetten bei einer zweiten Reject-Ursache verschiedene Raten
 // gezeigt.
 export function isContractRejected(job = {}) {
-  return String(job.status ?? '') === 'invalid_contract' || Number(job.exit) === 95
+  return String(job.status ?? '') === 'invalid_contract' || Number(job.exit) === JOB_EXIT.contractInvalid
 }
 
 // Ein Job ist ein Ergebnis. Was der Provider dabei an HTTP-Status geliefert hat,

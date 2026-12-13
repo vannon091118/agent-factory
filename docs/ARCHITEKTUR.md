@@ -512,7 +512,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
-| `factory/lib/orchestrator/turn/finish.mjs` | 234 | Manager-Entscheid, terminaler Zustand |
+| `factory/lib/orchestrator/turn/finish.mjs` | 235 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
@@ -645,7 +645,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | 92 | nicht gestartet: Guard/Queue (stale Revision, terminaler Parent, Rollen-Whitelist) | `job-exit.mjs` `blockedBeforeStart` |
 | 93 | Kontextbudget gesprengt | `orchestrator/turn/budget.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator/turn/route.mjs` `no_pool_model` |
-| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; gezählt von `factory/lib/job-ledger.mjs:30`, `metrics.mjs:20` |
+| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; die Regel steht in `factory/lib/job-ledger.mjs` (`isContractRejected`, liest `JOB_EXIT.contractInvalid`), `metrics.mjs` liest sie |
 | 96 | Delegationslimit/Rundenlimit (blocked) | `orchestrator/turn/finish.mjs` Rundenlimit, `orchestrator/heartbeat-steps.mjs` Warte-Timeout |
 | 97 | Fehler im Job-Körper | `orchestrator/turn/setup.mjs` `JOB_EXIT.jobError` |
 | 98 | vom Nutzer abgebrochen | `orchestrator/turn/finish.mjs`, `orchestrator/api/jobs.mjs` |

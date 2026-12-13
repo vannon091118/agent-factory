@@ -16,6 +16,7 @@ import { jobSucceeded } from '../../job-ledger.mjs'
 import { transition } from '../../domain/transitions.mjs'
 import { activeChildren, clearWait } from '../prompt.mjs'
 import { childFailureReason, markManagerIdle, maxDelegationRounds } from '../manager.mjs'
+import { JOB_EXIT } from '../../job-exit.mjs'
 import { dispatchOutbox } from '../heartbeat.mjs'
 import { adjustRole } from '../role-mode.mjs'
 import {
@@ -154,7 +155,7 @@ export function outcomeFor({ cancelled = false, contractError = null, childFailu
       : contractError ? 'invalid_contract' : contractStatus || 'blocked'
   const exit = cancelled ? 98
     : limitReached || failedChild ? 96
-      : contractError ? 95 : statusToExit(contractStatus)
+      : contractError ? JOB_EXIT.contractInvalid : statusToExit(contractStatus)
   const jobState = cancelled ? 'cancelled' : exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
   return { status, exit, jobState, error: contractError || childFailure || null }
 }

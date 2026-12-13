@@ -322,7 +322,8 @@ export const EXPECTED = {
   routingDb: 7,
   routingLive: 13,
   editApproval: 9,
-  exitCodes: 14,
+  // 14 + 1: keine Zahl 95 im Rumpf der fuenf Dateien, die sie vorher trugen.
+  exitCodes: 15,
   statusTable: 22,
   // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
   forum: 13,
