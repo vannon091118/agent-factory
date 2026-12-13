@@ -12,6 +12,8 @@
 // Modell-Override kommt erst hinein, wenn ein Kalibrierlauf ihn gemessen hat —
 // bis dahin ist das eine offene Kalibrierung, kein Wissen.
 import { createHash } from 'node:crypto'
+// Keine eigene Kopie: `clamp01` hat eine Fassung in `weighting.mjs`.
+import { clamp01 } from '../weighting.mjs'
 
 /** Default von rho_max. Setzung, keine Messung. */
 export const GAMMA_RHO_MAX = 0.03
@@ -34,7 +36,6 @@ export const GAMMA_MIN_ATOM_CHARS = 8
 /** Prioritaet je Herkunft des Abschnitts. Auftrag vor Ziel vor Abnahme. */
 export const GAMMA_ATOM_PRIORITY = Object.freeze({ task: 1, goal: 0.8, acceptance: 0.6 })
 
-const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0))
 const round6 = (value) => Number(Number(value).toFixed(6))
 
 /** rho_max fuer einen Provider: gemessener Override, sonst Default. */

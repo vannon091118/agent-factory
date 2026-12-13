@@ -44,7 +44,10 @@ export const EXPECTED = {
   // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
   // melden dieselbe Zahl.
   models: 75,
-  weights: 43,
+  // 43 + 3: `clamp01` hat eine Fassung (Identitaet weighting/routing-policy),
+  // ein festgelegtes Randverhalten fuer Infinity/NaN und in den drei
+  // Analytics-Modulen keine eigene Kopie mehr.
+  weights: 46,
   // Seit 10.12.2026 Gate-Teil: die Sitzzuweisung ist eine Fachregel, kein
   // Nebenschauplatz. 36 statt 33 (zwei Instanzen derselben Rolle, gedrehte
   // IDs, `slot`-Zeilen), gemessen im Lauf, nicht geschaetzt.

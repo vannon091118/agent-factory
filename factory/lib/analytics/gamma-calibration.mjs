@@ -14,6 +14,8 @@
 // gegen beobachtete Qualitaet, keine Kausalaussage.
 import { all } from '../db.mjs'
 import { rho, tau } from './context-gamma.mjs'
+// Keine eigene Kopie: `clamp01` hat eine Fassung in `weighting.mjs`.
+import { clamp01 } from '../weighting.mjs'
 
 /**
  * Mindestfallzahl je Provider. Unter 30 Faellen ist ein einzelner Ausreisser
@@ -25,7 +27,6 @@ export const GAMMA_CALIBRATION_MIN_CASES = 30
 /** Suchraster fuer rho_max. 0.2 ist die Obergrenze, nicht ein Zielwert. */
 export const GAMMA_CALIBRATION_GRID = Object.freeze({ min: 0, max: 0.2, step: 0.001 })
 
-const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0))
 const round6 = (value) => Number(Number(value).toFixed(6))
 
 /** Gamma, das die Formel fuer diese Abschnitte bei diesem rho_max liefert. */

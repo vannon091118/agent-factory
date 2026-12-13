@@ -70,9 +70,16 @@ export function clamp(value, min, max, fallback = min) {
   return Math.max(min, Math.min(max, number))
 }
 
+// Die eine Fassung. `routing-policy` importiert und re-exportiert sie, die drei
+// Analytics-Module (risk, context-gamma, gamma-calibration) importieren sie
+// ebenfalls; vorher stand sie fuenfmal im Baum. Nur `NaN` ist 0 — unendliche
+// Werte werden geklemmt, weil genau das `Math.min`/`Math.max` bedeuten. Die
+// frueheren lokalen Kopien lasen `Number(value) || 0` und lieferten fuer
+// `Infinity` eine 1, die zwei Exporte eine 0. Der Unterschied war unsichtbar,
+// weil ihn niemand aufschrieb; jetzt ist er eine Pruefung.
 export function clamp01(value) {
   const number = Number(value)
-  if (!Number.isFinite(number)) return 0
+  if (Number.isNaN(number)) return 0
   return Math.max(0, Math.min(1, number))
 }
 
