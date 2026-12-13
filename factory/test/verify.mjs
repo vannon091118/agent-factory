@@ -30,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkRegistry, decideGate, isCleanUnit, measureRegistry, skipVerdict } from './runner-gate.mjs'
+import { checkNames, decideGate, isCleanUnit, registryFaults, skipVerdict } from './runner-gate.mjs'
 import { budgetNote, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
 import { AREAS, planScope } from './scope.mjs'
 import {
@@ -40,10 +40,8 @@ import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
 import { applyGhPath } from '../tools/gh-bin.mjs'
+import { REQUIRED } from './checks.mjs'
 import {
-  EXPECTED,
-  SELF_EXPECTED,
-  REGISTRY_MIN,
   ROTATION_CASES,
   ROTATION_EST_MS,
   ROTATION_SUITE,
@@ -120,8 +118,13 @@ if (inGit && hookPath !== '.githooks') {
   console.error('FAIL  gate.hooks — core.hooksPath ist nicht .githooks. `npm run hooks:install` setzt es; `prepare` erledigt das bei `npm ci` und `npm install`.')
   failed = true
 }
-// Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
+// Tiefenabnahme: ausdruecklich angefordert, nie Teil der Standardlinie.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
+// Im Tiefenlauf laeuft jede Suite: dort ist ein fehlendes Pruefmanifest ein
+// Fehler (die Suite ist da, ihre Pflichtfaelle sind unbekannt). In der
+// Standardlinie kann ein Tiefen-Teil ohne Manifest stehen; er wird namentlich
+// genannt und fordert `npm run checks:record` aus einem Tiefenlauf.
+const strictManifest = deep
 const separatedFlag = argv.includes('--separated')
 const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 const dockerOnly = argv.includes('--docker-only')
@@ -232,7 +235,7 @@ const ranDocker = wantsDocker || dockerOnly
 // Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:
 // eine Null waere eine Behauptung ueber einen Test, der nie lief.
 let ranKeys = new Set()
-const part = (key, value, expected) => (dockerOnly || !ranKeys.has(key) ? 'skip' : `${value}/${expected}`)
+const part = (key, value) => (dockerOnly || !ranKeys.has(key) ? 'skip' : String(value))
 
 // Zaehler je Teil. `hooks` hat keine Summary-Spalte, braucht aber trotzdem einen
 // Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
@@ -283,6 +286,11 @@ function skipFor(unit) {
   return skipVerdict(unit, tool(unit.requires))
 }
 const failNames = new Set()
+// Fehlende Pflichtfaelle und neue Namen sammeln: die Zahl der Pruefungen ist
+// eine Information, die Namen sind die Aussage.
+const missingNames = []
+const freshNames = []
+const manifestGaps = []
 // Ein Lauf zaehlt Skip und nicht_gelaufen getrennt. Beides ist nicht gruen:
 // die Frueher-Einordnung "Umgebungsluecke -> GATE pass_with_environment_gaps"
 // versteckte, dass vier Teile nie gelaufen sind.
@@ -395,6 +403,7 @@ function account(unit, result) {
   // ein FAIL nur auf stderr bliebe sogar ganz unsichtbar.
   const output = `${result.stdout}\n${result.stderr}`
   const pass = (result.stdout.match(/^PASS  /gm) || []).length
+  const passNames = [...result.stdout.matchAll(/^PASS  (\S+)/gm)].map((match) => match[1])
   const fail = (output.match(/^FAIL  /gm) || []).length
   const unitFails = [...output.matchAll(/^FAIL {2}(\S+)/gm)].map((match) => match[1])
   // Selbst gemeldetes `not_run`: kein PASS, kein FAIL, kein Shortfall. Die
@@ -445,33 +454,30 @@ function account(unit, result) {
     failed = true
   }
 
-  if (unit.kind === 'rotation') {
-    const seen = new RegExp(`^PASS  rotation\\.${unit.caseId} `, 'm').test(result.stdout)
-    if (pass !== 1 || fail !== 0 || !seen) {
-      console.error(`Verifikation rotation ${unit.caseId}: kein gruener, ausgeführter Fall`)
+  // Der Pflichtstand einer Suite ist die Menge ihrer Namen, nicht ihre Summe.
+  // Rotation und Docker laufen als Fall je Prozess und tragen ihren Fall im Key.
+  const requiredKey = unit.kind === 'rotation' ? `rotation.${unit.caseId}`
+    : unit.kind === 'docker' ? `docker.${unit.caseId}`
+      : unit.kind === 'docker-empty' ? 'docker-empty'
+        : unit.key
+  const required = REQUIRED[requiredKey] || []
+  const verdict = required.length ? checkNames({ required, pass: passNames }) : { missing: [], fresh: [], ok: true }
+  const report = () => {
+    const parts = []
+    if (!required.length) parts.push('kein Prüfmanifest — `npm run checks:record`')
+    if (verdict.missing.length) parts.push(`fehlt: ${verdict.missing.slice(0, 12).join(', ')}${verdict.missing.length > 12 ? ` … +${verdict.missing.length - 12}` : ''}`)
+    if (fail) parts.push(`${fail} FAIL`)
+    return parts.join(' · ') || 'rot ohne Namen'
+  }
+
+  if (unit.kind === 'rotation' || unit.kind === 'docker') {
+    if (!verdict.ok || fail !== 0 || !required.length) {
+      console.error(`Verifikation ${unit.kind} ${unit.caseId}: ${report()}`)
       failed = true
       expectedMisses.add(unit.key)
-    } else {
+      for (const name of verdict.missing) missingNames.push(`${requiredKey}: ${name}`)
+    } else if (unit.kind === 'rotation') {
       counts.rotation += 1
-    }
-    return
-  }
-
-  if (unit.kind === 'self') {
-    if (pass !== unit.expected || fail !== 0) {
-      console.error(`Verifikation ${unit.label}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
-      failed = true
-      expectedMisses.add(unit.key)
-    }
-    return
-  }
-
-  if (unit.kind === 'docker') {
-    const seen = new RegExp(`^PASS  docker_e2e\\.${unit.caseId} `, 'm').test(result.stdout)
-    if (pass !== 1 || fail !== 0 || !seen) {
-      console.error(`Verifikation docker ${unit.caseId}: kein gruener, ausgeführter Fall`)
-      failed = true
-      expectedMisses.add(unit.key)
     } else {
       counts.docker += 1
     }
@@ -479,22 +485,24 @@ function account(unit, result) {
   }
 
   if (unit.kind === 'docker-empty') {
-    if (pass !== unit.expected || fail !== 0 || !unit.passLine.test(result.stdout)) {
-      console.error('Verifikation docker empty: Leer-Katalog nicht grün')
+    if (!verdict.ok || fail !== 0 || !required.length || !unit.passLine.test(result.stdout)) {
+      console.error(`Verifikation docker empty: ${report()}`)
       failed = true
       expectedMisses.add(unit.key)
+      for (const name of verdict.missing) missingNames.push(`${requiredKey}: ${name}`)
     } else {
       counts.empty = 1
     }
     return
   }
 
-  // e2e schreibt seine Summe als `80/80 Prüfungen grün`, nicht als PASS-Zeilen-
-  // Deckel. Der Wert zaehlt fuer die Summary, die Einzelpruefung bleibt daneben.
+  // e2e schreibt seine eigene Summe (`N/N Prüfungen grün`). Es ist die
+  // ausdrueckliche Abnahme (`npm run test:e2e`), nicht Teil der Standardlinie:
+  // ein Sollwert von 80 waere wieder eine Zahl, die man nachzieht.
   if (unit.summary) {
     const summary = result.stdout.match(unit.summary)
-    if (fail !== 0 || !summary || summary[1] !== String(unit.expected) || summary[1] !== summary[2]) {
-      console.error(`Verifikation ${unit.label}: erwartet ${unit.expected}/${unit.expected}, war ${summary ? `${summary[1]}/${summary[2]}` : 'keine Summe'}${fail ? `, ${fail} FAIL` : ''}`)
+    if (fail !== 0 || !summary || summary[1] !== summary[2]) {
+      console.error(`Verifikation ${unit.label}: ${fail} FAIL, Summe ${summary ? `${summary[1]}/${summary[2]}` : 'fehlt'}`)
       failed = true
       expectedMisses.add(unit.key)
     }
@@ -502,21 +510,29 @@ function account(unit, result) {
     return
   }
 
-  if (pass !== unit.expected || fail !== 0) {
-    console.error(`Verifikation ${unit.key}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
+  if (!required.length && !strictManifest) {
+    // Kein stiller Durchlauf: der Teil ist gruen, seine Pflichtfaelle sind aber
+    // unbekannt. Das steht als Warnzeile im Lauf, nicht im Nichts.
+    manifestGaps.push(unit.key)
+  } else if (!verdict.ok || fail !== 0 || !required.length) {
+    console.error(`Verifikation ${unit.key}: ${report()}`)
     failed = true
-    // Jede Abweichung von der Erwartung ist ein Befund. Eine fehlende Zeile
-    // ist keine Umgebungsluecke: Umgebungen werden vor dem Start geprobt.
+    // Ein fehlender Pflichtfall ist kein Umgebungsfall: Umgebungen werden vor
+    // dem Start geprobt.
     expectedMisses.add(unit.key)
+    for (const name of verdict.missing) missingNames.push(`${requiredKey}: ${name}`)
   }
-  // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
-  // 0/20 waere eine Luege ueber den Lauf.
+  // Neue Namen sind erlaubt und sichtbar. Sie sind kein Grund fuer Rot: die
+  // Suite deckt mehr ab, nicht weniger. Aufgenommen werden sie bewusst.
+  for (const name of verdict.fresh) freshNames.push(`${requiredKey}: ${name}`)
+  // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18 PASS-Zeilen sind eine
+  // Aussage, 0 waere eine Luege ueber den Lauf.
   counts[unit.key] = pass
   if (unit.kind === 'suite') {
     unitClean.set(unit.key, isCleanUnit({
       status: result.status, error: result.error, timedOut: result.timedOut,
-      fail, pass, expected: unit.expected,
-      hard: hardExit.has(unit.label), shortfall: expectedMisses.has(unit.key),
+      fail, missing: verdict.missing.length,
+      hard: hardExit.has(unit.label),
     }))
   }
 }
@@ -607,13 +623,13 @@ function nativeUnits() {
     delete env.FACTORY_TEST_CASE_ID
     return {
       key: 'rotation', kind: 'rotation', caseId, label: `rotation ${caseId}`,
-      script: ROTATION_SUITE.script, expected: ROTATION_SUITE.expected,
+      script: ROTATION_SUITE.script,
       timeoutMs: ROTATION_SUITE.timeoutMs, lock: ROTATION_SUITE.lock,
       estMs: ROTATION_EST_MS[caseId] || 5000, env,
       index: suites.length + index,
     }
   })
-  const self = (deep ? SELF_SUITES : SELF_SUITES.filter((suite) => suite.gate)).map((suite, index) => ({
+  const self = (deep ? SELF_SUITES : SELF_SUITES.filter((suite) => suite.fast)).map((suite, index) => ({
     ...suite,
     timeoutMs: deep ? suite.timeoutMs : suiteBudget(suite.estMs),
     kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
@@ -630,14 +646,12 @@ if (separatedOnly && units.length === 0) {
   console.error('Keine separierten Suiten markiert — `--separated` haette nichts zu fahren.')
   process.exit(1)
 }
-// Der separierte Block laeuft nur im normalen Gate. In der Tiefenabnahme
-// stecken dieselben Suiten bereits im Pool; `--separated` faehrt sie allein.
-const separatedUnits = !dockerOnly && !deep && !separatedOnly && !scopeMode
-  ? SEPARATED_SUITES.map((suite, index) => ({
-      ...suite, kind: 'suite', label: suite.key,
-      timeoutMs: suite.timeoutMs, index: units.length + index,
-    }))
-  : []
+// Der separierte Block ist seit 13.12.2026 kein Teil der Standardlinie mehr:
+// gemessen 348,4 s fuer vier Teile (progression 38,9 s, releaseLocal 39,6 s,
+// mission 42,2 s, delegation 227,6 s) bei 678,9 s Gesamtlauf. Er laeuft auf
+// ausdrueckliche Anweisung (`npm run test:separated`) oder im Tiefenlauf, wo
+// dieselben Teile im Pool stehen.
+const separatedUnits = []
 ranKeys = new Set([...units, ...separatedUnits].map((unit) => unit.key))
 if (!dockerOnly) {
   if (scopeMode) {
@@ -686,13 +700,13 @@ if (!wantsDocker && !dockerOnly) {
 } else {
   const units = DOCKER_CASES.map((caseId, index) => ({
     key: 'docker', kind: 'docker', caseId, label: `docker ${caseId}`,
-    script: DOCKER_SUITE.script, expected: DOCKER_SUITE.expected,
+    script: DOCKER_SUITE.script,
     timeoutMs: DOCKER_SUITE.timeoutMs, estMs: 0, index,
     env: { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId },
   }))
   units.push({
     key: 'empty', kind: 'docker-empty', label: 'docker empty workspace',
-    script: DOCKER_EMPTY_SUITE.script, expected: DOCKER_EMPTY_SUITE.expected,
+    script: DOCKER_EMPTY_SUITE.script,
     timeoutMs: DOCKER_EMPTY_SUITE.timeoutMs, passLine: DOCKER_EMPTY_SUITE.passLine,
     estMs: 0, index: units.length,
   })
@@ -700,7 +714,9 @@ if (!wantsDocker && !dockerOnly) {
   // nacheinander, wie im alten Runner.
   await runPool(units, 1)
 
-  if (counts.docker !== EXPECTED.docker) failed = true
+  // Jeder Docker-Fall ist ein eigener Prozess und meldet sich selbst; die
+  // Zahl der gemeldeten Faelle ist die Aussage, nicht ein Sollwert.
+  if (counts.docker === 0) failed = true
 }
 
 // Spaltenlabels bleiben wie im alten Runner; nur die Werte wissen jetzt, ob ein
@@ -722,7 +738,7 @@ const SUMMARY_TAIL = [
   ['pumpGuard', 'pumpGuard'], ['battlePath', 'battlePath'], ['schema', 'schema'],
   ['controlE2e', 'controlPlaneE2e'], ['uiScheduler', 'uiScheduler'], ['progression', 'progression'],
 ]
-const column = ([label, key]) => `${label}=${part(key, counts[key], EXPECTED[key])}`
+const column = ([label, key]) => `${label}=${part(key, counts[key])}`
 console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
 console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
@@ -731,39 +747,35 @@ console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 if (!deep && !dockerOnly) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {
-    console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein 60-s-Deckel`)
+    console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein Pool-Deckel`)
   } else {
-    const skipped = NATIVE_SUITES.filter((suite) => !suite.gate && !suite.separated).length + ROTATION_CASES.length + 1
-    console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Grenze je Suite 2x Messung (mind. ${Math.round(GATE_SUITE_LIMIT_MS / 1000)}s), gesamt ${Math.round(gateBudgetMs / 1000)}s · separiert ohne Deckel`)
-    console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, zaehlen ins Gate`)
+    const deepOnly = NATIVE_SUITES.filter((suite) => !suite.fast).length
+    console.log(`SUMMARY  deep=skip (${deepOnly} Teile nur mit \`npm run test:deep\`) · Standardlinie ${NATIVE_SUITES.filter((suite) => suite.fast).length} Teile · Grenze je Suite 2x Messung (mind. ${Math.round(GATE_SUITE_LIMIT_MS / 1000)}s), gesamt ${Math.round(gateBudgetMs / 1000)}s`)
+    console.log(`SUMMARY  separated=skip (${SEPARATED_KEYS.join(', ')}) — eigener Block: \`npm run test:separated\``)
   }
 }
 if (deep && !e2eIncluded) {
   console.log('SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf')
 }
 console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${runMode}${separatedUnits.length ? '+separated' : ''}${ranDocker ? '+docker' : ''}`)
-console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
-// Erwartete native Summe = alle Teile, die ohne Docker laufen, plus die zwei
-// Selbsttests. Docker und Leer-Katalog sind ein eigener Block (SKIP ohne
-// `--docker`) und gehoeren deshalb NICHT in diese Summe.
-// Erwartete Summe = genau die Teile, die in diesem Lauf dran waren. Docker und
-// Leer-Katalog sind ein eigener Block (SKIP ohne `--docker`) und gehoeren nie
-// in diese Summe. Im Docker-only-Modus bleibt die native Erwartung stehen,
-// damit `not_run` die absichtlich uebersprungenen Teile zeigt.
-const allNativeExpected = Object.entries(EXPECTED)
-  .filter(([key]) => key !== 'docker' && key !== 'empty')
-  .reduce((sum, [, value]) => sum + value, 0) + Object.values(SELF_EXPECTED).reduce((sum, value) => sum + value, 0)
-// Uebersprungene Teile zaehlen nicht in die erwartete Summe: sie sind weder
-// gelaufen noch "nicht gelaufen", sie sind `skip` mit Grund.
+console.log(`SUMMARY  docker=${ranDocker ? counts.docker : 'skip'} empty=${ranDocker ? counts.empty : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
+// Die Pflichtmenge ist die Summe der Namen, die in diesem Lauf dran waren.
+// Sie ist keine Behauptung ueber den Baum: eine uebersprungene Suite traegt
+// nichts bei, und ein fehlender Name wird als `not_run` gezaehlt.
 const skippedKeys = new Set(skips.map((entry) => entry.key))
 const declaredNotRun = new Set(notRuns.keys())
-const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedUnits]
+const ranUnits = dockerOnly ? [] : [...units, ...separatedUnits]
   .filter((unit) => !skippedKeys.has(unit.key) && !declaredNotRun.has(unit.key))
-  .reduce((sum, unit) => sum + unit.expected, 0)
+const requiredTotal = ranUnits.reduce((sum, unit) => {
+  const key = unit.kind === 'rotation' ? `rotation.${unit.caseId}`
+    : unit.kind === 'docker' ? `docker.${unit.caseId}`
+      : unit.kind === 'docker-empty' ? 'docker-empty' : unit.key
+  return sum + (REQUIRED[key] || []).length
+}, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
-// existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
-const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail)) + notRuns.size
-console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
+// existierte: jeder fehlende Pflichtfall und jede abgebrochene Suite zaehlt.
+const notRun = missingNames.length + notRuns.size
+console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail} missing=${missingNames.length} required=${requiredTotal} not_run=${notRun}`)
 // Die Zeile, die den Unterschied traegt: ein Lauf mit Skip ist nicht gruen und
 // nicht vollstaendig. `run-summary.mjs` ist die einzige Ableitung.
 const status = classifyRun({ pass: counts.pass, fail: counts.fail, skip: skips.length, notRun, skips })
@@ -776,33 +788,52 @@ if (deep) console.log(`SUMMARY  rotation=${counts.rotation}/${ROTATION_CASES.len
 
 // Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
 // `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
-// gruen, weil das Gate nur `gate: true`-Teile faehrt. Der Sollwert ist der
-// gemessene Ist-Stand, keine Schaetzung. Er sinkt nur mit Absicht und dann in
-// derselben Aenderung wie diese Zahl — `npm run registry:record` schreibt ihn.
-//
-// Zwei Richtungen, zwei Antworten (seit 10.12.2026): unter dem Soll ist ein
-// Verlust und rot (`registry.shrunk`). Ueber dem Soll ist nichts verschwunden,
-// sondern der Sollwert veraltet; der Lauf bleibt gruen und schreibt eine
-// `registry.stale`-Warnzeile. Die alte Regel `nativeSum !== floor` machte jeden
-// Zuwachs rot — auf `main` mit 2460 gegen 2438 Pruefungen passiert.
-const REGISTRY_FLOOR = REGISTRY_MIN
-const measuredRegistry = measureRegistry({ EXPECTED, NATIVE_SUITES, ROTATION_CASES })
-const registryVerdict = checkRegistry(measuredRegistry, REGISTRY_FLOOR)
-for (const line of registryVerdict.warnLines) console.log(line)
-if (registryVerdict.failed) {
-  console.error(`FAIL  ${registryVerdict.failLine}`)
+// gruen, weil das Gate nur `gate: true`-Teile faehrt. Damals bewachte eine
+// Summe die Registry; seit 13.12.2026 ist es die Menge der Namen
+// (`factory/test/checks.mjs`, `npm run checks:record`).
+// Registry-Waechter: eine Suite darf nicht dadurch verschwinden, dass sie aus
+// `suites.mjs` entfernt wird. Zwei Richtungen: eine Suite ohne Pflichtmanifest
+// ist rot, ein Manifest ohne Suite ebenso. Die Zahl der Pruefungen ist keine
+// Aussage mehr; die Menge der Namen ist es.
+// Pflicht ist das Manifest fuer jeden Teil, der in dieser Linie laeuft. Ein
+// Tiefen-Teil ohne Manifest ist im Gate eine benannte Luecke (`manifestGaps`),
+// im Tiefenlauf ein Fehler. So ist die Standardlinie vollstaendig bewacht,
+// ohne dass ein Lauf, der 80 Teile nicht faehrt, ihre Namen behauptet.
+const registryKeys = [
+  ...NATIVE_SUITES.filter((suite) => !suite.summary).map((suite) => suite.key),
+  ...SELF_SUITES.map((suite) => suite.key),
+  ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
+  ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
+  'docker-empty',
+]
+const requiredKeys = [
+  ...(deep ? NATIVE_SUITES.filter((suite) => !suite.summary) : NATIVE_SUITES.filter((suite) => suite.fast)).map((suite) => suite.key),
+  ...SELF_SUITES.map((suite) => suite.key),
+  ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
+  ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
+  'docker-empty',
+]
+const registryMisses = registryFaults({ required: REQUIRED, keys: registryKeys, requiredKeys })
+for (const fault of registryMisses) {
+  console.error(`FAIL  registry — ${fault}`)
   failed = true
 }
 
-// Nur Teile, die in diesem Lauf dran waren, koennen zu kurz sein. Ein im Gate
-// absichtlich uebersprungener Tiefen-Teil ist kein Shortfall, sondern `skip`.
-const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key !== 'empty' &&
-  ranKeys.has(key) && !skippedKeys.has(key) && !loadKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
+// Neue Namen sind kein Verlust: die Suite deckt mehr ab. Sie stehen als WARN
+// im Lauf und werden mit `npm run checks:record` bewusst aufgenommen.
+if (manifestGaps.length) {
+  const unique = [...new Set(manifestGaps)]
+  console.log(`WARN  checks.unknown — ${unique.length} Tiefen-Teil(e) ohne Manifest: ${unique.join(', ')} — \`npm run checks:record\` aus einem Tiefenlauf`)
+}
+if (freshNames.length) {
+  const unique = [...new Set(freshNames)]
+  console.log(`WARN  checks.new — ${unique.length} Prüfung(en) ohne Manifesteintrag: ${unique.slice(0, 10).join(', ')}${unique.length > 10 ? ` … +${unique.length - 10}` : ''} — \`npm run checks:record\``)
+}
 const decision = decideGate({
-  failed, ranDocker, skipCount: skips.length, notRun, skips,
+  failed, skipCount: skips.length, notRun, skips,
   notRuns: [...notRuns].map(([key, reason]) => ({ key, reason })),
-  hardShortfalls: shortfalls,
-  hardExit: [...hardExit], expectedMisses: [...expectedMisses], budgetBreaches,
+  missing: [...expectedMisses], missingNames,
+  hardExit: [...hardExit], budgetBreaches,
 })
 // Jeder Lauf endet mit genau einer GATE-Zeile, auch der gruene. Ohne sie kann
 // `docs-metrics.mjs --from-log` keinen Lauf einlesen und die Messkette bricht

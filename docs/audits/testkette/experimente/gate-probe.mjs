@@ -1,14 +1,18 @@
 // Prueft die Gate-Entscheidung ohne Prozessstart. Der wichtigste Fall ist der
-// alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
-// Umgebungsluecke — das darf niemals "pass" werden.
+// alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile — das darf
+// niemals "pass" werden. Seit 13.12.2026 kommt der zweite dazu: ein fehlender
+// Pflichtname ist rot, auch wenn die Summe zufaellig stimmt.
 //
-// Und der zweite, neue: ein Lauf mit Skips ist nicht gruen. Frueher gab es
-// dafuer die Zeile `GATE pass_with_environment_gaps`; sie machte aus vier nie
-// gelaufenen Teilen einen gruenen Lauf. Jetzt ist die Antwort `incomplete`.
+// Und der dritte: ein Lauf mit Skips ist nicht gruen. Frueher gab es dafuer die
+// Zeile `GATE pass_with_environment_gaps`; sie machte aus vier nie gelaufenen
+// Teilen einen gruenen Lauf. Jetzt ist die Antwort `incomplete`.
 import assert from 'node:assert/strict'
-import { checkRegistry, decideGate, describeSkips, isCleanUnit, measureRegistry } from '../../../../factory/test/runner-gate.mjs'
+import * as suites from '../../../../factory/test/suites.mjs'
+import { checkNames, decideGate, describeSkips, isCleanUnit, registryFaults } from '../../../../factory/test/runner-gate.mjs'
 import { classifyRun } from '../../../../factory/lib/run-summary.mjs'
-import { EXPECTED, NATIVE_SUITES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
+import { REQUIRED } from '../../../../factory/test/checks.mjs'
+
+const { NATIVE_SUITES, SELF_SUITES, ROTATION_CASES, DOCKER_CASES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } = suites
 
 let failed = false
 function check(name, fn) {
@@ -21,22 +25,21 @@ function check(name, fn) {
   }
 }
 
-// a) hooks schreibt 48/49 PASS und endet mit Exit 1. Kein FAIL-Name: der
-//    Shortfall und der harte Exit muessen das Gate rot machen.
-check('hooks_shortfall_with_exit', () => {
-  const result = decideGate({ failed: true, ranDocker: false, hardShortfalls: ['hooks'], hardExit: ['hooks'] })
+// a) Ein fehlender Pflichtname und Exit 1: rot, der Name steht in der Zeile.
+check('missing_name_is_red', () => {
+  const result = decideGate({ failed: true, missing: ['hooks'], hardExit: ['hooks'] })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}fail: hooks$/)
 })
 
-// b) Exit 1 ohne FAIL-Zeile, alle PASS-Zahlen korrekt.
+// b) Exit 1 ohne FAIL-Zeile.
 check('exit_without_fail_line', () => {
-  const result = decideGate({ failed: true, ranDocker: false, hardExit: ['e2e'] })
+  const result = decideGate({ failed: true, hardExit: ['e2e'] })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}fail: e2e$/)
 })
 
-// c) Der neue Kern: kein Fehler, aber vier Skips. Das ist nicht gruen.
+// c) Kein Fehler, aber vier Skips. Das ist nicht gruen.
 check('skip_is_incomplete_not_pass', () => {
   const skips = [
     { key: 'releaseApi', reason: 'chromium fehlt: Binary fehlt' },
@@ -44,7 +47,7 @@ check('skip_is_incomplete_not_pass', () => {
     { key: 'releaseLock', reason: 'chromium fehlt: Binary fehlt' },
     { key: 'poolUi', reason: 'chromium fehlt: Binary fehlt' },
   ]
-  const result = decideGate({ failed: false, ranDocker: false, skipCount: skips.length, skips })
+  const result = decideGate({ failed: false, skipCount: skips.length, skips })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}incomplete: skip=4 \(/)
   assert.match(result.line, /chromium fehlt/)
@@ -52,7 +55,7 @@ check('skip_is_incomplete_not_pass', () => {
 
 // d) Ein sauberer Lauf bleibt gruen und schreibt keinen Gate-Text.
 check('clean_run', () => {
-  const result = decideGate({ failed: false, ranDocker: false })
+  const result = decideGate({ failed: false })
   assert.equal(result.failed, false)
   assert.equal(result.complete, true)
   assert.equal(result.line, null)
@@ -60,37 +63,36 @@ check('clean_run', () => {
 
 // e) `failed` ohne Namen: rot, ohne Ausrede.
 check('no_reason_is_not_a_pass', () => {
-  const result = decideGate({ failed: true, ranDocker: false })
+  const result = decideGate({ failed: true })
   assert.equal(result.failed, true)
   assert.equal(result.line, 'GATE    fail: siehe FAIL-Zeilen oben')
 })
 
-// f) Ein Teil, der abgebrochen ist, macht den Lauf unvollstaendig — auch ohne
-//    Skip und ohne FAIL.
+// f) Ein abgebrochener Teil macht den Lauf unvollstaendig — auch ohne Skip.
 check('not_run_is_incomplete', () => {
-  const result = decideGate({ failed: false, ranDocker: false, notRun: 7 })
+  const result = decideGate({ failed: false, notRun: 7 })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}incomplete: not_run=7$/)
 })
 
-// g) Beides gleichzeitig: Skip und abgebrochene Teile stehen beide in der Zeile.
+// g) Skip und abgebrochene Teile stehen beide in der Zeile.
 check('skip_and_not_run', () => {
-  const result = decideGate({ failed: false, ranDocker: false, skipCount: 1, skips: [{ key: 'poolUi', reason: 'chromium fehlt' }], notRun: 2 })
+  const result = decideGate({ failed: false, skipCount: 1, skips: [{ key: 'poolUi', reason: 'chromium fehlt' }], notRun: 2 })
   assert.equal(result.failed, true)
   assert.match(result.line, /skip=1 \(poolUi \(chromium fehlt\)\)/)
   assert.match(result.line, /not_run=2/)
 })
 
-// h) Ein Budgetriss bleibt fatal, auch wenn sonst alles gruen ist.
+// h) Ein Budgetriss bleibt fatal.
 check('budget_breach_is_fatal', () => {
-  const result = decideGate({ failed: true, ranDocker: false, budgetBreaches: ['testzeit (272 s > 240 s)'] })
+  const result = decideGate({ failed: true, budgetBreaches: ['testzeit (272 s > 120 s)'] })
   assert.equal(result.failed, true)
-  assert.match(result.line, /^GATE {4}fail: testzeit \(272 s > 240 s\)$/)
+  assert.match(result.line, /^GATE {4}fail: testzeit \(272 s > 120 s\)$/)
 })
 
-// i) Erwartungsverstoss plus Skip: der Fehler gewinnt, nicht der Skip.
-check('expected_miss_beats_skip', () => {
-  const result = decideGate({ failed: true, ranDocker: false, expectedMisses: ['hooks'], skipCount: 1, skips: [{ key: 'poolUi', reason: 'chromium fehlt' }] })
+// i) Fehlender Name plus Skip: der Fehler gewinnt, nicht der Skip.
+check('missing_beats_skip', () => {
+  const result = decideGate({ failed: true, missing: ['hooks'], skipCount: 1, skips: [{ key: 'poolUi', reason: 'chromium fehlt' }] })
   assert.equal(result.failed, true)
   assert.equal(result.line, 'GATE    fail: hooks')
 })
@@ -108,7 +110,6 @@ check('one_truth_for_run_and_gate', () => {
     const status = classifyRun(entry)
     const gate = decideGate({
       failed: entry.fail > 0,
-      ranDocker: false,
       skipCount: entry.skip,
       skips: entry.skips || [],
       notRun: entry.notRun,
@@ -118,7 +119,6 @@ check('one_truth_for_run_and_gate', () => {
 })
 
 // k) Jede Suite, die ein Werkzeug verlangt, nennt eines, das eine Sonde hat.
-//    Ein Tippfehler waere sonst ein Dauer-Skip ohne Beleg.
 check('requires_names_a_probe', () => {
   const known = new Set(['gh', 'chromium', 'posix'])
   const withRequires = NATIVE_SUITES.filter((suite) => suite.requires)
@@ -141,17 +141,14 @@ check('deep_without_e2e', () => {
   assert.equal(keys.length > 10, true)
   assert.equal(selectSuites({ deep: false }).some((suite) => suite.key === 'e2e'), false)
   assert.equal(selectSuites({ deep: true, e2e: true }).some((suite) => suite.key === 'e2e'), true)
-  assert.equal(selectSuites({ deep: false, e2e: true }).every((suite) => suite.gate), true)
 })
 
 // n) Die separierten Kerntests sind markiert, aber nicht verschwunden.
 check('separated_marked_not_gate', () => {
   const gateKeys = selectSuites({ deep: false }).map((suite) => suite.key)
   const deepKeys = selectSuites({ deep: true }).map((suite) => suite.key)
-  // 13.12.2026: `delegation` kam dazu, weil sie auf langsamen Hosts im Pool
-  // 300 s Wandzeit braucht und dort in die Zeitgrenze lief (kein FAIL).
   assert.deepEqual([...SEPARATED_KEYS].sort(), ['delegation', 'mission', 'progression', 'releaseLocal'].sort())
-  assert.equal(SEPARATED_SUITES.every((suite) => suite.separated === true && !suite.gate), true)
+  assert.equal(SEPARATED_SUITES.every((suite) => suite.separated === true && !suite.fast), true)
   for (const suite of SEPARATED_SUITES) {
     assert.equal(gateKeys.includes(suite.key), false, `${suite.key} darf nicht im 60-s-Pool liegen`)
     assert.equal(deepKeys.includes(suite.key), true, `${suite.key} muss im Tiefenlauf liegen`)
@@ -159,74 +156,78 @@ check('separated_marked_not_gate', () => {
   }
 })
 
-// o) Die Erwartungen der separierten Teile bleiben unveraendert.
-// Die Summe ist eine Sperre gegen stilles Verschieben: wer eine Zahl aendert,
-// aendert sie hier mit Grund. `mission` 52 -> 56 (0.0.17h): vier Faelle fuer
-// Replan aus dem Kindbaum, Plan im Pruefer-Prompt, fehlenden Plan und die
-// Uebernahme des zweiten Plans, danach der Vorlauf team-meeting als bekannte
-// Stufe (sieben Faelle in `mission`). Summe 101 -> 105 -> 112.
-// 13.12.2026: `delegation` (39) kam in den separierten Block, weil sie auf
-// diesem Host im Pool die Zeitgrenze riss, ohne rot zu sein. 112 + 39 = 151.
-// Die Zahlen der drei alten Teile bleiben unveraendert; die Zusatzpruefung
-// nennt jede Erwartung einzeln, damit ein stilles Verschieben auffaellt.
-check('separated_expectations_unchanged', () => {
-  assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
-  assert.deepEqual(
-    Object.fromEntries(SEPARATED_SUITES.map((suite) => [suite.key, suite.expected])),
-    { mission: 63, releaseLocal: 22, progression: 27, delegation: 39 },
-  )
-  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 151)
+// o) Der Kern der Aenderung: keine Summe als Sollwert. Wer `EXPECTED` oder
+//    `REGISTRY_MIN` wieder einfuehrt, faellt hier auf, bevor er ein Gate gruen
+//    rechnet, das nur eine Zahl getroffen hat.
+check('no_count_targets', () => {
+  assert.equal('EXPECTED' in suites, false, 'suites.mjs exportiert wieder EXPECTED')
+  assert.equal('REGISTRY_MIN' in suites, false, 'suites.mjs exportiert wieder REGISTRY_MIN')
+  assert.equal('SELF_EXPECTED' in suites, false, 'suites.mjs exportiert wieder SELF_EXPECTED')
+  const withExpected = [...NATIVE_SUITES, ...SELF_SUITES].filter((suite) => 'expected' in suite)
+  assert.deepEqual(withExpected.map((suite) => suite.key), [], 'Suite traegt wieder eine Sollzahl')
 })
 
-// p) Die Anti-Falschgruen-Regel der separierten Summary.
+// p) Ein sauberer Teil braucht Exit 0, keinen FAIL und keinen fehlenden Namen.
 check('clean_unit_contract', () => {
-  const clean = { status: 0, error: null, timedOut: false, fail: 0, pass: 30, expected: 30, hard: false, shortfall: false }
+  const clean = { status: 0, error: null, timedOut: false, fail: 0, missing: 0, hard: false }
   assert.equal(isCleanUnit(clean), true)
   assert.equal(isCleanUnit({ ...clean, status: 1 }), false)
   assert.equal(isCleanUnit({ ...clean, fail: 1 }), false)
-  assert.equal(isCleanUnit({ ...clean, pass: 29 }), false)
+  assert.equal(isCleanUnit({ ...clean, missing: 1 }), false)
   assert.equal(isCleanUnit({ ...clean, timedOut: true }), false)
   assert.equal(isCleanUnit({ ...clean, error: new Error('spawn') }), false)
   assert.equal(isCleanUnit({ ...clean, hard: true }), false)
-  assert.equal(isCleanUnit({ ...clean, shortfall: true }), false)
 })
 
-// q) Unter dem Soll ist ein Verlust: rot, Text `registry.shrunk`, die Differenz
-//    in Pruefungen steht dabei. Faellt die Suitenzahl mit, nennt die Zeile sie.
-check('registry_shortfall_is_red', () => {
-  const floor = { gate: 37, deep: 86, nativeSum: 2461 }
-  const result = checkRegistry({ gate: 37, deep: 86, nativeSum: 2455 }, floor)
-  assert.equal(result.failed, true)
-  assert.match(result.failLine, /^registry\.shrunk/)
-  assert.match(result.failLine, /6 Prüfungen/)
-  assert.match(result.failLine, /vorhandene Suite weniger/)
-  assert.equal(result.warnLines.length, 0)
-  const suites = checkRegistry({ gate: 36, deep: 86, nativeSum: 2461 }, floor)
-  assert.equal(suites.failed, true)
-  assert.match(suites.failLine, /gate 36 unter Soll 37 \(−1 Suite\)/)
-  assert.match(suites.failLine, /Registry-Eintrag/)
+// q) Der Namensvergleich: Verlust ist rot, Zuwachs ist erlaubt und sichtbar.
+check('name_check_semantics', () => {
+  const verdict = checkNames({ required: ['b', 'a'], pass: ['a', 'b', 'c'] })
+  assert.deepEqual(verdict.missing, [])
+  assert.deepEqual(verdict.fresh, ['c'])
+  assert.equal(verdict.ok, true)
+  const lost = checkNames({ required: ['a', 'b'], pass: ['a'] })
+  assert.deepEqual(lost.missing, ['b'])
+  assert.equal(lost.ok, false)
+  // Eine gleiche Summe ist kein Beleg: andere Namen, gleiche Zahl.
+  const swapped = checkNames({ required: ['a', 'b'], pass: ['a', 'c'] })
+  assert.deepEqual(swapped.missing, ['b'])
+  assert.deepEqual(swapped.fresh, ['c'])
+  assert.equal(swapped.ok, false)
 })
 
-// r) Ueber dem Soll ist nichts verschwunden: der Lauf bleibt gruen, der Sollwert
-//    ist veraltet. Die Warnzeile nennt alte und neue Zahl.
-check('registry_growth_warns_only', () => {
-  const floor = { gate: 37, deep: 86, nativeSum: 2461 }
-  const grown = checkRegistry({ gate: 37, deep: 86, nativeSum: 2470 }, floor)
-  assert.equal(grown.failed, false)
-  assert.equal(grown.failLine, null)
-  assert.equal(grown.warnLines.length, 1)
-  assert.match(grown.warnLines[0], /^WARN {2}registry\.stale/)
-  assert.match(grown.warnLines[0], /nativeSum 2470 über Soll 2461 \(\+9 Prüfungen\)/)
-  assert.match(grown.warnLines[0], /npm run registry:record/)
-  const both = checkRegistry({ gate: 38, deep: 87, nativeSum: 2461 }, floor)
-  assert.equal(both.failed, false)
-  assert.equal(both.warnLines.length, 2)
-  const exact = checkRegistry(floor, floor)
-  assert.equal(exact.failed, false)
-  assert.deepEqual(exact.warnLines, [])
-  // Dieselbe Formel, die der Waechter misst: Docker und Leer-Katalog zaehlen nicht.
-  const measured = measureRegistry({ EXPECTED: { a: 3, docker: 8, empty: 1 }, NATIVE_SUITES: [{ gate: true }, { gate: false }], ROTATION_CASES: ['x'] })
-  assert.deepEqual(measured, { gate: 1, deep: 3, nativeSum: 3 })
+// r) Registry: beide Richtungen. Eine Suite ohne Manifest ist rot, ein
+//    Manifest ohne Suite ebenso.
+check('registry_completeness', () => {
+  assert.deepEqual(registryFaults({ required: { a: ['x'] }, keys: ['a'] }), [])
+  const noManifest = registryFaults({ required: {}, keys: ['hooks'] })
+  assert.equal(noManifest.length, 1)
+  assert.match(noManifest[0], /hooks: kein Prüfmanifest/)
+  const orphan = registryFaults({ required: { gone: ['x'] }, keys: [] })
+  assert.equal(orphan.length, 1)
+  assert.match(orphan[0], /gone: Manifest ohne Suite/)
+})
+
+// s) Der echte Bestand: jeder Teil der Standardlinie hat ein Manifest, und
+//    jedes Manifest nennt mindestens einen Namen. Tiefen-Teile ohne Manifest
+//    sind eine benannte Luecke (`checks.unknown`), kein stilles Nichts.
+check('manifest_matches_suites', () => {
+  const all = [
+    ...NATIVE_SUITES.map((suite) => suite.key),
+    ...SELF_SUITES.map((suite) => suite.key),
+    ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
+    ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
+    'docker-empty',
+  ]
+  const mustHave = [
+    ...NATIVE_SUITES.filter((suite) => suite.fast).map((suite) => suite.key),
+    ...SELF_SUITES.map((suite) => suite.key),
+    ...ROTATION_CASES.map((caseId) => `rotation.${caseId}`),
+    ...DOCKER_CASES.map((caseId) => `docker.${caseId}`),
+    'docker-empty',
+  ]
+  assert.deepEqual(registryFaults({ required: REQUIRED, keys: all, requiredKeys: mustHave }), [])
+  const empty = Object.entries(REQUIRED).filter(([, names]) => !names.length)
+  assert.deepEqual(empty.map(([key]) => key), [], 'Manifest ohne Namen')
 })
 
 process.exitCode = failed ? 1 : 0

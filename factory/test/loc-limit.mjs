@@ -165,9 +165,24 @@ const missing = Object.keys(baseline)
   .filter((rel) => !measured.has(rel))
   .map((rel) => `${rel}: in der Baseline, aber nicht im Scan (umbenannt oder geloescht?)`)
 
+// Der konkrete Defekt, der das Gate still machte: ein Eintrag fuer eine Datei,
+// die gar nicht ueber der Grenze liegt. Dann behauptet die Baseline eine
+// Ausnahme fuer eine Datei, die keine braucht — und der naechste Zuwachs laeuft
+// gegen die falsche Zahl. Der Fall wird ausgeloest, sobald ein Eintrag unter
+// `LIMIT` steht; das ist rot, nicht "stale".
+const underLimit = Object.entries(baseline)
+  .filter(([rel, lines]) => measured.has(rel) && Number(lines) <= LIMIT)
+  .map(([rel, lines]) => `${rel}: Baseline ${lines} <= ${LIMIT} — Eintrag entfernen`)
+
 ok('loc.baseline_paths', [...baselineFaults, ...missing], baselineFaults.length || missing.length
   ? `${baselineFaults.length + missing.length} Baseline-Eintrag(e) unbrauchbar`
   : `alle ${Object.keys(baseline).length} Baseline-Pfade existieren`)
+
+// Eine Ausnahme ohne Not ist eine falsche Zahl. Ausgeloest, sobald ein Eintrag
+// unter der Grenze steht.
+ok('loc.baseline_needed', underLimit, underLimit.length
+  ? `${underLimit.length} Eintrag(e) unter der Grenze — die Datei braucht keine Ausnahme`
+  : `kein Eintrag unter ${LIMIT}`)
 
 // Der Waechter prueft sich selbst. Erfundene Messung, echter Bestand: gleiche
 // Zahl ist gruen, ein Eintrag um eins zu hoch (die Datei ist geschrumpft) und
