@@ -114,7 +114,15 @@ const names = {
   Agnes: resolveEnv('Agnes'),
   Nvidia: resolveEnv('Nvidia'),
 }
-const present = Object.fromEntries(Object.entries(names).map(([name, entry]) => [name, entry.set]))
+// Geprueft wird ueber denselben Pfad, den der Router faehrt (providerKeys
+// ueber alle Schichten), nicht ueber die Alias-Namen in der Prozessumgebung:
+// die Aliase stehen nur in der Shell des Betreibers, die Keys selbst in den
+// Projekt-Schichten. Ein Lauf ohne Shell-Aliase ist sonst faelschlich rot,
+// obwohl jeder echte Call traegt.
+const present = {
+  Nvidia: providerKeys(getProvider('nvidia')).length > 0,
+  Agnes: providerKeys(getProvider('agnes')).length > 0,
+}
 
 // Ohne echten Schluessel laeuft kein echter Job. Das ist kein Skip (der sagt
 // "Umgebung fehlt, Testaussage bleibt offen") und kein PASS: die Zeile steht
@@ -127,7 +135,7 @@ if (secrets.length === 0) {
 }
 
 ok('e2e_live.secret_names', present.Agnes || present.Nvidia,
-  `vorhanden: ${Object.entries(present).filter(([, set]) => set).map(([name]) => name).join(', ') || 'keiner'} · Quelle ${names.Nvidia.source || names.Agnes.source || 'keine'}`)
+  `vorhanden: ${Object.entries(present).filter(([, set]) => set).map(([name]) => name).join(', ') || 'keiner'} · Quelle providerKeys (Router-Schicht)`)
 
 // Agnes zuerst: der Auftrag nennt diesen Provider, und ein 401 ist ein Befund.
 const agnesProbes = []

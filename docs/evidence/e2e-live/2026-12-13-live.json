@@ -1,0 +1,460 @@
+{
+  "kind": "e2e-live",
+  "date": "2026-12-13T10:29:28.065Z",
+  "command": "npm run test:e2e:live",
+  "secrets": {
+    "Agnes": {
+      "present": false,
+      "source": null
+    },
+    "Nvidia": {
+      "present": false,
+      "source": null
+    }
+  },
+  "keyRefs": [
+    "nvidia#key#1",
+    "nvidia#key#2",
+    "agnes#key#1",
+    "agnes#key#2",
+    "agnes#key#3",
+    "agnes#key#4",
+    "agnes#key#5",
+    "agnes#key#6",
+    "agnes#key#7"
+  ],
+  "providerProbes": [
+    {
+      "model": "agnes-2.5-flash",
+      "status": 200,
+      "ms": 4718,
+      "answered": "",
+      "usage": {
+        "completion_tokens": 24,
+        "prompt_tokens": 321,
+        "total_tokens": 345,
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "text_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        }
+      },
+      "error": ""
+    },
+    {
+      "model": "agnes-3.0-flash",
+      "status": 200,
+      "ms": 505,
+      "answered": "bereit",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 83,
+        "total_tokens": 85,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "error": ""
+    }
+  ],
+  "live": {
+    "provider": "nvidia",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "probe": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": 200,
+      "ms": 480,
+      "answered": "",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 24,
+        "total_tokens": 49,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24
+        }
+      },
+      "error": ""
+    },
+    "sessionId": "session-mxlpc680-d53ea5",
+    "jobId": "job-mxlpc693-9e8318",
+    "latencyMs": 13650,
+    "state": "complete",
+    "exit": 0,
+    "error": "",
+    "tokens": 5853,
+    "routingCalls": 1,
+    "job": {
+      "id": "job-mxlpc693-9e8318",
+      "runId": "run-mxlpc2mk-90b976",
+      "role": "thinker",
+      "task": "Ein echter Lauf: Schreibe GENAU den Satz \"E2E-Live: der echte Provider hat geantwortet.\" und liefere danach den Contract der Rolle thinker mit summary, scope, acceptance, evidence (datei:zeile), board {state: done, summary, openTasks: [], knownIssues: [], checked: [orchestrator], handoff}. Keine weiteren Werkzeuge.",
+      "context": "",
+      "model": "agnes-2.5-flash",
+      "provider": "agnes",
+      "approvals": [],
+      "priority": 0,
+      "sessionId": "session-mxlpc680-d53ea5",
+      "workspace": "",
+      "parentId": null,
+      "replacesJobId": null,
+      "missionId": null,
+      "mission_id": null,
+      "revision": null,
+      "acceptance": "Die Antwort enthaelt den Satz und einen gueltigen Contract.",
+      "jobKind": "work",
+      "targetAgentKey": null,
+      "guildIdentityId": "gld_c323b01dd1b3",
+      "sourceJobId": null,
+      "skillOutjob": false,
+      "activatedSkills": [],
+      "threadId": null,
+      "state": "complete",
+      "status": "complete",
+      "exit": 0,
+      "error": null,
+      "agentId": "agent-mxlpc6n2-04e240",
+      "key": "agnes#key#0",
+      "usage": {
+        "completion_tokens": 2374,
+        "prompt_tokens": 3479,
+        "total_tokens": 5853,
+        "completion_tokens_details": {
+          "reasoning_tokens": 948,
+          "text_tokens": 1426
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "contract": {
+        "role": "thinker",
+        "status": "complete",
+        "summary": "E2E-Live-Satz exakt geliefert; thinker-Contract mit scope, acceptance und Board-Handoff an orchestrator abgeschlossen.",
+        "scope": "Reiner Text-Check: ein fester Satz + gültiger thinker-Contract ohne Tool-Nutzung.",
+        "acceptance": "Satz 1:1 vorhanden; CONTRACT-Block mit allen Pflichtfeldern (inkl. scope, acceptance) als letzter JSON-Block; board.state=done, checked enthält orchestrator.",
+        "evidence": [
+          {
+            "path": "auftrag/inline",
+            "line": 1,
+            "note": "Auftragstext: 'Schreibe GENAU den Satz E2E-Live: der echte Provider hat geantwortet.' – 1:1 wiedergegeben."
+          },
+          {
+            "path": "auftrag/inline",
+            "line": 2,
+            "note": "BOARD-PFLICHT: orchestrator idle, kein offener Thread → handoff an orchestrator, keine Doppelarbeit."
+          }
+        ],
+        "board": {
+          "state": "done",
+          "summary": "Thinker-Job abgeschlossen; kein offener Task, kein bekanntes Issue. Vorheriger Lauf job-mxlpc693-9e8318 (running, leer) als abgebrochen eingestuft.",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": [
+            "orchestrator"
+          ],
+          "handoff": "Orchestrator: E2E-Live-Satz und thinker-Contract bestätigt. Kein Folgeauftrag nötig. Falls der alte Job job-mxlpc693-9e8318 in der Runtime-DB noch als running steht, kann er als abgeschlossen/abgebrochen markiert werden."
+        }
+      },
+      "contractError": null,
+      "result": "\n\nE2E-Live: der echte Provider hat geantwortet.\n\n---\n\n## Entscheidung\n\nDer Auftrag ist ein reiner Live-E2E-Check: exakter Satz + gültiger thinker-Contract, keine Werkzeuge, keine Datei. Die eigentliche Entscheidung ist, ob ich den Satz **1:1** wiedergebe und den Contract vollständig mit allen thinker-Pflichtfeldern (`scope`, `acceptance`) liefere, ohne zusätzliche Tool-Aufrufe.\n\n## Teilfragen und Belege\n\n| Teilfrage | Erster Beleg | Wäre entkräftend |\n|---|---|---|\n| Satz exakt? | Der Auftragsteiltext selbst: `\"E2E-Live: der echte Provider hat geantwortet.\"` | Jeder Buchstaben-/Leerzeichen-Abweichung |\n| Contract vollständig? | Output-Contract-Skill: Pflichtfelder `role, status, summary, evidence, board{state,summary,openTasks,knownIssues,checked,handoff}` + thinker-Zusatz `scope, acceptance` | Fehlt ein Feld → Runtime-Exit 95 |\n| Vorheriger Lauf (job-mxlpc693-9e8318) relevant? | LETZTER-LAUF-Bericht: Zustand *running*, Ergebnis *leer*, keine berührten Dateien. Kein Exit-Code, Phase *exchange*. | Wäre es *complete* gewesen, müsste ich fortsetzen statt neu beginnen |\n\n**Hypothese (nicht Fakt):** Der vorherige Lauf ist an einer Session-Budget- oder Time-out-Grenze abgebrochen, bevor er Text ausgab. Das erklärt das leere Ergebnis. Ich gehe davon aus, dass ich jetzt den *gleichen* Auftrag in einem frischen Versuch durchlaufen kann, ohne dass etwas am Board blockiert.\n\n## Plan\n\n1. Satz exakt schreiben (erledigt, siehe oben).\n2. thinker-Contract mit allen Pflichtfeldern aufbauen.\n3. `board.checked = [\"orchestrator\"]`, da Orchestrator laut BOARD-PFLICHT idle ist und der nächste Abnehmer.\n4. `board.state = \"done\"` – keine offenen Tasks, keine bekannten Issues.\n5. Keine Tool-Aufrufe. Keine Datei-Operationen.\n\n## Risiken und Abbruchkriterien\n\n- **Risiko:** Zu langer Text → Session-Budget (16 000 B) überschritten. **Abbruch:** Nach dem CONTRACT-Block endet die Ausgabe; davor nichts Schreiberisches.\n- **Risiko:** Vorheriger Lauf könnte im Runtime-State noch als *running* hängen und einen Doppelstart verhindern. **Abbruch:** Falls die Runtime Exit 95 oder einen Konflikt meldet, gilt der Lauf als *blocked* – nicht von mir lösbare Sache.\n\n## Ungeprueft\n\n- Ob der vorherige Job (job-mxlpc693-9e8318) in der Runtime-DB noch als *running* steht und ob ein Wiederaufnahme-Mechanismus greift. (Nicht prüfbar ohne Tool; Hypothese: Wiederaufnahmen: 0, daher Neustart.)\n- Ob ein E2E-Provider tatsächlich antwortet oder der Satz nur ein fester Platzhalter ist. (Für diesen Auftrag irrelevant; der Satz ist der Deliverable, nicht eine Messung.)\n\n## SCOPE\n\nReiner Text-Lieferumfang:\n- Genau ein Satz: `E2E-Live: der echte Provider hat geantwortet.`\n- Genau ein `CONTRACT:`-Block mit `role = \"thinker\"`, `status = \"complete\"`, `summary`, `scope`, `acceptance`, `evidence[]`, `board{state:\"done\", summary, openTasks:[], knownIssues:[], checked:[\"orchestrator\"], handoff}`.\n- Keine Tool-Aufrufe, keine Dateiänderungen, keine weiteren Abschnitte nach dem CONTRACT-Block.\n\n## ABNAHME\n\n- [ ] Der Satz steht **1:1** im Antworttext.\n- [ ] `CONTRACT:` ist die letzte Zeile, darunter genau ein JSON-Block.\n- [ ] Alle Pflichtfelder vorhanden: `role, status, summary, scope, acceptance, evidence, board.state, board.summary, board.openTasks, board.knownIssues, board.checked, board.handoff`.\n- [ ] `board.state === \"done\"`, `board.checked` enthält `\"orchestrator\"`.\n- [ ] `evidence` enthält mindestens einen Eintrag (hier: Verweis auf den Auftrags-Text als Quelle).\n\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"E2E-Live-Satz exakt geliefert; thinker-Contract mit scope, acceptance und Board-Handoff an orchestrator abgeschlossen.\",\n  \"scope\": \"Reiner Text-Check: ein fester Satz + gültiger thinker-Contract ohne Tool-Nutzung.\",\n  \"acceptance\": \"Satz 1:1 vorhanden; CONTRACT-Block mit allen Pflichtfeldern (inkl. scope, acceptance) als letzter JSON-Block; board.state=done, checked enthält orchestrator.\",\n  \"evidence\": [\n    {\n      \"path\": \"auftrag/inline\",\n      \"line\": 1,\n      \"note\": \"Auftragstext: 'Schreibe GENAU den Satz E2E-Live: der echte Provider hat geantwortet.' – 1:1 wiedergegeben.\"\n    },\n    {\n      \"path\": \"auftrag/inline\",\n      \"line\": 2,\n      \"note\": \"BOARD-PFLICHT: orchestrator idle, kein offener Thread → handoff an orchestrator, keine Doppelarbeit.\"\n    }\n  ],\n  \"board\": {\n    \"state\": \"done\",\n    \"summary\": \"Thinker-Job abgeschlossen; kein offener Task, kein bekanntes Issue. Vorheriger Lauf job-mxlpc693-9e8318 (running, leer) als abgebrochen eingestuft.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\"orchestrator\"],\n    \"handoff\": \"Orchestrator: E2E-Live-Satz und thinker-Contract bestätigt. Kein Folgeauftrag nötig. Falls der alte Job job-mxlpc693-9e8318 in der Runtime-DB noch als running steht, kann er als abgeschlossen/abgebrochen markiert werden.\"\n  }\n}\n```",
+      "resultPreview": "\n\nE2E-Live: der echte Provider hat geantwortet.\n\n---\n\n## Entscheidung\n\nDer Auftrag ist ein reiner Live-E2E-Check: exakter Satz + gültiger thinker-Contract, keine Werkzeuge, keine Datei. Die eigentliche Entscheidung ist, ob ich den Satz **1:1** wiedergebe und den Contract vollständig mit allen thinker-Pflichtfeldern (`scope`, `acceptance`) liefere, ohne zusätzliche Tool-Aufrufe.\n\n## Teilfragen und Belege\n\n| Teilfrage | Erster Beleg | Wäre entkräftend |\n|---|---|---|\n| Satz exakt? | Der Auftragsteiltext selbst: `\"E2E-Live: der echte Provider hat geantwortet.\"` | Jeder Buchstaben-/Leerzeichen-Abweichung |\n| Contract vollständig? | Output-Contract-Skill: Pflichtfelder `role, status, summary, evidence, board{state,summary,openTasks,knownIssues,checked,handoff}` + thinker-Zusatz `scope, acceptance` | Fehlt ein Feld → Runtime-Exit 95 |\n| Vorheriger Lauf (job-mxlpc693-9e8318) relevant? | LETZTER-LAUF-Bericht: Zustand *running*, Ergebnis *leer*, keine berührten Dateien. Kein Exit-Code, Phase *exchange*. | Wäre es *complete* gewesen, müsste ich fortsetzen statt neu beginnen |\n\n**Hypothese (nicht Fakt):** Der vorherige Lauf ist an einer Session-Budget- oder Time-out-Grenze abgebrochen, bevor er Text ausgab. Das erklärt das leere Ergebnis. Ich gehe davon aus, dass ich jetzt den *gleichen* Auftrag in einem frischen Versuch durchlaufen kann, ohne dass etwas am Board blockiert.\n\n## Plan\n\n1. Satz exakt schreiben (erledigt, siehe oben).\n2. thinker-Contract mit allen Pflichtfeldern aufbauen.\n3. `board.checked = [\"orchestrator\"]`, da Orchestrator laut BOARD-PFLICHT idle ist und der nächste Abnehmer.\n4. `board.state = \"done\"` – keine offenen Tasks, keine bekannten Issues.\n5. Keine Tool-Aufrufe. Keine Datei-Operationen.\n\n## Risiken und Abbruchkriterien\n\n- **Risiko:** Zu langer Text → Session-Budget (16 000 B) überschritten. **Abbruch:** Nach dem CONTRACT-Block endet die Ausgabe; davor nichts Schreiberisches.\n- **Risiko:** Vorheriger Lauf könnte im Runtime-State noch als *running* hängen und einen Doppelstart verhindern. **Abbruch:** Falls die Runtime Exit 95 oder einen Konflikt meldet, gilt der Lauf als *blocked* – nicht von mir lösbare Sache.\n\n## Ungeprueft\n\n- Ob der vorherige Job (job-mxlpc693-9e8318) in der Runtime-DB noch als *running* steht und ob ein Wiederaufnahme-Mechanismus greift. (Nicht prüfbar ohne Tool; Hypothese: Wiederaufnahmen: 0, daher Neustart.)\n- Ob ein E2E-Provider tatsächlich antwortet oder der Satz nur ein fester Platzhalter ist. (Für diesen Auftrag irrelevant; der Satz ist der Deliverable, nicht eine Messung.)\n\n## SCOPE\n\nReiner Text-Lieferumfang:\n- Genau ein Satz: `E2E-Live: der echte Provider hat geantwortet.`\n- Genau ein `CONTRACT:`-Block mit `role = \"thinker\"`, `status = \"complete\"`, `summary`, `scope`, `acceptance`, `evidence[]`, `board{state:\"done\", summary, openTasks:[], knownIssues:[], checked:[\"orchestrator\"], handoff}`.\n- Keine Tool-Aufrufe, keine Dateiänderungen, keine weiteren Abschnitte nach dem CONTRACT-Block.\n\n## ABNAHME\n\n- [ ] Der Satz steht **1:1** im Antworttext.\n- [ ] `CONTRACT:` ist die letzte Zeile, darunter genau ein JSON-Block.\n- [ ] Alle Pflichtfelder vorhanden: `role, status, summary, scope, acceptance, evidence, board.state, board.summary, board.openTasks, board.knownIssues, board.checked, board.handoff`.\n- [ ] `board.state === \"done\"`, `board.checked` enthält `\"orchestrator\"`.\n- [ ] `evidence` enthält mindestens einen Eintrag (hier: Verweis auf den Auftrags-Text als Quelle).\n\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"E2E-Live-Satz exakt geliefert; thinker-Contract mit scope, acceptance und Board-Handoff an orchestrator abgeschlossen.\",\n  \"scope\": \"Reiner Text-Check: ein fester Satz + gültiger thinker-Contract ohne Tool-Nutzung.\",\n  \"acceptance\": \"Satz 1:1 vorhanden; CONTRACT-Block mit allen Pflichtfeldern (inkl. scope, acceptance) als letzter JSON-Block; board.state=done, checked enthält orchestrator.\",\n  \"evidence\": [\n    {\n      \"path\": \"auftrag/inline\",\n      ",
+      "trimmed": false,
+      "contextBytes": 0,
+      "contextWindow": 524288,
+      "createdAt": "2026-12-13T10:29:35.271Z",
+      "startedAt": "2026-12-13T10:29:35.626Z",
+      "finishedAt": "2026-12-13T10:29:47.581Z",
+      "stale": false,
+      "superseded": false,
+      "supersededBy": null,
+      "leaseUntil": null,
+      "children": [],
+      "mission": null,
+      "escalation": null
+    },
+    "trace": [
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "threadId": null,
+        "parentId": null,
+        "workspace": null,
+        "id": 12,
+        "t": "2026-12-13T10:29:35.493Z",
+        "type": "job.queued"
+      },
+      {
+        "stage": "queue_wait",
+        "ms": 274,
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "role": "thinker",
+        "id": 13,
+        "t": "2026-12-13T10:29:35.546Z",
+        "type": "stage.timing"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "missionId": null,
+        "worktree": null,
+        "grund": "kein_fabrik_arbeitsbaum",
+        "id": 14,
+        "t": "2026-12-13T10:29:35.626Z",
+        "type": "job.worktree"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "identityId": "gld_c323b01dd1b3",
+        "name": "Torara",
+        "seat": 1,
+        "score": 0.127,
+        "id": 15,
+        "t": "2026-12-13T10:29:35.897Z",
+        "type": "guild.identity"
+      },
+      {
+        "agentId": "agent-mxlpc6n2-04e240",
+        "role": "thinker",
+        "jobId": "job-mxlpc693-9e8318",
+        "jobKind": "work",
+        "sourceJobId": null,
+        "id": 16,
+        "t": "2026-12-13T10:29:35.988Z",
+        "type": "agent.run"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "scope": "planning",
+        "provider": "agnes",
+        "model": "agnes-2.5-flash",
+        "score": 0.798218,
+        "keys": 1,
+        "freeSlots": 100,
+        "alternatives": [
+          {
+            "providerId": "agnes",
+            "model": "agnes-2.0-flash",
+            "score": 0.798218
+          },
+          {
+            "providerId": "agnes",
+            "model": "agnes-1.5-flash",
+            "score": 0.798218
+          },
+          {
+            "providerId": "nvidia",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "score": 0.778218
+          },
+          {
+            "providerId": "nvidia",
+            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "score": 0.658218
+          }
+        ],
+        "id": 17,
+        "t": "2026-12-13T10:29:36.071Z",
+        "type": "routing.model"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "workspace": null,
+        "root": "C:\\Users\\vanno\\OneDrive\\Desktop\\Agent factory",
+        "readOnly": false,
+        "id": 18,
+        "t": "2026-12-13T10:29:36.102Z",
+        "type": "job.workspace"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "provider": "agnes",
+        "model": "agnes-2.5-flash",
+        "mode": "normal",
+        "workspace": null,
+        "id": 19,
+        "t": "2026-12-13T10:29:36.130Z",
+        "type": "job.start"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "bytes": 45,
+        "budget": 16000,
+        "notes": 0,
+        "dropped": 0,
+        "id": 20,
+        "t": "2026-12-13T10:29:36.199Z",
+        "type": "session.context"
+      },
+      {
+        "sessionId": "session-mxlpc680-d53ea5",
+        "jobId": "job-mxlpc693-9e8318",
+        "notes": 0,
+        "dropped": 0,
+        "droppedHigh": 0,
+        "droppedIds": [],
+        "bytes": 45,
+        "budget": 16000,
+        "missing": false,
+        "id": 21,
+        "t": "2026-12-13T10:29:36.238Z",
+        "type": "session.digest"
+      },
+      {
+        "stage": "prompt_build",
+        "ms": 0.13,
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "role": "thinker",
+        "bytes": 2230,
+        "limit": 1369617,
+        "id": 22,
+        "t": "2026-12-13T10:29:36.314Z",
+        "type": "stage.timing"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "verfuegbar": true,
+        "grund": null,
+        "versuche": 1,
+        "zeichen": 444,
+        "id": 23,
+        "t": "2026-12-13T10:29:36.362Z",
+        "type": "job.last_run_context"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "bytes": 2230,
+        "systemBytes": 6639,
+        "totalBytes": 9318,
+        "limit": 1376256,
+        "trimmed": false,
+        "overflow": false,
+        "sessionBytes": 45,
+        "resumeBytes": 0,
+        "inboxBytes": 0,
+        "lastRunBytes": 449,
+        "id": 24,
+        "t": "2026-12-13T10:29:36.397Z",
+        "type": "context.prompt"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "phase": "work",
+        "contractVersion": null,
+        "tools": [
+          "list_dir",
+          "read_file",
+          "read_job_result",
+          "read_session_note",
+          "search_code"
+        ],
+        "id": 25,
+        "t": "2026-12-13T10:29:36.482Z",
+        "type": "capability.resolved"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "key": "agnes#key#0",
+        "modell": "agnes-2.5-flash",
+        "provider": "agnes",
+        "schritt": 1,
+        "id": 26,
+        "t": "2026-12-13T10:29:36.575Z",
+        "type": "routing.pick"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "key": "agnes#key#0",
+        "provider": "agnes",
+        "modell": "agnes-2.5-flash",
+        "status": 200,
+        "ms": 10875,
+        "tokens": 5853,
+        "id": 27,
+        "t": "2026-12-13T10:29:47.450Z",
+        "type": "routing.done"
+      },
+      {
+        "stage": "provider_call",
+        "ms": 10999.14,
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "role": "thinker",
+        "provider": "agnes",
+        "model": "agnes-2.5-flash",
+        "id": 28,
+        "t": "2026-12-13T10:29:47.480Z",
+        "type": "stage.timing"
+      },
+      {
+        "stage": "contract_resolve",
+        "ms": 0.11,
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "role": "thinker",
+        "felder": 0,
+        "contractVersion": null,
+        "source": "factory/contracts/output.json",
+        "schemaVersion": 1,
+        "fallback": true,
+        "resolveError": null,
+        "id": 29,
+        "t": "2026-12-13T10:29:47.514Z",
+        "type": "stage.timing"
+      },
+      {
+        "stage": "validation",
+        "ms": 1.62,
+        "jobId": "job-mxlpc693-9e8318",
+        "sessionId": "session-mxlpc680-d53ea5",
+        "role": "thinker",
+        "ok": true,
+        "problem": null,
+        "id": 30,
+        "t": "2026-12-13T10:29:47.548Z",
+        "type": "stage.timing"
+      },
+      {
+        "id": 31,
+        "key": "openrouter::nvidia/nemotron-3.5-lightning:free",
+        "provider": "openrouter",
+        "model": "nvidia/nemotron-3.5-lightning:free",
+        "role": "thinker",
+        "name": "Torara",
+        "status": "Torara. e2E-Live-Satz exakt geliefert; thinker-Contract mit scope, acceptance und Board-Handoff an orchestrator abgeschlossen. Der nächste Schritt liegt bei dir.",
+        "stage": "Torara sagt leise. E2E-Live-Satz exakt geliefert; thinker-Contract mit scope, acceptance und Board-Handoff an orchestrator abgeschlossen.",
+        "jobId": "job-mxlpc693-9e8318",
+        "t": "2026-12-13T10:29:47.988Z",
+        "type": "guild.turn"
+      },
+      {
+        "jobId": "job-mxlpc693-9e8318",
+        "role": "thinker",
+        "status": "complete",
+        "exit": 0,
+        "contractOk": true,
+        "id": 32,
+        "t": "2026-12-13T10:29:48.255Z",
+        "type": "job.end"
+      }
+    ]
+  },
+  "exit": 0,
+  "daemonLog": "factory daemon [development]: http://127.0.0.1:50515  db=factory\\test\\.e2e-live\\live\\factory.db  (Entwicklung)\n"
+}
