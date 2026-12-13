@@ -18,6 +18,8 @@ Stand 2026-12-12: `0.0.13y` ist hier, weil `0.0.13x` allein den
 Changelog noch ueber 300 Zeilen liess und der Cut 8 Zeilen brauchte.
 Stand 2026-12-12: `0.0.13x` ist hier, weil `0.0.16b` (Farbvarianten,
 Token-Satz `theme-variants.css`) den Changelog ueber 300 Zeilen schob.
+Stand 2026-12-13: `0.0.17e` ist hier, weil `0.0.17m` (Beleg des Missionslaufs
+16) den Changelog sonst ueber 300 Zeilen schob.
 
 
 Stand 2026-12-12: `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
@@ -2476,3 +2478,20 @@ bleibt Fassade und unberuehrt.
   traegt auf `main` zwei Kopfzeilen, der Fix liegt in #151 und wird hier nicht
   angefasst. `gateBudgetScope` 24/24, `keystoreCorrupt` 7/7,
   `docs-kanon` alle Pruefungen ausser der CSV.
+
+## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
+
+Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
+(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
+
+- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
+  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
+  additiv, und der Knoten faengt den Zeiger.
+- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
+  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
+- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
+  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
+- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
+  `title`.
+- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
+  fallen beim Wechsel zurueck.

@@ -31,6 +31,28 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17m — 2026-12-13 — Missionslauf 16 ist belegt, der Zweig traegt keinen Code mehr
+
+Zweig `feat/dice-mission` (`a15e7da`, Merge-Basis `2b73ccb`) gegen `origin/main`
+(`a8bef3b`) geprueft. Portiert sind die drei Protokolle, nicht der Code.
+
+- **Wille des Zweigs.** `plan-review.mjs` schrieb den Plan vor dem Review in
+  `mission_steps` und als `.factory/mission-plan.json`; ein fehlender CONTRACT
+  war Befund statt Exit 95. `readers.mjs` liess Stufenjobs den Plan von
+  Missionsgeschwistern lesen.
+- **Warum verworfen.** `0.0.17h` haelt den Plan bis zum gruenen Gate aus
+  `mission_steps` (`factory/lib/mission/advance.mjs:97`, `:103`, `:334`) und gibt
+  ihn dem Pruefer im Prompt (`factory/lib/mission/schedule.mjs:82`). `0.0.17i`
+  setzt `jobSucceeded` (`factory/lib/job-ledger.mjs:14`) und
+  `assertStageOrderable` (`factory/lib/mission/schedule.mjs:23`) als je eine
+  Regel; der Zweig kennt keins von beiden. Ein Port waere eine neue Entscheidung.
+- **Beleg.** `artifacts/dice-mission/protokoll-mission-*.json` traegt die Laeufe
+  12, 13 und 16 mit Stufen, Jobs und Trace, im README dort gefuehrt.
+- `todo.md`: der P1-Punkt zur Missionskette bleibt offen; seine Abnahme verlangt
+  `mission_steps` vor dem Review, und `main` hat das Gegenteil entschieden.
+
+Nachweis: `npm test` GATE pass (1105/1105, not_run=0), `test:docs` Exit 0, `test:missions` 63/63, Chromium ohne root.
+
 ## 0.0.17l — 2026-12-13 — Private Daten raus aus dem getrackten Baum
 
 Keine Funktion, keine Umstrukturierung, keine Historie umgeschrieben.
@@ -276,20 +298,3 @@ dieser Stufe erreicht (`canReachWorker`). Faelle in `hierarchy`.
 - **Belege:** `artifacts/dice-mission/` mit Spiel, Screenshots in Chromium bei
   1440 und 390 px und `dice-mission.zip` (25 KB). Offen bleibt die Missionskette
   selbst; zwei Punkte in `todo.md` unter 2026-12-12.
-
-## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
-
-Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
-(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
-
-- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
-  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
-  additiv, und der Knoten faengt den Zeiger.
-- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
-  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
-- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
-  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
-- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
-  `title`.
-- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
-  fallen beim Wechsel zurueck.

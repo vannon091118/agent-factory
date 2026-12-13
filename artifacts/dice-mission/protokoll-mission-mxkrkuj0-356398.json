@@ -1,0 +1,211 @@
+{
+  "kind": "dice-mission",
+  "label": "lauf12",
+  "startedAt": "2026-12-12T18:44:32.971Z",
+  "goal": "Baue ein kleines Wuerfelspiel als einzelne HTML-Datei `index.html` im Workspace. Zwei Wuerfel werden gewuerfelt, das Ergebnis wird angezeigt, ein Knopf startet neu. Die Datei laeuft ohne Build und ohne Netzwerk direkt im Browser.",
+  "acceptance": "Im Workspace liegt eine einzelne Datei index.html. Sie zeigt zwei Wuerfel mit Augenzahl, einen Knopf zum Wuerfeln und einen Knopf zum Neustart. Nach dem Klick aendert sich das Ergebnis sichtbar; Neustart setzt es zurueck.",
+  "workspace": "dice",
+  "pool": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": 200,
+      "saved": true
+    },
+    {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status": 200,
+      "saved": true
+    }
+  ],
+  "session": {
+    "id": "session-mxkrkuik-8850c5",
+    "status": 201,
+    "workspace": "dice"
+  },
+  "missionStart": {
+    "status": 201,
+    "id": "mission-mxkrkuj0-356398"
+  },
+  "mission": {
+    "id": "mission-mxkrkuj0-356398",
+    "state": "blocked",
+    "stage": "plan",
+    "revision": 1,
+    "error": null,
+    "journal": [
+      {
+        "at": "2026-12-12T18:44:33.080Z",
+        "state": "running",
+        "stage": "plan",
+        "revision": 1,
+        "error": null
+      },
+      {
+        "at": "2026-12-12T18:48:33.208Z",
+        "state": "running",
+        "stage": "plan-review",
+        "revision": 1,
+        "error": null
+      },
+      {
+        "at": "2026-12-12T18:57:03.470Z",
+        "state": "running",
+        "stage": "plan",
+        "revision": 1,
+        "error": null
+      },
+      {
+        "at": "2026-12-12T19:01:03.596Z",
+        "state": "blocked",
+        "stage": "plan",
+        "revision": 1,
+        "error": null
+      }
+    ],
+    "stages": [
+      {
+        "stage": "plan",
+        "state": "blocked",
+        "jobId": "job-mxks1kbo-5c3956",
+        "error": "Stufe plan fehlgeschlagen (Job exit 96, Baumfehler 1, Gatefehler 0, ok)",
+        "report": "Delegierte Jobs Stufe 1/7 sind terminal: thinker complete (Verdict falsifiziert, verfeinerter Plan-Review-Vorschlag als JSON geliefert), atomizer partial/blocked (exit 96, will 3 implement-Schritte, widerspricht Stufe 1/7 Plan-Review). Keine Implementierung in dieser Stufe. Thinker-Plan ist ausreichend für Stage-Konformität; atomizer-Block ist bekanntes Issue, kein neuer Auftrag nötig."
+      },
+      {
+        "stage": "plan-review",
+        "state": "running",
+        "jobId": "job-mxkrpznh-c4a972",
+        "error": null,
+        "report": "Plan-Falsifizierung mission-mxkrkuj0-356398 Stufe 2/7 ist abgeschlossen. static-analyst hat den Plan mit 4 Findings (F1-F4) und verdict 'falsifiziert' terminal done abgeschlossen: identische Acceptance in steps[0] und steps[1], stage_kind 'implement' widerspricht 'Plan-Review, keine Implementierung', id-Praefix 'implement:' nicht nachweisbar, CEO-Ziel nicht im Plan dokumentiert. Keine weiteren Delegationen erforderlich. Ursprünglicher Auftrag (Würfelspiel index.html) ist ein separates Scope-Them"
+      },
+      {
+        "stage": "implement",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "adversarial-review",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "harden",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "final-gate",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      },
+      {
+        "stage": "push",
+        "state": "pending",
+        "jobId": null,
+        "error": null,
+        "report": ""
+      }
+    ]
+  },
+  "jobs": {
+    "total": 9,
+    "byRole": {
+      "atomizer": 2,
+      "thinker": 2,
+      "orchestrator": 3,
+      "static-analyst": 1,
+      "department-manager": 1
+    },
+    "failed": [
+      {
+        "id": "job-mxks1kbo-5c3956",
+        "role": "orchestrator",
+        "state": "blocked",
+        "exit": 96,
+        "error": "1 Kind-Job(s) nicht erfolgreich: atomizer:job-mxks24uo-42d23b/complete_with_errors"
+      }
+    ]
+  },
+  "trace": {
+    "rows": 562,
+    "routingCalls": 54,
+    "tokens": 530307,
+    "providers": [
+      "nvidia"
+    ],
+    "models": [
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    ],
+    "byType": {
+      "orchestrator.persistent": 1,
+      "art_director.persistent": 1,
+      "legacy.team": 1,
+      "gitqa.team": 1,
+      "daemon.start": 1,
+      "capabilities.sync": 1,
+      "http.listen": 1,
+      "config.model_saved": 2,
+      "mission.plan_mechanical": 1,
+      "job.queued": 9,
+      "stage.timing": 130,
+      "mission.stage": 3,
+      "agent.run": 13,
+      "routing.model": 13,
+      "job.workspace": 13,
+      "job.start": 13,
+      "session.context": 13,
+      "session.digest": 13,
+      "context.prompt": 13,
+      "capability.resolved": 17,
+      "routing.pick": 59,
+      "routing.done": 54,
+      "tool.call": 45,
+      "llm.finalize": 2,
+      "routing.rotation": 5,
+      "routing.fallback": 3,
+      "routing.key_wait": 10,
+      "manager.heartbeat": 18,
+      "job.waiting": 4,
+      "manager.wait": 4,
+      "event.dispatch": 14,
+      "guild.turn": 8,
+      "job.end": 9,
+      "skill.learned": 5,
+      "guild.identity": 8,
+      "manager.wake": 4,
+      "handoff.prepared": 4,
+      "job.resume_context": 4,
+      "recovery.sweep": 4,
+      "progression.level_up": 4,
+      "skill.activated": 6,
+      "job.contract": 5,
+      "routing.contract_advance": 3,
+      "routing.contract_retry": 1,
+      "mission.report": 10,
+      "review.independence": 1,
+      "skill.upgraded": 1,
+      "skill.xp": 2,
+      "mission.falsification_block": 1,
+      "mission.replanned": 1,
+      "mission.blocked": 1,
+      "escalation.open": 1,
+      "board.post": 1
+    }
+  },
+  "game": {
+    "path": "factory/workspaces/tmp/dice/index.html",
+    "exists": false,
+    "bytes": 0
+  },
+  "finishedAt": "2026-12-12T19:01:03.609Z",
+  "exit": 2,
+  "daemonLog": "factory daemon [development]: http://127.0.0.1:33197  db=factory/test/.tmp/dice/lauf12/factory.db  (Entwicklung)\n"
+}
