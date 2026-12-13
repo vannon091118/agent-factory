@@ -600,13 +600,17 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
    `capabilities`, `hierarchy`, `sessions`, `skills`) —
    jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
-   entschieden wurde; die drei schweren Kerntests
-   `mission`, `releaseLocal` und `progression` sind **separiert**:
+   entschieden wurde; die schweren Kerntests
+   `mission`, `releaseLocal`, `progression` und seit 13.12.2026 auch
+   `delegation` sind **separiert**:
    sie laufen bei jedem `npm test` nach dem 60-s-Pool seriell und ohne
    Wanduhr, und ihre Ergebnisse zählen in dasselbe Gate. Der Grund ist der
    Host, nicht die Assertion — auf einem langsamen Windows-Rechner kippen sie
    im Pool an Prozessstarts und Wandzeit; die Mission war grün, aber zu
-   langsam, Release und Progression verloren ihre Kindprozesse. Die Laufzeit
+   langsam, Release und Progression verloren ihre Kindprozesse. Die
+   Delegationskette braucht auf dem langsamen Host 209 s allein und lief mit
+   dem Pool-Deckel 300 s in die Zeitgrenze (30 von 39, kein FAIL); `budgets.mjs`
+   sagt für diesen Fall selbst: eigener Block, kein Pool. Die Laufzeit
    steht ausschließlich im Messblock
    `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
    eine Ordnungsschätzung für die Reihenfolge, kein Messwert. Die Gate-Summe

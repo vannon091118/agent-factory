@@ -493,7 +493,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
 // 13.12.2026, registry:record: nativeSum 2725 -> 2737 (gemessen, nicht geschaetzt).
 // 13.12.2026, registry:record: nativeSum 2737 -> 2738 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2738 }
+// 13.12.2026, registry:record: gate 53 -> 52, deep 87 -> 88 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2738 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 // 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
 // Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
@@ -833,10 +834,14 @@ export const NATIVE_SUITES = [
   // 13.12.2026 nachgemessen, nicht uebernommen: `estMs` 36958 stammte vom
   // 06.12. Ein Lauf braucht hier 209 s allein — und 221 s auf `origin/main`
   // ohne meine Aenderungen. Die Suite wurde also nicht langsamer, der Rechner
-  // ist es. 3x 209000 ms waeren 627 s, es greift der Deckel `BUDGET_MAX_MS`
-  // (300 s). Kein Timeout wird dadurch stiller: ueber 300 s bleibt ein
-  // Timeout ein Timeout, und `budgetNote` nennt den Deckel beim Namen.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, lock: 'port-7814', gate: true },
+  // ist es. Der Schaetzwert ist nachgezogen (209000), aber der Deckel
+  // `BUDGET_MAX_MS` (300 s) reichte im Pool trotzdem nicht: der Lauf kam bei
+  // 30/39 an, kein FAIL, nur Wandzeit. `budgets.mjs` nennt den Ausweg selbst
+  // („eine Suite, die 150 s braucht, ist ein eigener Block, kein Pool“), also
+  // laeuft sie separiert: seriell nach dem Pool, eigenes Timeout 600 s, kein
+  // Pool-Deckel — und weiter Pflicht, ihre Ergebnisse zaehlen ins selbe Gate.
+  // Am Inhalt der Pruefung aendert das nichts: dieselben 39 Faelle.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 209000, lock: 'port-7814', separated: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },

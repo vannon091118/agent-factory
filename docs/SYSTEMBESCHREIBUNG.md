@@ -801,7 +801,7 @@ npm test                              # schnelles Gate inklusive Doku-Check
 npm run test:scope -- ui              # nur die Bereiche, die der Zweig anfasst (Sekunden)
 npm run test:scope:auto               # Bereiche aus `git diff --base origin/main` ableiten
 npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E
-npm run test:separated                # Mission, lokales Release, Progression seriell
+npm run test:separated                # Mission, lokales Release, Progression, Delegation seriell
 npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
 npm run test:deep:e2e                 # Tiefenabnahme mit zugeschaltetem E2E
 npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
@@ -843,7 +843,8 @@ npm run hooks:install                 # lokale Hooks aktivieren
 `npm test` ist das **schnelle Gate**: Es fährt die Suiten mit `gate: true` aus
 `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows
 standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated`
-markierten Kerntests — Mission, lokales Release, Progression — seriell und ohne
+markierten Kerntests — Mission, lokales Release, Progression, Delegationskette —
+seriell und ohne
 Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated`
 fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes
 Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist,
