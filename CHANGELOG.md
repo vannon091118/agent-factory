@@ -31,6 +31,38 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17k — 2026-12-12 — Das Terminalkind hat kein HOME und keine Credentials
+
+**Zweig `fix/terminal-ohne-credentials`**, von `origin/main` @ `afafcca` (#163).
+Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
+
+- **Der Defekt.** `runFactoryCommand` startete jedes Kommando als Login-Shell
+  (`-lc`) mit dem echten `HOME`; damit lagen `~/.gitconfig`, `~/.ssh`,
+  `~/.netrc` und jeder dort eingetragene Credential-Helper im Zugriff des
+  Agenten. Der Textfilter `gitPublishVerb` ist kein Ersatz: `git -c
+  alias.p=push p origin main`, `echo push | xargs git`, `V=push; git $V origin
+  main`, `git send-pack` und `node -e "execSync('git push')"` kamen durch.
+- **Die Wand.** `safeEnv` erbt `HOME`/`USERPROFILE` nicht mehr. Jeder Aufruf
+  bekommt ein leeres Verzeichnis (`createIsolatedHome`), das `finish()` wieder
+  loescht. `GIT_CONFIG_GLOBAL` und `GIT_CONFIG_SYSTEM` zeigen auf `/dev/null`
+  (`NUL` unter Windows), `GIT_CONFIG_NOSYSTEM=1`; `GIT_ASKPASS`,
+  `SSH_AUTH_SOCK` und `GIT_SSH_COMMAND` stehen in keiner Liste.
+- **`-lc` ist `-c`.** PATH steht in `env`, die Login-Shell loeste nichts auf;
+  sie las nur `/etc/profile` und `~/.profile` — die Dateien mit Key-Setups.
+  Der Textfilter bleibt unveraendert: er ist der Guertel, nicht die Wand.
+- **Neue Faelle in `safeEnv` (11 -> 16).** `safeenv.home_override`,
+  `terminal.env_no_user_home`, `terminal.git_config_global_empty`,
+  `terminal.push_has_no_credentials` (lokaler 401-Server: Exit 128, "could not
+  read Username", kein Filtertext) und `terminal.normal_command_still_works`.
+- **Rueckfallprobe, gemessen.** HOME im Kind wieder auf `process.env.HOME`
+  gesetzt: `terminal.env_no_user_home` ist rot (HOME gleich Benutzer-HOME,
+  4 Dateien). Zurueckgedreht: gruen. Das ist der Nachweis, keine Behauptung.
+- **Belege.** `npm ci` Exit 0, `npm run test:docs` Exit 0, `npm test` `GATE
+  pass` mit `pass=1105 fail=0 skip=0 not_run=0 run=complete` (115,8 s),
+  `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
+  Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
+  `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.
+
 ## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
 
 **Zweig `fix/waechter-ratchet-und-hook`**, von `origin/main` @ `dae5a0d` (#162),
@@ -228,69 +260,3 @@ Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
   `title`.
 - **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
   fallen beim Wechsel zurueck.
-
-## 0.0.17d — 2026-12-12 — Jeder Klick sagt, was er tut
-
-**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `ec14fbf` (`#148`) per
-Merge nachgezogen, keine neue Abhaengigkeit.
-
-**P0: der Daemon lieferte eine leere Seite.** `factory/shared/domain.mjs` wird
-als `/ui/domain.js` ausgeliefert und importiert die Ereignis-Sprache relativ
-(`./ereignis-sprache.mjs`). Der Browser fragte `/ui/ereignis-sprache.mjs` an,
-die Allowlist in `factory/server/static.mjs` kannte die Datei nicht: 404, Boot
-brach ab, `#app-shell` blieb leer, 0 Knoepfe, 0 Bilder. `npm test` merkte es
-nicht, weil keine Suite die Seite im Browser bis zum Inhalt fuhr. Jetzt liefert
-der Daemon dieselbe Datei unter demselben Pfad; `daemon.rendert` in
-`factory/test/ui-klick.mjs` faehrt 1440 und 390 px bis zum gerenderten Inhalt
-und wird ohne die Route rot.
-
-**Entwicklerenglisch raus.** Akte: `Owner` und `Owner-History` heissen
-„Gefuehrt von“ und „Fruehere Fuehrungen“, `Instanz` samt Kennung, `Tokens`,
-`tok`, `ctx`, `X / Y XP (47 %)` und `(history_median_calibrated)` sind weg;
-sichtbar sind Zustand, Zeit, „Noch N EP bis zur naechsten Stufe“ und ein Satz
-zur Eichung. Uebergaben nennen Figuren statt Rollen. Skill-Pool: „Bündeln: an“,
-„Meisterkraefte bündeln“, „Stufe“ statt `Lv`, „EP“ statt Skill-XP, keine
-Gewichtszahl. `Contract ungueltig` wird „Regel verletzt“, ein unbekannter
-GitHub-Zustand heisst „Unbekannt“, nicht `failed`.
-
-**Namen und Klone.** Rollen ohne Personennamen zeigten ihren Schluessel
-(`code-searcher`, `compress`). `nameFor()` liefert jetzt die vorhandene Gattung
-(„Spurenleserin“, „Gargoyle“). Steht dieselbe Rolle mehrfach auf der Buehne,
-traegt jede weitere Instanz ihren Sitz („Ren · Sitz 2“), abgeleitet aus dem
-Szenenknoten — keine neue Identitaet, keine erfundene Ziffer.
-
-**Nullzeilen und Dichtezahlen.** Vier Nullen in der Kopfzeile sind ein Satz
-geworden („Noch keine Meldung unterwegs“), der Fokus steht als `8/10` ohne
-`Marker 0`, `0/40 RPM` heisst „0 von 40 Anfragen“, `% Last` heisst „ruht“ oder
-„Auslastung N %“, `Q/E` heisst „Qualitaet / sparsam“, Team sagt „Figuren“ und
-„Plaetze“ statt `17/12`.
-
-**Instanzen statt Klonarmee.** Drei Instanzen derselben Rolle hiessen dreimal
-„Hana“; die Plakette trennt jetzt Name, Rollenetikett (Gattung aus der
-Cast-Quelle) und Sitz: „Hana · Sitz 2“; die Gattung (Runenleserin) steht im Titel und im
-aria-Label, weil sie auf der 132-px-Plakette zu „Runen…“ abgeschnitten wurde.
-Auch die erste Instanz nennt ihren Sitz. `archetypeFor()` in `factory/ui/cast.js`
-liefert das Etikett,
-`BoardPanel` zaehlt „Figuren im Dienst“ statt Rollen und vergibt eindeutige
-Keys (drei gleiche Rollen warfen vorher eine React-Warnung ueber doppelte
-Keys). Neuer Klickfall `buehne.instanzen`: drei echte Instanzen im Daemon,
-Statusantwort auf diese drei gesetzt (die Buehne zeigt sechs, die Legacy-Team-
-Zeilen sind nicht pensionierbar), drei unterscheidbare Plaketten, Klick auf die
-zweite oeffnet ihre Akte, Beleg `artifacts/ui-klick/klone-1440.png`.
-
-**„Basis: unbekannt“ war nie erreichbar.** Gemessen: `calibrationBasis` kommt
-ausschliesslich als `calibrated_baseline` oder `default_baseline`
-(`factory/lib/progression/rules.mjs:44`, `factory/ui/progression.js:183`). Der
-Zweig lief nie und behauptete fuer jeden anderen Wert „unbekannt“. Er sagt
-jetzt „Basis: ohne Angabe“ mit dem Titel „Keine Basis gemeldet“; der Klickfall
-prueft zusaetzlich, dass das Etikett nicht „unbekannt“ lautet.
-
-**Telefon.** Der Raum schrumpfte auf 197 px Hoehe. Unter 899 px behaelt die
-Buehne ihre Fassung (760x401) und wird im `netwrap` gepannt; unter 560 px
-bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
-
-**Geprueft.** `npm run test:ui:klick`: 39/39 (neu `daemon.rendert`).
-`npm test`: GATE pass, 1006/1006, 0 skip. `npm run test:docs`: gruen.
-`ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
-die neue Suite nicht als ungemappt meldet; `registry:record` hat die
-Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
