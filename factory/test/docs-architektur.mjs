@@ -295,7 +295,7 @@ const ANKER = [
   [SRV_AGENTS, 21, "route === '/api/agents' && req.method === 'GET'"],
   [SRV_AGENTS, 26, "route === '/api/agents' && req.method === 'POST'"],
   // 465 statt 460: `DELETE /api/sessions/:id` prueft `confirm=1` davor.
-  [SRV_FLOW, 465, "route === '/api/patches'"],
+  [SRV_FLOW, 476, "route === '/api/patches'"],
   [SRV_SYSTEM, 66, "route === '/api/routing'"],
   [SRV_SYSTEM, 71, "route === '/api/model-scores'"],
   // +19 Zeilen: die Capability-Route uebersetzt typisierte Fehler (502/409/400)
@@ -330,8 +330,8 @@ const ANKER = [
   ['factory/lib/orchestrator/state.mjs', 8, 'contractSchema:'],
   ['factory/lib/orchestrator/state.mjs', 10, 'dynamicRoles:'],
   ['factory/lib/orchestrator/state.mjs', 11, 'roleModes:'],
-  ['factory/lib/orchestrator/init.mjs', 22, 'export async function init()'],
-  ['factory/lib/orchestrator/init.mjs', 68, 'function recoverCrashedRun()'],
+  ['factory/lib/orchestrator/init.mjs', 20, 'export async function init()'],
+  ['factory/lib/orchestrator/restart.mjs', 130, 'export function planJobResume(row,'],
   ['factory/lib/orchestrator/tick.mjs', 20, 'function heartbeat()'],
   ['factory/lib/orchestrator/lifecycle.mjs', 11, "export function status(sessionId = '')"],
   ['factory/lib/orchestrator/lifecycle.mjs', 15, 'export async function shutdown()'],
