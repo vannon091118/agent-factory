@@ -179,6 +179,23 @@ try {
   const closedMission = getMission(second.mission.id)
   ok('mission.session_closed_blocks', closedMission.state === 'blocked', `${closedMission.state}/${closedMission.stages[1]?.state}`)
 
+  // Stufen-Wiederholung (Audit): ein Fehlversuch startet die Stufe neu statt
+  // sofort zu blockieren. Dieser Helfer faehrt dieselbe Fehlerform auf jedem
+  // Retry-Job, bis die Versuche erschoepft sind und die Mission blockiert.
+  const exhaustStageRetries = async (missionId, failJob) => {
+    for (let round = 0; round < 4; round += 1) {
+      const missionNow = getMission(missionId)
+      if (missionNow.state === 'blocked') return missionNow
+      const stage = missionNow.stages.find((row) => row.jobId && (row.state === 'running' || row.state === 'starting'))
+      if (!stage) return missionNow
+      const jobRow = get('SELECT * FROM jobs WHERE id = ?', stage.jobId)
+      if (!jobRow) return missionNow
+      await failJob(round, jobRow)
+      await advanceMissions()
+    }
+    return getMission(missionId)
+  }
+
   const thirdSession = sessionFor('Mission Kindfehler')
   const third = await startMission({ goal: 'Dritte Mission.', sessionId: thirdSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), third.job.id)
@@ -186,21 +203,35 @@ try {
        SELECT ?, role, 'Kindfehler', 'complete', 95, created_at, id, session_id, created_at FROM jobs WHERE id = ?`, 'job-mission-failed-child', third.job.id)
   await advanceMissions()
   const failedMission = getMission(third.mission.id)
-  ok('mission.child_failure_blocks', failedMission.state === 'blocked' && /Baumfehler/.test(failedMission.stages[0].error || ''), `${failedMission.state}/${failedMission.stages[0].error}`)
+  ok('mission.child_failure_retries', failedMission.state === 'running' && failedMission.stages[0].jobId !== third.job.id, `${failedMission.state}/${failedMission.stages[0].jobId}`)
+  const exhaustedChild = await exhaustStageRetries(third.mission.id, async (round, jobRow) => {
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), jobRow.id)
+    run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id, finished_at)
+         SELECT ?, role, 'Kindfehler', 'complete', 95, created_at, id, session_id, created_at FROM jobs WHERE id = ?`, `job-mission-failed-child-r${round}`, jobRow.id)
+  })
+  ok('mission.child_failure_blocks', exhaustedChild.state === 'blocked' && /Baumfehler/.test(exhaustedChild.stages[0].error || ''), `${exhaustedChild.state}/${exhaustedChild.stages[0].error}`)
 
   const fourthSession = sessionFor('Mission ohne Gate')
   const fourth = await startMission({ goal: 'Vierte Mission.', sessionId: fourthSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0 WHERE id = ?`, fourth.job.id)
   await advanceMissions()
   const gateMission = getMission(fourth.mission.id)
-  ok('mission.contract_gate', gateMission.state === 'blocked' && /Contract fehlt/.test(gateMission.stages[0].error || ''), `${gateMission.state}/${gateMission.stages[0].error}`)
+  ok('mission.contract_gate_retries', gateMission.state === 'running' && gateMission.stages[0].jobId !== fourth.job.id, `${gateMission.state}/${gateMission.stages[0].jobId}`)
+  const exhaustedGate = await exhaustStageRetries(fourth.mission.id, async (round, jobRow) => {
+    run(`UPDATE jobs SET state = 'complete', exit = 0, finished_at = ? WHERE id = ?`, new Date().toISOString(), jobRow.id)
+  })
+  ok('mission.contract_gate', exhaustedGate.state === 'blocked' && /Contract fehlt/.test(exhaustedGate.stages[0].error || ''), `${exhaustedGate.state}/${exhaustedGate.stages[0].error}`)
 
   const wrongSession = sessionFor('Mission falsche Rolle')
   const wrong = await startMission({ goal: 'Fuenfte Mission.', sessionId: wrongSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor('thinker'), new Date().toISOString(), wrong.job.id)
   await advanceMissions()
   const wrongMission = getMission(wrong.mission.id)
-  ok('mission.role_gate', wrongMission.state === 'blocked' && /Contract-Rolle/.test(wrongMission.stages[0].error || ''), `${wrongMission.state}/${wrongMission.stages[0].error}`)
+  ok('mission.role_gate_retries', wrongMission.state === 'running' && wrongMission.stages[0].jobId !== wrong.job.id, `${wrongMission.state}/${wrongMission.stages[0].jobId}`)
+  const exhaustedRole = await exhaustStageRetries(wrong.mission.id, async (round, jobRow) => {
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor('thinker'), new Date().toISOString(), jobRow.id)
+  })
+  ok('mission.role_gate', exhaustedRole.state === 'blocked' && /Contract-Rolle/.test(exhaustedRole.stages[0].error || ''), `${exhaustedRole.state}/${exhaustedRole.stages[0].error}`)
 
   // Ab hier ungebundene Sessions: ihr Store ist der globale. Fixture-SQL
   // folgt dem Kontext, also ehrlich zurueckschalten.
@@ -211,7 +242,13 @@ try {
   run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id)
        VALUES ('job-mission-blocked-child', 'thinker', 'blockiertes Kind', 'blocked', NULL, ?, ?, ?)`, new Date().toISOString(), sixth.job.id, blockedSession.id)
   await advanceMissions()
-  const blockedChildMission = getMission(sixth.mission.id)
+  const firstBlockedTry = getMission(sixth.mission.id)
+  ok('mission.blocked_child_retries', firstBlockedTry.state === 'running' && firstBlockedTry.stages[0].jobId !== sixth.job.id, `${firstBlockedTry.state}/${firstBlockedTry.stages[0].jobId}`)
+  const blockedChildMission = await exhaustStageRetries(sixth.mission.id, async (round, jobRow) => {
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), jobRow.id)
+    run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id)
+         VALUES (?, 'thinker', 'blockiertes Kind', 'blocked', NULL, ?, ?, ?)`, `job-mission-blocked-child-r${round}`, new Date().toISOString(), jobRow.id, blockedSession.id)
+  })
   ok('mission.blocked_child_blocks', blockedChildMission.state === 'blocked' && /Baumfehler/.test(blockedChildMission.stages[0].error || ''), `${blockedChildMission.state}/${blockedChildMission.stages[0].error}`)
 
   // Ein reparierter Fehlversuch: derselbe Parent, dieselbe Rolle, spaeterer
@@ -410,6 +447,8 @@ try {
     falsNow.stage === 'plan' && falsNow.state === 'running' && Number(falsRow?.replan_pending) === 1 &&
       Number(falsTrace?.n) === 1 && Number(falsSteps?.n) === 0 && planRow?.state !== 'complete',
     `${falsNow.stage}/${falsNow.state}/${falsRow?.replan_pending}/${falsTrace?.n}/${planRow?.state}/steps=${falsSteps?.n}`)
+  const planMissing = withGlobal(() => get("SELECT COUNT(*) AS n FROM events WHERE type = 'mission.plan_missing' AND json_extract(data, '$.missionId') = ?", fals.mission.id))
+  ok('falsification.plan_missing_traced', Number(planMissing?.n) >= 1, String(planMissing?.n))
 
   // Ein echter Kind-Baum statt eines handgeschriebenen Stufen-Contracts: das
   // Urteil steht im `evil-twin`-Kind, nicht im Stufenjob. Vorher las der Replan
@@ -506,9 +545,14 @@ try {
     const offReview = getMission(off.mission.id).stages.find((stage) => stage.stage === 'plan-review')
     run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, blockingContract, new Date().toISOString(), offReview.jobId)
     await advanceMissions()
-    const offNow = getMission(off.mission.id)
+    const offRetry = getMission(off.mission.id)
+    ok('falsification.switch_off_retries_first', offRetry.state === 'running' && offRetry.stage === 'plan-review', `${offRetry.stage}/${offRetry.state}`)
+    const offNow = await exhaustStageRetries(off.mission.id, async (round, jobRow) => {
+      run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, blockingContract, stamp(), jobRow.id)
+    })
     // Ohne Schalter gibt es keine zweite Planungsrunde: der blockierende Review
-    // bleibt ein Stufenfehler (Phase-2-Gate) und die Mission stoppt sichtbar.
+    // bleibt ein Stufenfehler (Phase-2-Gate) und die Mission stoppt sichtbar —
+    // nach den Stufen-Wiederholungen, nicht beim ersten Fehlversuch.
     // Der Schalter schaltet die Schleife ab, nicht die Wahrheit ueber `block`.
     const offRow = get('SELECT replan_pending FROM missions WHERE id = ?', off.mission.id)
     ok('falsification.switch_off_no_replan',

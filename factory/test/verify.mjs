@@ -705,12 +705,18 @@ if (separatedOnly && units.length === 0) {
   console.error('Keine separierten Suiten markiert — `--separated` haette nichts zu fahren.')
   process.exit(1)
 }
-// Der separierte Block ist seit 13.12.2026 kein Teil der Standardlinie mehr:
-// gemessen 348,4 s fuer vier Teile (progression 38,9 s, releaseLocal 39,6 s,
-// mission 42,2 s, delegation 227,6 s) bei 678,9 s Gesamtlauf. Er laeuft auf
-// ausdrueckliche Anweisung (`npm run test:separated`) oder im Tiefenlauf, wo
-// dieselben Teile im Pool stehen.
-const separatedUnits = []
+// Der separierte Block laeuft in der Standardlinie seriell NACH dem Pool
+// und zaehlt ins Gate (Audit): er war seit 13.12.2026 aus der Standardlinie
+// genommen — der Kopfkommentar dieser Datei behauptete das Gegenteil. Die
+// gemessenen 348,4 s (progression 38,9 s, releaseLocal 39,6 s, mission
+// 42,2 s, delegation 227,6 s) sind der Preis des Gates, kein Grund, sie
+// still auszuklammern. Im Tiefenlauf stehen dieselben Teile im Pool;
+// `npm run test:separated` faehrt nur den Block.
+const separatedUnits = (!deep && !separatedOnly && !scopeMode && !dockerOnly)
+  ? SEPARATED_SUITES.map((suite, index) => ({
+      ...suite, timeoutMs: budgetFor(suite), kind: 'suite', index, label: suite.key,
+    }))
+  : []
 ranKeys = new Set([...units, ...separatedUnits].map((unit) => unit.key))
 if (!dockerOnly) {
   if (scopeMode) {
@@ -747,6 +753,25 @@ if (!dockerOnly) {
       const separatedStart = Date.now()
       await runPool(separatedUnits, 1)
       console.log(`SEPARAT  ${SEPARATED_KEYS.length} Teile in ${((Date.now() - separatedStart) / 1000).toFixed(1)}s · Ergebnisse zaehlen ins Gate`)
+    }
+    // Rot-Beweis als Gate (Audit): prove-red bricht je Fall eine Zeile und
+    // verlangt den FAIL der zustaendigen Suite. Seriell nach allem, weil es
+    // Quelltext kurz mutiert — im Pool waere das ein Rennen gegen alle Leser.
+    if (!separatedOnly && !scopeMode) {
+      const proveRun = spawnSync(process.execPath, [path.resolve(here, '..', '..', 'factory', 'tools', 'prove-red.mjs')], {
+        cwd: path.resolve(here, '..', '..'), encoding: 'utf8', timeout: 900_000,
+      })
+      const proveOut = `${proveRun.stdout || ''}\n${proveRun.stderr || ''}`
+      process.stdout.write(proveOut.endsWith('\n') ? proveOut : `${proveOut}\n`)
+      const proveGreen = proveRun.status === 0 && !/GRUEN \(kein Beweis\)|NICHT AUSGEFUEHRT/.test(proveOut)
+        && /Brueche wurden rot gesehen/.test(proveOut)
+      if (!proveGreen) {
+        failed = true
+        budgetBreaches.push('prove-red (Rot-Beweis fehlt)')
+        console.error('PROVE-RED  FAIL — ein Bruch wurde nicht rot gesehen')
+      } else {
+        console.log('PROVE-RED  ok — alle Brueche rot gesehen')
+      }
     }
   }
 }

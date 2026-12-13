@@ -74,6 +74,11 @@ export async function recordFalsification(mission, stage, job, decision) {
   })
   if (decision.abort) return
   const at = nowIso()
+  // Die abgewiesene Planrunde ist nicht angenommen: ihre persistierten
+  // Schritte werden verworfen, damit die neue Runde dieselbe Revision neu
+  // schreiben kann — sonst blockiert der Persistenz-Guard den besseren Plan
+  // und die Pruefstufe liest den verworfenen Stand.
+  run('DELETE FROM mission_steps WHERE mission_id = ? AND revision = ?', mission.id, decision.revision)
   run(
     "UPDATE mission_stages SET state = 'pending', job_id = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'plan'",
     at, mission.id,

@@ -18,6 +18,16 @@ export function freePort() {
   })
 }
 
+// Hermetik: Fixture-Daemons erben keine Live-Keys aus der Shell. Ein
+// bewusst leerer Prozesswert blockiert in der Key-Aufloesung auch die
+// Projekt-.env. Suites mit echtem Key-Bedarf (Dice, Live) reichen ihn
+// explizit ueber den `env`-Parameter durch — der Aufrufer gewinnt.
+const BLANK_KEYS = {
+  NVIDIA_API_KEY: '', NVIDIA_API_KEYS: '', NVIDIA_NIM_API_KEY: '', FACTORY_API_KEY: '', AGENT_KEYS: '',
+  AGNES_API_KEY: '', AGNES_API_KEY_2: '', OPENROUTER_API_KEY: '', GROQ_API_KEY: '', MISTRAL_API_KEY: '',
+  GEMINI_API_KEY: '', GOOGLE_API_KEY: '', CEREBRAS_API_KEY: '', TOGETHER_API_KEY: '', GITHUB_TOKEN: '', GH_TOKEN: '', OPENAI_API_KEY: '',
+}
+
 export async function startDaemon({ root, dataDir, name = 'daemon', env = {}, attempts = 80, port = null } = {}) {
   const daemonPort = port || await freePort()
   const dir = path.join(dataDir, name)
@@ -26,6 +36,7 @@ export async function startDaemon({ root, dataDir, name = 'daemon', env = {}, at
     cwd: root,
     env: {
       ...process.env,
+      ...BLANK_KEYS,
       ...env,
       FACTORY_PORT: String(daemonPort),
       FACTORY_HOST: '127.0.0.1',

@@ -1,16 +1,17 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `3abe3a8` (#161, gemergt), `0.0.17i`,
-Zweig `main`.
+Stand: **13.12.2026**, Basis `main` @ `8081b4b` (#178, gemergt), `0.0.19`,
+Zweig `feat/audit-ui-modular`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
---reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
-stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
+--reverse -S <Titel> -- '*.md'`), gruppiert unter der Überschrift seines
+Erstdatums. Erledigtes und Entscheidungen stehen mit Commit-Hash im
+[`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 59 Punkte, 52
-`beauftragt`, 7 `Eigentümer`, 57 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 15, `P2` 44. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 55 Punkte, 50
+`beauftragt`, 5 `Eigentümer`, 53 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 12, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -33,23 +34,6 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-12
 
-- [ ] `beauftragt` `P1` **Missionskette endet in `plan-review`** (2026-12-12).
-  Lauf `mission-mxkahx2u-65fedc`: `plan` complete, danach Falsifizierer mit Exit
-  95/96 (`job-mxkappcn-329ba5`, `job-mxkavhc6-a1d110`, `job-mxkay6dq-7892a3`),
-  `mission_steps` = 0. Ohne maschinenlesbaren Plan hat der Prüfer keine Quelle;
-  der Plan der Stufe 1 wird nicht persistiert. Abnahme: Plan der Planungsstufe
-  liegt in `mission_steps`, `plan-review` liest ihn, und die Stufe endet ohne
-  Exit 95/96 bei leerem Workspace.
-- [ ] `beauftragt` `P1` **Schlüsselfenster 4–7 Anfragen** (2026-12-12). Derselbe
-  Lauf: `alle Schluessel gesperrt (nvidia#key#0=rpm:4,inflight:0,cap:4,
-  freiIn:49676)` beendet den Stufenjob mit Exit 3. Warten auf der letzten Route
-  ist jetzt erlaubt (`keyWaitAttempts`), das Fenster bleibt aber zu klein für
-  eine Stufe mit sechs Delegationen. Abnahme: messen, wie viele Aufrufe eine
-  Stufe braucht, und das Budget je Stufe begrenzen oder Schlüssel bündeln.
-- [ ] `Eigentümer` `P2` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
-  `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
-  `kante`; `warm` bleibt Standard, bis der Betreiber entscheidet. Abnahme:
-  gewählte Variante als Standard, `?variante=` bleibt Vergleichsschalter.
 - [ ] `beauftragt` `P2` **Cast-Akzente als Tokens** (2026-12-12). Zehn Akzente stehen
   als Hex in `factory/ui/cast.js`; auf heller Fläche (`tinte`) liegen sie bei
   1.13–2.42:1, auf dunklen Flaechen bei 6.5–15:1. Abnahme: Akzent je Fläche als
@@ -58,11 +42,6 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-05
 
-- [ ] `Eigentümer` `P1` **Docker-E2E ist nie grün belegt** (2026-12-05). Die Suiten
-  warten auf `#jobform`, `#drawer`, `#filters`; die IDs existieren in der
-  React-Shell (`factory/web/DockComposer.jsx:183`, `factory/web/DrawerHost.jsx:809`,
-  `factory/web/TracePanel.jsx:83`). Abnahme: grüner Docker-Lauf mit Provider und Log — hier
-  nicht fahrbar.
 
 ## 2026-12-06
 

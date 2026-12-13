@@ -51,6 +51,11 @@ if (!fs.existsSync(abs(DOC))) {
   process.exit(1)
 }
 const doc = source(DOC)
+// Der Sweep gilt fuer beide Landkarten: ARCHITEKTUR (Module) und
+// SYSTEMBESCHREIBUNG (Betrieb). Eine Datei ohne Sweep waere eine Behauptung
+// ohne Pruefung (Audit: Anker-Gate existierte nur teilweise).
+const DOCS = [DOC, 'docs/SYSTEMBESCHREIBUNG.md']
+const docTexts = DOCS.map((rel) => ({ rel, text: source(rel) }))
 report('docs.exists', doc.trim() ? [] : ['Dokument ist leer'], `${lineCount(DOC)} Zeilen`)
 
 // Pfade im Dokument sind relativ: mal ab Repo-Wurzel, mal ab `factory/`, mal
@@ -72,7 +77,9 @@ const resolveRef = (ref) => {
 
 // --- 1. Jeder Modulpfad im Dokument existiert ----------------------------
 const mentioned = new Set()
-for (const match of doc.matchAll(/`((?:[\w.-]+\/)+[\w.-]+\.(?:mjs|js|jsx))`/g)) mentioned.add(match[1])
+for (const { text } of docTexts) {
+  for (const match of text.matchAll(/`((?:[\w.-]+\/)+[\w.-]+\.(?:mjs|js|jsx))`/g)) mentioned.add(match[1])
+}
 const missing = [...mentioned].filter((rel) => !resolveRef(rel) && !fs.existsSync(abs(rel)))
 report('docs.modules_exist', missing.map((rel) => `${rel}: Datei fehlt`), `${mentioned.size} genannte Dateien loesen auf`)
 
@@ -80,7 +87,7 @@ report('docs.modules_exist', missing.map((rel) => `${rel}: Datei fehlt`), `${men
 // Kurzformen (`:292`, `:80/86`) erben die Datei aus derselben Zeile.
 const sweepFaults = []
 let swept = 0
-for (const row of doc.split('\n')) {
+for (const { rel: docRel, text: docText } of docTexts) for (const row of docText.split('\n')) {
   let current = null
   for (const token of row.matchAll(/`([^`]+)`/g)) {
     const text = token[1].trim()
@@ -91,11 +98,11 @@ for (const row of doc.split('\n')) {
     const numbers = withFile ? withFile[2] : text
     if (!current) continue
     const rel = resolveRef(current)
-    if (!rel) { sweepFaults.push(`${text}: Datei "${current}" fehlt`); continue }
+    if (!rel) { sweepFaults.push(`${docRel} ${text}: Datei "${current}" fehlt`); continue }
     const lines = numbers.split(/[/–-]/).map((part) => Number(part.replace(':', ''))).filter((n) => Number.isFinite(n))
     const total = lineCount(rel)
     if (!lines.length || lines.some((n) => n < 1 || n > total)) {
-      sweepFaults.push(`${text}: Zeile ausserhalb von ${rel} (${total})`)
+      sweepFaults.push(`${docRel} ${text}: Zeile ausserhalb von ${rel} (${total})`)
       continue
     }
     swept += 1
@@ -153,8 +160,8 @@ report('docs.anchors', markerFaults, `${MARKER.length} Marker mit Sollinhalt`)
 // einen Ort; das Dokument verweist dorthin.
 const MEASUREMENT = /PASS=|native_expected|wall_ms|GATE pass|GATE fail/
 const measureFaults = []
-doc.split('\n').forEach((line, index) => {
-  if (MEASUREMENT.test(line)) measureFaults.push(`${DOC}:${index + 1} fuehrt einen Messstand (${line.trim().slice(0, 70)})`)
+for (const { rel, text } of docTexts) text.split('\n').forEach((line, index) => {
+  if (MEASUREMENT.test(line)) measureFaults.push(`${rel}:${index + 1} fuehrt einen Messstand (${line.trim().slice(0, 70)})`)
 })
 report('docs.no_measurement', measureFaults, 'kein zweiter Messstand im Dokument')
 

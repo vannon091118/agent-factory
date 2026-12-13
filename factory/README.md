@@ -1,14 +1,13 @@
 # factory — lokaler Daemon
 
-Ein Prozess, ein Worker-Pool (Default 3, bis 8), eine SQLite-Datei. Rollen aus
-`factory/roles`, Skills aus `skill/`, Contracts aus `factory/contracts`.
-Standardadresse: `http://127.0.0.1:7717`, Datenbank `factory/data/factory.db`
-(überschreibbar über `FACTORY_DB` oder `FACTORY_DATA_DIR`).
+Ein Prozess, ein Worker-Pool (Default 3, bis 8), SQLite je Workspace.
+Rollen aus `factory/roles`, Skills aus `skill/`, Contracts aus
+`factory/contracts`. Standardadresse: `http://127.0.0.1:7717`.
 Keine Laufzeit-Abhängigkeiten außer Node ≥ 24.15 (`node:sqlite`).
 
-Diese Datei ist nur der Start. Sie führt **keine** zweite Mechanik, keine
-Testmatrix und keinen zweiten Messstand — die alte 1.041-Zeilen-Fassung ist
-in der Git-Historie erhalten und durch die kanonischen Dokumente ersetzt:
+Diese Datei ist das Betreiber-Handbuch des Daemons. Sie führt **keine**
+zweite Mechanik und keinen zweiten Messstand — was hier steht, verweist
+auf die kanonischen Dokumente, statt sie zu kopieren:
 
 | Frage | Wahrheit steht in |
 |---|---|
@@ -34,10 +33,33 @@ Für den Browser-E2E einmalig die Browser-Bibliotheken bereitstellen; welche
 Kommandos wann Pflicht, Tiefenlauf oder manuell sind, steht als Tabelle in
 der Systembeschreibung unter „Tests und Nachweise“.
 
-## Persistenz in fünf Sätzen
+## Architektur
+
+Der Daemon ist ein HTTP-Prozess mit Worker-Pool: `factory/server.mjs` bindet,
+prüft Token/Origin/Host und reiht Routengruppen aneinander
+(`server/routes/{system,agents,flow,github}.mjs`). Der Orchestrator
+(`factory/lib/orchestrator/`) besitzt Pump, Heartbeat, Turn-Ausführung und
+Wiederaufnahme; die Domänenlogik liegt in `lib/` und teilt reine Regeln über
+`shared/domain.mjs` mit der UI. Die vollständige Landkarte mit Besitz,
+Nahtstellen und Zeilenankern steht in der Architektur.
+
+Der Leitstand (L4) wird vom Daemon selbst aus `factory/ui-dist` ausgeliefert;
+die Dev-Variante läuft über Vite und proxyt `/api` auf denselben Daemon.
+Die Bühne zeigt Delegation, Forum und Gilde als ein Gespräch — Sätze kommen
+aus der gemeinsamen Sprachstelle (`factory/shared/ereignis-sprache.mjs`),
+nie als Rohtext des Modells.
+
+## Persistenz
 
 - SQLite über `node:sqlite`, WAL, `synchronous=FULL`; Mehrzeilen-Schreiben
   in Transaktionen, kein halber Zustand nach Abbruch.
+- **Ein Store je Workspace.** Der globale Store (`FACTORY_DB` bzw.
+  `factory/data/factory.db`) hält Registry, Schlüssel-Overlay, Gilde,
+  Events und alles Globale. Jede Session lebt in `factory/data/stores/<id>/factory.db`
+  ihres Workspace (ungebunden = global): Sessions, Jobs, Missionen,
+  Eskalationen und deren Kinder. Geroutet wird über `db/stores.mjs`
+  (AsyncLocalStorage, Default global). Altbestand wandert beim Start
+  idempotent in die eigenen Stores (`migrateWorkspaceStores`).
 - Ein Schreiber: der Daemon. Die UI redet nur HTTP, der MCP-Server startet
   im Hostbetrieb bei Bedarf den Daemon (`--ensure`).
 - Belege sind eine Wahrheit (`receipts`); Schema und Output-Contract sind
@@ -46,6 +68,89 @@ der Systembeschreibung unter „Tests und Nachweise“.
   Rolle, Rechte, Workspace, Contract), begrenzt und protokolliert — Details
   in der Systembeschreibung, Abschnitt „Hausordnung“.
 - Trace-Events sind auf 50.000 Einträge begrenzt.
+- Leeren auf Zurücksetzen-freie Art geht über
+  `node factory/tools/reset-factory.mjs --confirm-empty` (Daemon gestoppt):
+  löscht alles Operative global und je Workspace-Store, behält
+  Konfiguration. Schlüssel liegen in Env-Dateien und bleiben unberührt.
+
+## Was es tut
+
+Annehmen, zerlegen, delegieren, ausführen, prüfen, bewerten: Ein Auftrag
+wird in der Intake-Leiter entschieden (direkt antworten, ein kurzer Job oder
+eine siebenstufige Mission), von Rollen mit Werkzeugrechten ausgeführt und
+gegen seinen Contract geprüft. Freigaben, Zustände, Routing-Entscheidungen
+und Evidenz gehören der Runtime, nicht dem Prompt. Die Mechanik im Detail
+steht in der Systembeschreibung unter „Hausordnung“ und „Die Leiter“.
+
+## HTTP
+
+Die API ist die einzige Schnittstelle der UI (Loopback, Token- und
+Origin-Gates; Fehlerform `{ error, code, feld?, nextAction? }`):
+
+- `GET /api/health` — Bereit vor/nach dem Boot (`503 booting` bis `ready`).
+- Sessions & Chat: `GET/POST /api/sessions`, Nachrichten, Archiv/Wiederherstellen/Löschen (Löschen braucht `confirm=1`).
+- Intake: `POST /api/intake`, `POST /api/intake/preview` — die Leiter entscheidet Chat/Job/Mission; ein absoluter Pfad im Satz ist die Zugriffsfreigabe und wird als Lese-Job ausgeführt.
+- Jobs & Missionen: Einreihen, Abbrechen (kaskadiert), Nachrichten in laufende Jobs.
+- Forum: `GET /api/board?sessionId=` (session-scharf; ohne Parameter der globale Bestand), Posten mit `sessionId` stempelt den Thread.
+- Workspaces: `GET/POST/DELETE /api/workspaces` (Listen-API ohne Root-Pfade, nur Ordnername), `GET /api/workspaces/browse` zur Auswahl.
+- `GET /api/status?sessionId=`, `/api/events` (SSE), `/api/trace` — der Leitstand liest primär hierüber.
+
+## Lanes: direkt, schnell, Mission
+
+- **Direkt (chat):** eine Modellantwort ohne Werkzeuge. Sie behauptet nie fehlenden Zugriff; was Projektstand braucht, leitet die Runtime vorher als Job um.
+- **Schnell (quick):** ein einzelner Job (Default-Rolle aus der Absicht: Recherche, Test oder Editor). In einem schreibbaren Workspace bekommt er `edit` automatisch; im Direktkanal entscheidet die Leiter, die Rolle bleibt austauschbar.
+- **Mission:** sieben Stufen mit Katalog-Freigabe, Plan-Gate und persistenter Release-Stufe. Der Heartbeat schiebt sie weiter, sobald der Delegationsbaum einer Stufe terminal ist.
+
+Die reine Klassifikation steht in `factory/lib/intake/classify.mjs`, die
+Ausführung in `factory/lib/intake.mjs`.
+
+## GitHub-Konnektor
+
+Der Konnektor (`factory/lib/github/`) verbindet registrierte Repos als
+lokale Klone unter `factory/data/github/` mit verwalteten Worktrees je
+Branch. Nur ein Klon der Fabrik selbst darf Arbeitsbaum einer Mission sein;
+Write-Guards prüfen die Bindung je Job.
+
+### Branch-, Diff- und PR-Übersicht
+
+Die GitHub-Ansicht listet Branches, PRs und Diffs der verbundenen Repos;
+Ground Truth bleibt `gh` bzw. die GitHub-API, der lokale Klon ist Arbeitsstand.
+
+### Optionale Git-QA
+
+Mit Vertrauen (opt-in je Repo) laufen PR-Prüfungen als Jobs gegen den
+Branch; `main` bleibt gesperrt, Pushes nur auf `factory/integration/<branch>`.
+
+## Atomare Patch-Schnittstelle
+
+Änderungen an geschützten Dateien laufen über die Patch-Schnittstelle
+(`factory/patch.mjs`): JSON-beschrieben, Ziel nur unter `FACTORY_PATCH_ROOT`,
+kein Shell-Ersatz und nicht crash-atomar gegen Stromausfall mitten im Rename.
+
+## MCP
+
+`factory/mcp.mjs` exponiert die Factory als MCP-Server über stdio
+(Hostbetrieb startet bei Bedarf den Daemon). Werkzeuge spiegeln die
+HTTP-API; Rechte und Gates gelten identisch. Die vollständige
+Werkzeugliste steht in der Architektur unter der MCP-Spalte.
+
+## Provider-Templates
+
+Providerprofile (Basis-URL, Modelle, Limits) liegen versioniert unter
+`factory/providers/`; entdeckte Modelle und manuelle Pflege landen im
+Overlay (`provider_models`). Capability-Fakten und gelernte Scores sind
+getrennte Tabellen — eine Zahl aus der einen wird nie für die andere verkauft.
+
+## Testmatrix
+
+Pflicht ist der lokale Lauf: `npm run test:docs` (Doku-Gate: Kanon,
+Architektur-Anker, Messstand, Banner, Screenshots) und `npm test`
+(Standardlinie; fährt `test:docs` über `pretest` vorweg, danach die
+Kern-Suiten). Der Pre-Push-Hook fährt `npm test`. Tiefe (`test:deep`),
+separierte Suiten (`test:separated`), Container- und Browser-Läufe stehen als
+Tabelle in der Systembeschreibung unter „Tests und Nachweise“. Neue
+Prüfungen werden in bestehende Suiten eingebaut und per
+`checks:record` ins Manifest eingetragen, statt neue Aufrufer zu erfinden.
 
 ## Schlüssel
 
@@ -56,6 +161,17 @@ gesetzter Prozesswert gewinnt, auch als leerer Wert. `FACTORY_SECRETS_DIR`
 werden nie zurückgegeben oder getrackt; nach außen sichtbar sind nur Name,
 Quelle, Anzahl und `provider#key#n`. Mehrere Schlüssel stehen kommagetrennt
 in einer Variablen.
+
+## Sandbox und Patch-System
+
+Der kanonische Arbeitsweg ist das Workspace-System: jeder Workspace läuft
+in einem eigenen Baum (Git-Worktree) mit eigener Datenbank
+(`factory/data/stores/<id>/factory.db`); der Originalcode wird nie direkt
+angefasst. Änderungen entstehen als Patches und werden nur mit Freigabe
+übernommen — automatisch bei definiertem Schreibrecht im Workspace oder
+per expliziter Freigabe des Nutzers (Opt-in). Der optionale Container
+(`docker-compose.yml`) ist Verpackung für den Daemon, nicht der Arbeitsweg;
+Einzelheiten stehen in der Systembeschreibung (Abschnitt „Starten“).
 
 ## Exit-Codes der Jobs
 
@@ -68,21 +184,24 @@ in einer Variablen.
 | 99 | Laufzeitfehler im Job oder Daemon beim Start abgebrochen |
 | 3 | keine Schlüssel im Primär- und keinem Fallback-Pool (der Fehler nennt den Grund) |
 
-## Docker
-
-Kurzform: Image `node:24-alpine`, Projekt als read-only Bind-Mount, Daten in
-einem benannten Volume unter `/data`, Daemon nur auf Loopback. Die vollständige
-Tabelle und die Pipeline-Kommandos stehen in der Systembeschreibung
-(Abschnitte „Starten und Docker“ und „Docker ist optional“).
-
 ## Grenzen
 
 - Einzelplatzbetrieb auf Loopback. Exponierte Bindungen brauchen einen Token;
   Wildcard-Bindings werden abgewiesen.
 - Werkzeuge sind standardmäßig read-only; Rechte vergibt die Runtime über
-  Rollen und Capabilities, nicht der Prompt.
+  Rollen und Capabilities, nicht der Prompt. Ein ausdruecklich schreibbarer
+  Workspace gilt als Freigabe des Betreibers: Editor-Jobs erhalten dort `edit`
+  automatisch, Terminal-Freigaben werden dauerhaft entschieden.
 - Die Patch-Schnittstelle ist ein Betreiberpfad (JSON statt Skripte, Ziel nur
   über `FACTORY_PATCH_ROOT`), kein Shell-Ersatz und nicht crash-atomar gegen
   Stromausfall mitten im Rename.
 - Ein Contract prüft Struktur und Pflichtfelder — er beweist keine inhaltliche
   Wahrheit. Dafür stehen Diff, Trace, Test und Gegenprüfung.
+
+## Skill-Lernen, Aktivierung und Skill-Outjobs
+
+Abgeschlossene Jobs speisen Telemetrie und den Progression-Ledger. Rollen
+aktivieren Skills aus ihrem Vorrat; aus der Arbeit selbst geschmiedete
+Outjobs (`skill_outjob`) erzeugen neue Fähigkeiten, die in den Pool und
+die Gilden-Identitäten einfließen. Der Ledger ist append-only: Löschen einer
+Session archiviert ihre Jobs, statt Belege zu vernichten.

@@ -163,6 +163,22 @@ async function scoreCancelled(ledgerIds, rootId, fallbackRole, reason) {
 // ein Flag. Der stepHook liest es und beendet den Job als cancelled.
 import { findRowStoreId as findJobStoreId, withWorkspace as withJobStore } from '../../db.mjs'
 
+// Prioritaet umstellen (Audit): die Queue sortiert danach, sie war aber
+// nirgends setzbar. Nur wartende Jobs, begrenzt wie beim Einreihen.
+export function setJobPriority(id, priority) {
+  const value = Math.trunc(Number(priority))
+  if (!Number.isFinite(value) || value < -100 || value > 100) {
+    throw Object.assign(new Error('priority muss eine ganze Zahl zwischen -100 und 100 sein'), { code: 'bad_request', feld: 'priority' })
+  }
+  const row = get('SELECT id, state, priority FROM jobs WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
+  if (!['queued', 'waiting'].includes(String(row.state))) {
+    throw Object.assign(new Error(`Prioritaet nur fuer wartende Jobs (state=${row.state})`), { code: 'conflict', feld: 'priority' })
+  }
+  run('UPDATE jobs SET priority = ? WHERE id = ?', value, id)
+  return { id, priority: value, previous: Number(row.priority || 0), state: row.state }
+}
+
 export async function cancelJob(id, input = {}) {
   const ws = findJobStoreId('jobs', 'id', id)
   return ws === null ? cancelJobInStore(id, input) : withJobStore(ws, () => cancelJobInStore(id, input))

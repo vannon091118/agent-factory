@@ -10,7 +10,7 @@ import { recordGuildTurn } from '../../guild.mjs'
 import { commentOnThread } from '../../board-repo.mjs'
 import { modelConfig } from '../../router.mjs'
 import { MANAGER_ROLES } from '../../domain/hierarchy.mjs'
-import { decideStep } from '../../loop.mjs'
+import { decideLoop } from '../../loop.mjs'
 import { statusToExit } from '../../domain/contract.mjs'
 import { jobSucceeded } from '../../job-ledger.mjs'
 import { transition } from '../../domain/transitions.mjs'
@@ -82,8 +82,8 @@ async function decideManagerOutcome(turn) {
   const completeStatus = ['complete', 'complete_with_warnings'].includes(turn.contract?.status)
   // Den Kind-Fehler nur lesen, wenn der Manager ohne aktive Kinder abschliesst.
   const childFailure = manager && !active.length && !turn.contractError && completeStatus ? childFailureReason(job.id) : null
-  const step = decideStep({
-    kind: 'manager', manager, activeChildren: active.length, rounds: round,
+  const step = decideLoop('manager_turn', {
+    manager, activeChildren: active.length, rounds: round,
     maxRounds: limit, contractStatus: turn.contract?.status, contractError: Boolean(turn.contractError), childFailure,
   })
   if (step.action === 'block_rounds') {

@@ -2,7 +2,7 @@
 // Bericht. Jeder Schritt ist eigenstaendig abgesichert; ein Fehler hier kippt
 // den Job nicht mehr, er steht im Trace.
 import { config } from '../../store.mjs'
-import { get } from '../../db.mjs'
+import { all, get, withGlobal } from '../../db.mjs'
 import { trace } from '../../trace.mjs'
 import { recordJobOutcome } from '../../model-router.mjs'
 import { syncProgression } from '../../progression.mjs'
@@ -92,7 +92,16 @@ export async function queueFollowUpOutjob(turn, outcome) {
 export async function syncTurnSkills(turn) {
   const { job } = turn
   try {
-    const progSync = syncProgression()
+    // Progression und Skills sind globaler Bestand (Audit skill.sync_error):
+    // der Snapshot kommt aus dem Store des Jobs, geschrieben wird global.
+    // Frueher lief der Sync im Job-Store — Impulse blieben global unsichtbar
+    // und Event-IDs fremder Stores liefen in globale FK-Beziehungen.
+    const snapshot = {
+      jobs: all('SELECT * FROM jobs ORDER BY created_at ASC'),
+      stages: all('SELECT * FROM mission_stages'),
+      receipts: all('SELECT * FROM receipts'),
+    }
+    const progSync = withGlobal(() => syncProgression(snapshot))
     for (const impulse of progSync.skillImpulses || []) {
       const eventType = impulse.action === 'learned' ? 'skill.learned'
         : impulse.action === 'upgraded' ? 'skill.upgraded'
@@ -108,6 +117,7 @@ export async function syncTurnSkills(turn) {
           agentId: impulse.autoFused.skill.agentId || impulse.agentId,
           role: impulse.role, skillName: impulse.autoFused.skill.name,
           level: impulse.autoFused.skill.level, fusedNames: impulse.autoFused.fusedNames,
+          behaviorDelta: impulse.autoFused.behaviorDelta ?? null,
           source: 'auto', summary: impulse.autoFused.summary,
         })
       }

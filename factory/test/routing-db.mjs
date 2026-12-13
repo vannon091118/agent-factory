@@ -19,17 +19,33 @@ const ok = (name, condition, detail = '') => {
 }
 
 try {
-  const { recordModelOutcome, modelScores, chooseRoute } = await import('../lib/model-router.mjs')
-  recordModelOutcome({ role: 'thinker', task: 'Plan', provider: 'stub', model: 'stub-model', valid: false, status: 'invalid_contract', ms: 1000, tokens: 100 })
+  const { refreshModelScore, modelScores, chooseRoute } = await import('../lib/model-router.mjs')
+  const { run: seedRun } = await import('../lib/db.mjs')
+  // Kein EMA-Seeding mehr (Audit): echte Job-Zeilen + der Ledger-Pfad, den
+  // der Daemon bei jedem Job-Ende faehrt (`recordJobOutcome`).
+  const seedOutcome = (id, valid) => {
+    const t0 = '2026-12-13T10:00:00.000Z'
+    const t1 = valid ? '2026-12-13T10:00:00.500Z' : '2026-12-13T10:00:01.000Z'
+    seedRun(
+      `INSERT INTO jobs(id, role, task, state, status, exit, provider, model, started_at, finished_at, usage, created_at)
+       VALUES (?, 'thinker', 'Plan', 'complete', ?, ?, 'stub', 'stub-model', ?, ?, ?, ?)`,
+      id, valid ? 'complete' : 'invalid_contract', valid ? 0 : 95, t0, t1,
+      JSON.stringify({ prompt_tokens: valid ? 1000 : 100, completion_tokens: 0 }), t0,
+    )
+  }
+  seedOutcome('job-seed-1', false)
+  refreshModelScore({ scope: 'planning', provider: 'stub', model: 'stub-model' })
   const first = modelScores('planning')[0]
-  const second = recordModelOutcome({ role: 'thinker', task: 'Plan', provider: 'stub', model: 'stub-model', valid: true, status: 'complete', ms: 500, tokens: 1000, rotations: 0 })
-  const third = recordModelOutcome({ role: 'thinker', task: 'Plan', provider: 'stub', model: 'stub-model', valid: true, status: 'complete', ms: 500, tokens: 1000, rotations: 0 })
+  seedOutcome('job-seed-2', true)
+  const second = refreshModelScore({ scope: 'planning', provider: 'stub', model: 'stub-model' })
+  seedOutcome('job-seed-3', true)
+  const third = refreshModelScore({ scope: 'planning', provider: 'stub', model: 'stub-model' })
   const scores = modelScores('planning')
   const row = scores[0]
   ok('scores.persist', scores.length === 1 && row.attempts === 3, JSON.stringify({ attempts: row?.attempts }))
-  ok('scores.valid', row.valid === 2 && row.failures === 1, JSON.stringify({ valid: row?.valid, failures: row?.failures }))
+  ok('scores.valid', row.valid === 2 && row.contractRejects === 1, JSON.stringify({ valid: row?.valid, contractRejects: row?.contractRejects }))
   ok('scores.vector', row.vector.quality > first.vector.quality && row.vector.quality > 0.5, JSON.stringify(row.vector))
-  ok('scores.ewma', third.vector.quality > second.vector.quality && third.vector.availability > 0.6, JSON.stringify(third.vector))
+  ok('scores.ledger_growth', third.vector.reliability > second.vector.reliability && third.vector.availability > 0.6, JSON.stringify(third.vector))
   ok('scores.scope', row.scope === 'planning', row.scope)
 
   // Ein Provider ohne Key bleibt als explizit aktives Ziel sichtbar, damit der
@@ -44,6 +60,25 @@ try {
   ok('route.pinned_no_key', route?.providerId === 'mistral', route?.providerId || 'keine Route')
   const multi = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { routeStrategy: 'spread' } })
   ok('route.all_models', multi?.alternatives?.some((candidate) => candidate.providerId === 'mistral'), JSON.stringify(multi?.alternatives || []))
+
+  // Schluesselfenster (Audit): das erste Fenster wird voll gewartet, nie
+  // unter retryAfterMs gekuerzt — sonst stirbt die Stufe am Budget statt
+  // am Fenster. Folgeversuche bleiben budgetiert.
+  const { createKeyWaiter } = await import('../lib/llm/key-wait.mjs')
+  const { get: dbGet } = await import('../lib/db.mjs')
+  process.env.FACTORY_KEY_WAIT_MS = '50'
+  const waiter = createKeyWaiter({ config: {}, jobId: 'job-keywait', role: 'thinker' })
+  const busyError = Object.assign(new Error('keys_busy'), { waitMs: 120 })
+  const firstWait = await waiter({ error: busyError, route: { providerId: 'stub' }, limitSeen: false, lastRoute: true })
+  const secondWait = await waiter({ error: busyError, route: { providerId: 'stub' }, limitSeen: false, lastRoute: true })
+  const waits = dbGet("SELECT MAX(json_extract(data, '$.waitMs')) AS maxWait, MAX(json_extract(data, '$.erstesFenster')) AS firstFlag FROM events WHERE type = 'routing.key_wait' AND json_extract(data, '$.jobId') = 'job-keywait'")
+  ok('keywait.first_window_full', firstWait === true && Number(waits?.maxWait) === 120 && Number(waits?.firstFlag) === 1, JSON.stringify(waits))
+  ok('keywait.budget_after_first', secondWait === false, String(secondWait))
+  const limited = createKeyWaiter({ config: {}, jobId: 'job-keywait-2', role: 'thinker' })
+  const limitedError = Object.assign(new Error('keys_busy'), { waitMs: 30 })
+  const limitedFirst = await limited({ error: limitedError, route: { providerId: 'stub' }, limitSeen: true, lastRoute: false })
+  const limitedSecond = await limited({ error: limitedError, route: { providerId: 'stub' }, limitSeen: true, lastRoute: false })
+  ok('keywait.limit_seen_single_attempt', limitedFirst === true && limitedSecond === false, `${limitedFirst}/${limitedSecond}`)
 } finally {
   const { closeDb } = await import('../lib/db.mjs')
   closeDb()

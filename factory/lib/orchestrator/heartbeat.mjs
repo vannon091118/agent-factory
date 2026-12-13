@@ -9,7 +9,7 @@ import { dispatchPending } from '../events/dispatcher.mjs'
 // weil der Dispatcher keine zweite Registry-Datei braucht.
 import '../events/handlers.mjs'
 import { drainBoardWakes, pendingBoardWake, recentManagerActivity } from './manager.mjs'
-import { activeManagerCount, deliverBoardWake, sweepWaits, writeHeartbeatInfo } from './heartbeat-steps.mjs'
+import { activeManagerCount, deliverBoardWake, sweepGuildOutjobs, sweepWaits, writeHeartbeatInfo } from './heartbeat-steps.mjs'
 
 // Ein begrenzter Outbox-Lauf fuer Aufrufer, die den Weckruf nicht bis zum
 // naechsten Heartbeat liegen lassen wollen (Manager-Wait, Init-Recovery).
@@ -30,6 +30,7 @@ export async function managerHeartbeat(lead, hooks = {}) {
 
   const activity = recentManagerActivity()
   const { waiting, timedOut } = await sweepWaits()
+  await sweepGuildOutjobs()
   const woken = wakeCounter.count
 
   // Board-Wakes: ALLE adressierten Pings des Batches, nicht nur der erste.

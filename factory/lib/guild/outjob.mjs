@@ -94,10 +94,12 @@ async function loadLlmDeps() {
   return { chat, chooseRoute, badRequest }
 }
 
-export async function runGuildOutjob(idOrKey) {
+export async function runGuildOutjob(idOrKey, deps = {}) {
   const { messages, count, identity } = guildOutjobMessages(idOrKey)
   if (count < 2) throw Object.assign(new Error('Pool ist zu klein fuer einen Outjob'), { code: 'bad_request' })
-  const { chat, chooseRoute, badRequest } = await loadLlmDeps()
+  const { chat, chooseRoute, badRequest } = (deps.chat && deps.chooseRoute)
+    ? { chat: deps.chat, chooseRoute: deps.chooseRoute, badRequest: deps.badRequest || (await import('../domain/errors.mjs')).badRequest }
+    : await loadLlmDeps()
   const selection = chooseRoute({
     role: 'orchestrator',
     task: `Gilden-Identitaet ${identity.name} komprimieren`,
@@ -115,6 +117,28 @@ export async function runGuildOutjob(idOrKey) {
   })
   const applied = applyGuildOutjob(identity.id, String(response.content || ''))
   return { ...applied, model: response.model || null, provider: response.provider || null }
+}
+
+// Der einzige geplante Aufrufer (Audit: `runGuildOutjob` hatte keinen): der
+// Heartbeat komprimiert Identitaeten, deren Zeilenpool an der Kappe klebt.
+// Pro Sweep hoechstens `limit` Laeufe; ein Fehler je Identitaet ist ein
+// Ereignis, kein Sweep-Abbruch.
+export async function runOverdueGuildOutjobs({ limit = 2, deps = {} } = {}) {
+  const ran = []
+  const identities = all('SELECT id FROM guild_identities WHERE active = 1 ORDER BY updated_at ASC')
+  for (const identity of identities) {
+    if (ran.length >= limit) break
+    const count = Number(all('SELECT COUNT(*) AS n FROM guild_lines WHERE identity_id = ?', identity.id)[0]?.n || 0)
+    if (count <= Math.floor(GUILD_CAP * 0.9)) continue
+    try {
+      const applied = await runGuildOutjob(identity.id, deps)
+      ran.push({ id: identity.id, lines: applied.lines })
+    } catch (error) {
+      // Fehler sichtbar machen, aber den Sweep nie kippen.
+      try { await emitEvent('guild.outjob_error', { identityId: identity.id, fehler: error.message }) } catch {}
+    }
+  }
+  return ran
 }
 
 // Der Atomizer ist zweischichtig: `splitGoal` prueft mechanisch ohne Modell.

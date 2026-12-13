@@ -189,6 +189,10 @@ try {
       port,
       env: {
         FACTORY_PROVIDER: live.id,
+        // Echte Keys explizit (die Fixture leert Shell-Keys hermetisch).
+        NVIDIA_API_KEY: process.env.NVIDIA_API_KEY || '',
+        AGNES_API_KEY: process.env.AGNES_API_KEY || '',
+        AGNES_API_KEY_2: process.env.AGNES_API_KEY_2 || '',
         FACTORY_MODEL: live.model,
         FACTORY_WORKERS: '1',
         FACTORY_RPM_LIMIT: '100',

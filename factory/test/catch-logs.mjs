@@ -7,6 +7,7 @@
 //
 // Der Gate-Test fuer leere Catches (`catch-hygiene.mjs`) bleibt daneben
 // bestehen; hier steht die Zeile, dort der Grund.
+import { rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { register } from 'node:module'
@@ -16,6 +17,9 @@ process.env.FACTORY_DB = DB
 process.env.FACTORY_DATA_DIR = path.dirname(DB)
 process.env.FACTORY_TOKEN = ''
 process.env.FACTORY_TOKEN_REQUIRED = ''
+// Hermetik: eine wiederverwendete PID darf keine alten Ereignisse finden —
+// sonst zaehlt der Lauf seine eigenen Zeilen doppelt (gemessen im Gate).
+for (const suffix of ['', '-wal', '-shm']) rmSync(DB + suffix, { force: true })
 
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 

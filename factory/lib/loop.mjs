@@ -47,3 +47,25 @@ export function decideStep(input = {}) {
   }
   return { action: 'finish', reason: 'no_blocker' }
 }
+
+// Die sechs Weck-Ausloeser und der Manager-Turn sind EIN Entscheider mit
+// einem Pfad (Audit B2/H1): frueher riefen wake.mjs und finish.mjs
+// `decideStep` direkt mit selbstgebautem `kind` — zwei Pfade, und die
+// Ausloeser hatten keinen Namen an der Entscheidung. `decideLoop` nimmt den
+// Ausloeser und ordnet ihn dem kind zu; ein unbekannter Ausloeser ist laut,
+// kein stiller Wake. Die Tabelle oben bleibt die einzige Regel.
+export const LOOP_TRIGGERS = Object.freeze({
+  'event.job.end': 'wake',
+  'event.manager.wait': 'wake',
+  child_end: 'wake',
+  user_message: 'wake',
+  timeout: 'wake',
+  heartbeat: 'wake',
+  manager_turn: 'manager',
+})
+
+export function decideLoop(trigger, input = {}) {
+  const kind = LOOP_TRIGGERS[String(trigger || '')]
+  if (!kind) throw new Error(`Loop-Ausloeser unbekannt: "${trigger}"`)
+  return decideStep({ ...input, kind })
+}

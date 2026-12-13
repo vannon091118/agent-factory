@@ -31,9 +31,14 @@ export function createKeyWaiter({ config, jobId, role }) {
   return async function waitForSlot({ error, route, limitSeen, lastRoute = false }) {
     if (keyWaits >= keyWaitAttempts({ limitSeen, lastRoute })) return false
     const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
-    // Der Rest des Budgets ist die Obergrenze fuer diesen Versuch. Ist er
-    // aufgebraucht, entscheidet der Fehler wie bisher.
-    const waitMs = Math.min(retryAfterMs, capMs - keyWaitSpentMs)
+    // Das erste Fenster wird voll gewartet, nie unter `retryAfterMs`
+    // gekuerzt (Audit Schluesselfenster): ein frischer Slot entsteht erst am
+    // Fensterrand — wer dort nach 60-s-Budget-Differenz aufgibt, beendet die
+    // Stufe mit Exit 3, obwohl das Fenster erreicht war. Das Gesamtbudget
+    // begrenzt die Folgeversuche; der erste volle Fensterlauf zaehlt als
+    // verbrauchtes Budget, nicht als Ueberschreitung.
+    const firstWindow = keyWaits === 0
+    const waitMs = firstWindow ? retryAfterMs : Math.min(retryAfterMs, capMs - keyWaitSpentMs)
     if (waitMs < 50) return false
     keyWaits += 1
     keyWaitSpentMs += waitMs
@@ -43,6 +48,7 @@ export function createKeyWaiter({ config, jobId, role }) {
       provider: route.providerId,
       waitMs,
       retryAfterMs,
+      erstesFenster: firstWindow,
       capMs,
       verbrauchtMs: keyWaitSpentMs,
       versuch: keyWaits,

@@ -34,7 +34,7 @@ export function configureJobQueue(hooks = {}) {
 // Die Liste ist die eine Wahrheit fuer die Einreihung, nicht ein Enum in der DB.
 const JOB_KINDS = new Set(['work', 'skill_outjob', 'legacy_system', 'team_meeting'])
 
-function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = null, job_kind = null, targetAgentKey = null, target_agent_key = null, sourceJobId = null, skillOutjob = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = null, job_kind = null, targetAgentKey = null, target_agent_key = null, sourceJobId = null, skillOutjob = null, priority = 0 }) {
   // HTTP und interne Aufrufer benutzen beide Schreibweisen. Normalisieren
   // genau hier, damit Pruefung und Insert nie verschiedene Ziele sehen.
   const cleanKind = String(jobKind ?? job_kind ?? 'work')
@@ -43,6 +43,10 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
   // ungetrimmter Insert waeren zwei Wahrheiten; ' editor ' stirbt sonst erst
   // beim Laden des Rollenprofils.
   const cleanRole = String(role || '').trim()
+  // Prioritaet ist setzbar (Audit): die Queue sortiert danach, also bekommt
+  // die Einreihung das Feld statt des stillen Default 0. Begrenzt, damit ein
+  // Ausreisser die ganze Welle nicht blockiert.
+  const cleanPriority = Math.max(-100, Math.min(100, Math.trunc(Number(priority) || 0)))
   if (!cleanRole || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   let sessionSkillOutjob = false
@@ -96,6 +100,7 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     context,
     model: model || null,
     approvals: freigaben,
+    priority: cleanPriority,
     sessionId: sessionId || null,
     workspace: cleanWorkspace || null,
     parentId: parentId || null,
@@ -297,8 +302,8 @@ function enqueueBatchInTx(inputs = []) {
   const jobs = list.map((input) => queuedJob({ ...(input || {}), batchId: input?.batchId || batchId }))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id, job_kind, target_agent_key, source_job_id, skill_outjob)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id, job_kind, target_agent_key, source_job_id, skill_outjob, priority)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       job.id,
       runtime.runId(),
       job.role,
@@ -321,6 +326,7 @@ function enqueueBatchInTx(inputs = []) {
       job.targetAgentKey,
       job.sourceJobId,
       job.skillOutjob,
+      job.priority,
     )
   }
   return jobs

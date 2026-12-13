@@ -1,5 +1,6 @@
 @import url("/ui/theme-base.css");
 @import url("/ui/theme-variants.css");
+@import url("/ui/theme-variants-extra.css");
 @import url("/ui/stage-room.css");
 @import url("/ui/skill-fx.css");
 @import url("/ui/guild-hall.css");

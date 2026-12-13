@@ -67,6 +67,10 @@ const daemon = await startDaemon({
   port,
   env: {
     FACTORY_PROVIDER: 'nvidia',
+    // Echter Key explizit (die Fixture leert Shell-Keys hermetisch).
+    // Kein Modell-Pin: die Mission routet ueber den Factory-Router
+    // (Mindestkontext-Guard gegen 4k-Modelle inklusive).
+    NVIDIA_API_KEY: process.env.NVIDIA_API_KEY || '',
     // Ein Arbeiter: der Schluessel meldet ein Fenster von 7 Anfragen. Zwei
     // Wellen gleichzeitig leeren es sofort, und der Job stirbt mit Exit 3.
     FACTORY_WORKERS: '1',

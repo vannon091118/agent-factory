@@ -87,12 +87,12 @@ function publishLevelUps() {
   return written
 }
 
-export function syncProgression() {
+export function syncProgression({ jobs: providedJobs = null, stages: providedStages = null, receipts: providedReceipts = null } = {}) {
   const { jobEndSeq, missionStageSeq, boardAnswerSeq } = buildEventLookup()
-  const jobs = all('SELECT * FROM jobs ORDER BY created_at ASC')
+  const jobs = Array.isArray(providedJobs) ? providedJobs : all('SELECT * FROM jobs ORDER BY created_at ASC')
   const jobById = new Map(jobs.map((j) => [j.id, j]))
-  const receipts = all('SELECT * FROM receipts')
-  const stages = all('SELECT * FROM mission_stages')
+  const receipts = Array.isArray(providedReceipts) ? providedReceipts : all('SELECT * FROM receipts')
+  const stages = Array.isArray(providedStages) ? providedStages : all('SELECT * FROM mission_stages')
 
   let inserted = 0
   tx(() => {

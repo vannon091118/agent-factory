@@ -29,7 +29,7 @@ await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DATA_DIR = TMP
 process.env.FACTORY_DB = path.join(TMP, 'factory.db')
 
-const { run, all, get, closeDb } = await import('../lib/db.mjs')
+const { run, all, get, closeDb, withGlobal, enterWorkspaceStore, closeStore } = await import('../lib/db.mjs')
 const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult, classifyWorkDomain, sanitizeSkillDirective, sanitizeSkillPromptLabel, recordAgentWorkTelemetry, computeAgentWorkMetrics, listAgentComboStats, buildSkillPoolView } = await import('../lib/skills.mjs')
 const {
   XP_RULES,
@@ -601,11 +601,41 @@ try {
     activationMapForUi.size > 0 &&
     activationsForUi.every((activation) => typeof activation.skillKey === 'string'),
     `activations=${activationsForUi.length}`)
+
+  // Skill-Sync store-treu (Audit skill.sync_error): Snapshot aus dem
+  // Workspace-Store des Jobs, Schreiben global — und ohne Agenten-Zeile
+  // kein Impuls statt FK-Bruch.
+  const { syncTurnSkills } = await import('../lib/orchestrator/turn/settle.mjs')
+  const wsTs = new Date().toISOString()
+  enterWorkspaceStore('skilltest')
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, finished_at)
+       VALUES ('job-skill-ws', 'editor', 'Workspace-Arbeit benennen und pruefen', 'complete', 0, ?, ?)`, wsTs, wsTs)
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, finished_at)
+       VALUES ('job-skill-noagent', 'code-researcher', 'Ohne Agenten-Zeile arbeiten', 'complete', 0, ?, ?)`, wsTs, wsTs)
+  await syncTurnSkills({ job: { id: 'job-skill-ws', role: 'editor' } })
+  const wsImpulseWs = get(`SELECT id FROM skill_impulses WHERE source_key = 'skill_job:job-skill-ws'`)
+  const wsImpulseGlobal = withGlobal(() => get(`SELECT id FROM skill_impulses WHERE source_key = 'skill_job:job-skill-ws'`))
+  ok('progression.skill_sync_global_write', Boolean(wsImpulseGlobal) && !wsImpulseWs, `global=${Boolean(wsImpulseGlobal)} ws=${Boolean(wsImpulseWs)}`)
+  await syncTurnSkills({ job: { id: 'job-skill-noagent', role: 'code-researcher' } })
+  const noAgentImpulse = withGlobal(() => get(`SELECT id FROM skill_impulses WHERE source_key = 'skill_job:job-skill-noagent'`))
+  ok('progression.skill_sync_no_agent_no_impulse', !noAgentImpulse, `impulse=${Boolean(noAgentImpulse)}`)
+  const syncErrors = withGlobal(() => get(`SELECT COUNT(*) AS n FROM events WHERE type = 'skill.sync_error'`))
+  ok('progression.skill_sync_no_error_trace', Number(syncErrors?.n || 0) === 0, String(syncErrors?.n))
+  enterWorkspaceStore('')
+  closeStore('skilltest')
 } finally {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })
   // Testaufbau: Fehler absichtlich ignoriert
-  if (server.exitCode === null) { try { server.kill('SIGKILL') } catch {} }
+  if (server.exitCode === null) {
+    try { server.kill('SIGKILL') } catch {
+      // Testaufbau: der Prozess ist schon tot.
+    }
+    await new Promise((r) => { server.once('exit', r); setTimeout(r, 3000) })
+  }
+  try { closeDb() } catch {
+    // Testaufbau: die Datenbank ist schon geschlossen.
+  }
   await rm(TMP, { recursive: true, force: true })
 }
 

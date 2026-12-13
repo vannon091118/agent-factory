@@ -35,7 +35,7 @@ export function applyLearningImpulseTx({
   createdAt,
 }) {
   const already = get('SELECT id FROM skill_impulses WHERE source_key = ?', sourceKey)
-  if (already) return null
+  if (already || !get('SELECT id FROM agents WHERE id = ?', agentId)) return null // FK-Guard: ohne Agentenzeile kein Impuls (Audit skill.sync_error)
 
   const aff = roleAffinity(role)
   const isPreferred = aff.preferred.includes(domain)

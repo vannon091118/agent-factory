@@ -281,6 +281,50 @@ const pure = selectGuildTeam([
 check('select.roles_first', pure.map((entry) => entry.key).slice(0, 6).join(',') === 'a,c,d,e,f,g'
   ? [] : pure.map((entry) => entry.key).join(','))
 
+// Legacy-Attribution sichtbar (Audit) + Outjob-Verdrahtung im Heartbeat.
+{
+  const { metricsForIdentities } = await import('../lib/guild/metrics.mjs')
+  const { all: dbAll, get: dbGet } = await import('../lib/db.mjs')
+  const at = new Date().toISOString()
+  const rows = dbAll('SELECT * FROM guild_identities')
+  const seat1 = rows.find((row) => row.provider === 'custom' && row.model === MODELS[0] && Number(row.seat || 1) === 1)
+  const legacyBefore = metricsForIdentities(rows).get(seat1?.id)?.legacyAttributed || 0
+  run(`INSERT INTO jobs(id, role, task, state, exit, provider, model, created_at)
+       VALUES ('job-legacy-1', 'editor', 'Altbestand', 'complete', 0, 'custom', ?, ?)`, MODELS[0], at)
+  const metrics = metricsForIdentities(rows)
+  check('guild.legacy_attributed_visible', [
+    ...(seat1 ? [] : ['kein Sitz 1']),
+    ...(metrics.get(seat1?.id)?.legacyAttributed === legacyBefore + 1 ? [] : [`legacy=${metrics.get(seat1?.id)?.legacyAttributed} before=${legacyBefore}`]),
+  ])
+  run(`INSERT INTO jobs(id, role, task, state, exit, provider, model, guild_identity_id, created_at)
+       VALUES ('job-bound-1', 'editor', 'Gebunden', 'complete', 0, 'custom', ?, ?, ?)`, MODELS[0], seat1.id, at)
+  const metrics2 = metricsForIdentities(rows)
+  check('guild.bound_not_legacy', [
+    ...(metrics2.get(seat1.id)?.legacyAttributed === legacyBefore + 1 ? [] : [`legacy=${metrics2.get(seat1.id)?.legacyAttributed}`]),
+  ])
+  const { runOverdueGuildOutjobs, guildIdentityFor } = await import('../lib/guild.mjs')
+  const identity = guildIdentityFor(seat1.id)
+  for (let i = 0; i < GUILD_CAP + 5; i += 1) {
+    run(`INSERT INTO guild_lines(id, identity_id, kind, text, source, dedupe_key, created_at) VALUES (?, ?, 'status', ?, 'test', ?, ?)`,
+      `line-cap-${i}`, identity.id, `Zeile ${i} mit etwas Text`, `cap-${i}`, at)
+  }
+  const stubChat = async () => ({
+    content: JSON.stringify({ lines: Array.from({ length: 10 }, (_, i) => ({ kind: 'status', text: `Verdichtet ${i}` })) }),
+    model: MODELS[0], provider: 'custom',
+  })
+  const stubRoute = () => ({ routes: [{ providerId: 'custom', model: { id: MODELS[0] } }] })
+  const ran = await runOverdueGuildOutjobs({ limit: 1, deps: { chat: stubChat, chooseRoute: stubRoute } })
+  const after = Number(dbGet('SELECT COUNT(*) AS n FROM guild_lines WHERE identity_id = ?', identity.id)?.n || 0)
+  check('guild.outjob_compresses_over_cap', [
+    ...(ran.length === 1 ? [] : [`ran=${ran.length}`]),
+    ...(after <= GUILD_CAP && after < GUILD_CAP + 5 ? [] : [`lines=${after}`]),
+  ])
+  const ranAgain = await runOverdueGuildOutjobs({ limit: 1, deps: { chat: stubChat, chooseRoute: stubRoute } })
+  check('guild.outjob_quiet_below_cap', [
+    ...(ranAgain.length === 0 ? [] : [`ran=${ranAgain.length}`]),
+  ])
+}
+
 const failed = results.filter((entry) => !entry.ok)
 for (const entry of results) {
   console.log(`${entry.ok ? 'PASS' : 'FAIL'}  ${entry.name}${entry.detail ? ` — ${entry.detail}` : ''}`)

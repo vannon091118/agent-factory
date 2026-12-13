@@ -52,4 +52,16 @@ export function openDatabase(file, { foreignKeys = true } = {}) {
   return handle
 }
 
-export const db = openDatabase(DB_FILE)
+export let db = openDatabase(DB_FILE)
+
+// Nach einem `closeDb()` ist der globale Handle geschlossen; derselbe
+// Prozess (Tests, Neustartpfade) muss ihn wieder oeffnen koennen, statt
+// fuer immer mit einer toten Verbindung zu arbeiten. Schema und Migration
+// legt der Aufrufer wie beim ersten Oeffnen an — hier nur die Verbindung.
+export function reopenGlobalDb() {
+  try { db.close() } catch {
+    // Aufraeumen: ein Schliessfehler laesst den alten Handle hoechstens offen.
+  }
+  db = openDatabase(DB_FILE)
+  return db
+}

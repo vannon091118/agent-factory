@@ -23,6 +23,7 @@ export const jobFromRow = (row) =>
         model: row.model,
         provider: row.provider,
         approvals: parse(row.approvals, []),
+        priority: Number(row.priority || 0),
         sessionId: row.session_id || null,
         workspace: row.workspace || '',
         parentId: row.parent_id || null,

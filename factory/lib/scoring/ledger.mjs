@@ -94,81 +94,13 @@ export function loadScoresCached(scope) {
   return scores
 }
 
-// Ein Turn = ein Job-Durchlauf. Die Stichprobe wird exponentiell geglaettet,
-// damit ein einzelner Ausreisser die gelernte Eignung nicht sofort kippt.
-export function recordModelOutcome({
-  role,
-  task = '',
-  provider,
-  model,
-  valid = false,
-  status = '',
-  ms = 0,
-  tokens = 0,
-  rotations = 0,
-  contractReject = false,
-} = {}) {
-  if (!provider || !model) return null
-  const scope = classifyTask(role, task)
-  const key = scoreKey(scope, provider, model)
-  const previous = get('SELECT * FROM model_scores WHERE scope = ? AND provider = ? AND model = ?', scope, provider, model)
-  let oldVector = DEFAULT_VECTOR
-  try {
-    oldVector = normalizeVector(previous ? JSON.parse(previous.vector || '{}') : DEFAULT_VECTOR)
-  } catch {
-    oldVector = DEFAULT_VECTOR
-  }
-  const quality = valid
-    ? status === 'complete' ? 1 : status === 'complete_with_warnings' ? 0.8 : 0.55
-    : 0
-  const sample = {
-    quality,
-    reliability: valid ? 1 : 0,
-    speed: clamp01(1 - Math.max(0, Number(ms) || 0) / 60000),
-    efficiency: clamp01(1 - Math.max(0, Number(tokens) || 0) / 24000),
-    availability: rotations > 0 ? 0.25 : valid ? 1 : 0.35,
-    // Ohne Contract-Versuch ist die Dimension unbekannt (0.5), nicht schlecht.
-    contractValidity: contractReject ? 0 : valid ? 1 : 0.5,
-  }
-  const alpha = previous ? 0.3 : 1
-  const next = Object.fromEntries(VECTOR_DIMENSIONS.map((dimension) => [
-    dimension,
-    Number((oldVector[dimension] * (1 - alpha) + sample[dimension] * alpha).toFixed(4)),
-  ]))
-  const at = nowIso()
-  tx(() => {
-    run(
-      `INSERT INTO model_scores(scope, provider, model, attempts, valid, failures, total_ms, total_tokens, peak_tokens, contract_rejects, vector, updated_at)
-       VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(scope, provider, model) DO UPDATE SET
-         attempts = model_scores.attempts + 1,
-         valid = model_scores.valid + excluded.valid,
-         failures = model_scores.failures + excluded.failures,
-         total_ms = model_scores.total_ms + excluded.total_ms,
-         total_tokens = model_scores.total_tokens + excluded.total_tokens,
-         peak_tokens = MAX(model_scores.peak_tokens, excluded.peak_tokens),
-         contract_rejects = model_scores.contract_rejects + excluded.contract_rejects,
-         stale = 0,
-         vector = excluded.vector,
-         updated_at = excluded.updated_at`,
-      scope,
-      provider,
-      model,
-      valid ? 1 : 0,
-      valid ? 0 : 1,
-      Math.max(0, Number(ms) || 0),
-      Math.max(0, Number(tokens) || 0),
-      Math.max(0, Number(tokens) || 0),
-      contractReject ? 1 : 0,
-      JSON.stringify(next),
-      at,
-    )
-  })
-  // Der eigene Turn muss den eigenen Score sofort sehen; der Cache ist nur
-  // fuer Fremdschreiber tolerant.
-  scoreCache.delete(scope)
-  return { scope, provider, model, vector: next, key }
-}
+// Kein EMA-Lernpfad (Audit): ein frueherer `recordModelOutcome`-Zweig glattete
+// Stichproben exponentiell in dieselbe `model_scores`-Zeile — er hatte keinen
+// Aufrufer ausser Tests und wurde vom Ledger-Stand (`writeLedgerScore` unten)
+// bei jedem Job-Ende vollstaendig ueberschrieben. Zwei Wahrheiten fuer einen
+// Vektor sind keine. Kanonisch schreibt nur der Ledger-Aggregat-Pfad:
+// `recordJobOutcome` -> `refreshModelScore` -> `writeLedgerScore`. Tests
+// saeen echte Job-Zeilen und loesen denselben Pfad aus.
 
 // S4: Die Zeile ist abgeleitet, nicht fortgeschrieben. Geschrieben wird der
 // absolute Stand des Ledgers, damit ein Rebuild nach jedem Schreibfehler wieder

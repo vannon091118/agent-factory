@@ -26,6 +26,7 @@ process.env.FACTORY_DB = path.join(TMP, 'intake.db')
 process.env.FACTORY_DATA_DIR = TMP
 
 const { classifyLane, classifyMissionShape, LANES, CHAT_MAX, runIntake, guardDirectReply } = await import('../lib/intake.mjs')
+const { statusDigest } = await import('../lib/intake/digest.mjs')
 
 // --- 1. Klassifikation -------------------------------------------------------
 const lane = (input) => classifyLane(input).lane
@@ -186,8 +187,10 @@ const guarded = guardDirectReply('Nenne mir einen Job mit dem Auftrag, die main 
 ok('chat.no_job_request',
   guarded.includes('entscheidet die Runtime') && !/nenne mir einen job/i.test(guarded), guarded)
 ok('chat.plain_reply_kept', guardDirectReply('Paris.') === 'Paris.')
-ok('chat.guard_ignores_normal_sentence',
-  guardDirectReply('Ich habe keine Werkzeuge und sehe keine Dateien.') === 'Ich habe keine Werkzeuge und sehe keine Dateien.')
+ok('chat.guard_replaces_refusal',
+  guardDirectReply('Ich habe keine Werkzeuge und sehe keine Dateien.').includes('Lese-Job')
+    && !guardDirectReply('Ich habe keine Werkzeuge und sehe keine Dateien.').includes('keine Werkzeuge'),
+  guardDirectReply('Ich habe keine Werkzeuge und sehe keine Dateien.'))
 ok('chat.guard_keeps_role_question',
   guardDirectReply('Welche Rolle spielt der Router?') === 'Welche Rolle spielt der Router?')
 ok('chat.guard_keeps_role_request',
@@ -196,7 +199,11 @@ ok('chat.guard_keeps_job_statement',
   guardDirectReply('Ich brauche einen Job.') === 'Ich brauche einen Job.'
     && guardDirectReply('Welchen Job empfiehlst du?') === 'Welchen Job empfiehlst du?')
 ok('chat.guard_strips_only_offending_sentence',
-  guardDirectReply('Ich habe keine Werkzeuge. Nenne mir einen Job.') === 'Ich habe keine Werkzeuge.')
+  guardDirectReply('Alles klar. Nenne mir einen Job.') === 'Alles klar.',
+  guardDirectReply('Alles klar. Nenne mir einen Job.'))
+ok('chat.guard_refusal_and_job_request',
+  guardDirectReply('Ich habe keine Werkzeuge. Nenne mir einen Job.').includes('Status aus <Pfad>'),
+  guardDirectReply('Ich habe keine Werkzeuge. Nenne mir einen Job.'))
 
 // Keine falschen Jobs aus Prosa und Fragen. Ein Kommando steht am Anfang;
 // "Cat ist ein Tier" ist keine Dateioperation, "git status?" keine Arbeit.
@@ -314,6 +321,14 @@ ok('run.grant_runs_reader_job',
     && grantRun.sessionId !== unboundSession.id && boundAfterGrant?.workspace === 'grant-projekt'
     && grantRun.reply.includes('grant-projekt'),
   `lane=${grantRun.lane}, ws=${grantRun.workspace}, session=${grantRun.sessionId}, reply=${grantRun.reply}`)
+// Der Lese-Job bekommt den Faktendigest als Kontext (analysebasiert statt geraten).
+ok('run.grant_context_has_digest',
+  typeof grantInput?.context === 'string' && grantInput.context.includes('Fabrikstand:'),
+  String(grantInput?.context || '').slice(0, 100))
+const digestNow = statusDigest(boundAfterGrant.id)
+ok('digest.session_lines',
+  digestNow.includes('Fabrikstand:') && digestNow.includes('Diese Session:'),
+  digestNow)
 
 let grantCreates = 0
 let grantInput2 = null
@@ -346,17 +361,18 @@ ok('lane.access_path_is_quick',
   lane({ task: 'Status aus C:\\\\Projekte\\\\Mein-Projekt + offene Items auflisten' }) === 'quick',
   reason({ task: 'Status aus C:\\\\Projekte\\\\Mein-Projekt + offene Items auflisten' }))
 
-let boundChat = 0
-const boundRun = await runIntake(
+const rerouteEnqueued = []
+const rerouteRun = await runIntake(
   { task: 'Was ist der Stand im Projekt?', sessionId: boundAfterGrant.id },
   {
-    answer: async () => { boundChat += 1; return { reply: 'antwortet im gebundenen Kanal', ms: 1, model: 'stub' } },
-    enqueue: async () => { throw new Error('kein job bei gebundener session erwartet') },
+    enqueue: async (input) => { rerouteEnqueued.push(input); return { id: 'job-reroute' } },
+    answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
   },
 )
-ok('run.status_ask_bound_session_chats',
-  boundRun.lane === 'chat' && boundChat === 1 && boundRun.reply === 'antwortet im gebundenen Kanal',
-  `lane=${boundRun.lane}, chat=${boundChat}`)
+ok('run.bound_project_ask_reroutes_to_reader',
+  rerouteRun.lane === 'quick' && rerouteRun.grant === true && rerouteEnqueued[0]?.role === 'code-searcher'
+    && rerouteEnqueued[0]?.workspace === 'grant-projekt' && rerouteEnqueued[0]?.sessionId === boundAfterGrant.id,
+  `lane=${rerouteRun.lane}, role=${rerouteEnqueued[0]?.role}, ws=${rerouteEnqueued[0]?.workspace}`)
 
 let ctxInput = null
 await runIntake({ task: 'analysiere die main' }, {
