@@ -110,7 +110,6 @@
     "test:ui:responsive": "node factory/test/responsive-ui.mjs",
     "test:missions": "node factory/test/mission.mjs",
     "test:idle-channel": "node factory/test/idle-channel.mjs",
-    "test:delegation": "node factory/test/delegation-loop.mjs",
     "demo": "node factory/test/demo.mjs",
     "test:events": "node factory/test/events-pipeline.mjs",
     "test:github": "node factory/test/github-connector.mjs",
