@@ -28,6 +28,14 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17q — 2026-12-13 — Testlinie ohne feste Fenster, Doku aus Quellen, Harness mit Nachweis
+
+- **Testlinie fertig (Inventar `docs/audits/testlinie-inventar-2026-12-13.md`, zweiter Messstand):** feste Zeitfenster abgeschafft (`timeoutMs` aus der Registry entfernt, kein 60-s-/120-s-Fenster, kein 300-s-Deckel, kein 3x-Faktor). Jede Suite wird in jeder Linie aus ihrer Messung getaktet: `suiteBudget` in `factory/test/budgets.mjs` nimmt das Maximum aus eigener `estMs` und dem Median der gemessenen Teile, mal Faktor 2. Kein Retry unter Last (`shouldRetrySpawn`: Prozessstart-Retry nur ohne fremde Laeufe). Sperren warten nicht (`tryAcquireFileLock`: ein Versuch, Warteschlange 0, toter Halter wird uebernommen; Scope-Sperre war schon fail-fast). Beleg: zwei aufeinanderfolgende `npm test` am 13.12.2026, beide `GATE pass`, `PASS=530 FAIL=0`, 65,8 s und 70,1 s Gate-Zeit; Log im Baum unter `docs/metrics/testrun-2026-12-13.log`. Geprueft wird Verhalten ueber Pflichtnamen (`checks.mjs`, aus dem Lauf geschrieben), nicht ueber Zaehlung.
+- **Doku-Konsistenz aus Quellen:** `artifacts/dice-mission/README.md` nennt den Lauf-16-Satz nicht mehr von Hand; `artifacts/dice-mission/journal-auswertung.mjs` erzeugt den Block aus den Journalen (`protokoll-*.json`, `mission-lauf7.log`) und `npm run test:docs` prueft ihn (`--check`). Ergebnis: Lauf 7 und Lauf 12 erreichten `plan-review`, Lauf 13 nicht, Lauf 16 hat kein Journal im Protokoll. Absolute Sandbox-Pfade in `shots.json` entfernt (relative Pfade). `context-gamma` zaehlt ueber den gemeinsamen Harness 29 Pruefungen (Bilanzzeile zaehlt nicht mehr mit) — eine Zahl statt 29 gegen 30.
+- **Harness mit vier Nachweisen:** (1) Taktung je Funktion: jede geplante und gestartete Suite bekommt dieselbe gemessene Grenze, auch Tiefe/separiert/Rotation. (2) Tempo nach Schwierigkeit: die Grenze waechst mit der gemessenen Dauer, ohne Deckel. (3) Freigaben: Auto-Freigabe `edit` nur in einem als schreibbar registrierten Workspace (Betreiberentscheidung `|rw`/`confirmWritable`, nie fuer Standardbaum oder read-only); Agenten-Freigabe bleibt an Managerrollen (`release_job`) gebunden. (4) Wiederaufnahme: `verify.mjs --resume` setzt sauber beendete Teile eines abgebrochenen Laufs aus der Resume-Datei (System-Temp) fort und benennt sie. E2E: `factory/test/harness-e2e.mjs` (echte Prozesse fuer Sperre und Absturz+Resume) und `factory/test/edit-approval.mjs` (echter Daemon ueber HTTP, 13 Faelle inkl. Workspace-Auto-Freigabe und Agenten-Release-Kette).
+- **Planvertrag:** Abhaengigkeiten auf eine spaetere Stufe werden abgelehnt (Stufenrang aus der Aufrufer-Liste; praefixlos zaehlt als `implement`), mit Faellen in `contract-fields.mjs`; tote `missionStartStage`-Funktion in `stages.mjs` entfernt; LOC-Baseline auf den gemessenen Stand nachgezogen.
+- **Offen bleibt:** `delegation` ist weiter Tiefenlinie (Daemon stirbt im Supersede-Fall, `todo.md`); ein voller `npm run test:deep` mit `checks:record` steht aus. Der Standardlauf beweist Tiefe nicht mit.
+
 ## 0.0.17p — 2026-12-13 — Katalog-Bearbeitung hat Routen, tote Redner sind entfernt
 
 - **Katalog ohne API erledigt** (todo-Punkt vom 12.12., Audit A1–A5):
@@ -240,40 +248,3 @@ Commit `afa2ee7`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit
   `safeEnv` 16/16, `loc-limit` 6 Pruefungen (18 Eintraege, 304 Dateien, keine
   Datei ueber 400 Zeilen), `registry:record` nativeSum 2725 -> 2730.
   `todo.md` unveraendert: dort steht kein Punkt zu diesem Defekt.
-
-## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
-
-**Zweig `fix/waechter-ratchet-und-hook`**, von `origin/main` @ `dae5a0d` (#162),
-Commit `ccc462d`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
-
-- **Der Zeilen-Ratchet zieht nach.** `factory/test/loc-limit.mjs` pruefte nur
-  `lines > baseline`. Eine gelistete Datei durfte damit zurueck auf ihre alte
-  Groesse wachsen, und niemand sah es: elf Eintraege standen ueber dem echten
-  Wert, der Lauf war trotzdem gruen. Neu ist `loc.baseline_ratchet`: eine
-  gelistete Datei, die **kleiner** ist als ihre Baseline, ist rot und nennt den
-  Befehl zum Nachziehen.
-- **Der Rueckfall faellt auf.** `loc.ratchet_selftest` faehrt dieselbe
-  Regelfunktion mit erfundenen Zahlen: gleiche Zahl gruen, Baseline um eins zu
-  hoch rot, um eins zu niedrig rot, Datei ueber der Grenze ohne Eintrag rot.
-  Vier Faelle in einer PASS-Zeile; Sollwert `locLimit` 4 -> 6. Am echten Bestand
-  geprueft: ein Eintrag um eins erhoeht ist rot, zurueck ist gruen.
-- **Die Liste schrumpft nur.** `--write` verweigert einen Zuwachs; ein neuer
-  Eintrag waere ein nachgetragener Monolith. Bestand 22 -> 18, alle 18 auf dem
-  gemessenen Stand. Davon sind drei Fassaden aus dem Schnitt vom 12.12.2026:
-  `factory/lib/session-repo.mjs` (623 -> 39, Koerper in `lib/session/*`),
-  `factory/lib/progression.mjs` (510 -> 16, `lib/progression/*`) und
-  `factory/lib/db/migrate.mjs` (436 -> 43, `lib/db/migrations/*`). Kein
-  geloeschter Code, keine stille Zahlenkorrektur. Die uebrigen acht Eintraege
-  waren nur zu hoch gezaehlt und sind nachgezogen.
-- **Das Pflichtgate installiert sich selbst.** Der Installer hing an
-  `postinstall`; vorgesehen war `prepare`. Beides laeuft bei `npm ci`, aber nur
-  `prepare` deckt auch `npm install` ohne Argumente. `install-hooks.mjs` ist
-  jetzt robust: kein Git-Binary, kein `.git`, fremder `core.hooksPath` — je eine
-  Zeile Grund und Exit 0, `npm ci` bricht nicht ab. Ein fremder Wert wird
-  benannt, nicht ueberschrieben; `--global` wird nie angefasst.
-- **`todo.md` bleibt unveraendert.** Kein offener Punkt beschreibt diesen
-  Defekt; der naechste dort (`Zeilengrenze hat einen blinden Fleck`) meint den
-  Scanumfang (`server/**`, `mcp.mjs`), nicht den Ratchet, und ist nicht erledigt.
-- **Belege.** `npm ci` Exit 0, Hook danach aktiv (`core.hooksPath = .githooks`),
-  `npm run test:docs` Exit 0, `npm test` mit `GATE pass` und `not_run=0`,
-  `loc-limit` 6 Pruefungen ohne Fehler, `registry:record` nativeSum 2725.
