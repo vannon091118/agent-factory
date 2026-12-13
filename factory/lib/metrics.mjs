@@ -2,6 +2,8 @@
 // Secrets: die Zahlen kommen als einfache Objekte herein, damit sie in Tests
 // exakt nachrechenbar bleiben.
 import { clamp01 } from './weighting.mjs'
+// Keine zweite Reject-Regel: der Ledger besitzt sie.
+import { isContractRejected } from './job-ledger.mjs'
 
 // Wie viel Score hat die Entscheidung gegenueber der besten verfuegbaren
 // Alternative liegen lassen? 0 = optimal, 0.5 = halber Score verschenkt.
@@ -15,15 +17,12 @@ export function routeRegret({ chosen, alternatives = [] } = {}) {
 }
 
 // Nur strukturelle Merkmale zaehlen. Ein gruener Job, dessen Fehlertext das
-// Wort "contract" enthaelt, ist kein Contract-Reject.
-function isRejected(job = {}) {
-  return job?.status === 'invalid_contract' || Number(job?.exit) === 95
-}
-
+// Wort "contract" enthaelt, ist kein Contract-Reject. Die Regel selbst steht in
+// `job-ledger.mjs` (`isContractRejected`) und wird hier nur gelesen.
 export function contractRejectRate(jobs = []) {
   const list = (jobs || []).filter(Boolean)
   if (!list.length) return null
-  const rejected = list.filter(isRejected).length
+  const rejected = list.filter(isContractRejected).length
   return Number((rejected / list.length).toFixed(4))
 }
 

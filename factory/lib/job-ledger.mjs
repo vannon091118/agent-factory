@@ -49,13 +49,23 @@ export function usageTokens(row = {}) {
   }
 }
 
+// Ein Contract ist abgelehnt, wenn der Ausgang `invalid_contract` lautet oder
+// der Job mit 95 endete. Eine Regel, ein Ort: `metrics.mjs` importiert diese
+// Funktion. Vorher stand dieselbe Bedingung zweimal im Baum, einmal hier und
+// einmal als `isRejected` in `metrics.mjs` — die P0-Kennzahl der UI und der
+// Lern-Ledger haetten bei einer zweiten Reject-Ursache verschiedene Raten
+// gezeigt.
+export function isContractRejected(job = {}) {
+  return String(job.status ?? '') === 'invalid_contract' || Number(job.exit) === 95
+}
+
 // Ein Job ist ein Ergebnis. Was der Provider dabei an HTTP-Status geliefert hat,
 // steht im Trace, nicht im Score: der Job hat geliefert oder nicht.
 export function jobOutcomeFromRow(row = {}) {
   const state = String(row.state || '')
   const status = String(row.status || state)
   const exit = Number(row.exit)
-  const contractRejected = status === 'invalid_contract' || exit === 95
+  const contractRejected = isContractRejected({ status, exit })
   const cancelled = state === 'cancelled'
   const failed = state === 'failed' || state === 'blocked' || cancelled
   const valid = exit === 0 && !contractRejected && !cancelled

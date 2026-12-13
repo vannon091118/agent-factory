@@ -27,7 +27,11 @@ ok('exit.no_error_object', exitForError(null) === 99)
 // lesen genau diese Zahl.
 const ledger = readFileSync(new URL('../lib/job-ledger.mjs', import.meta.url), 'utf8')
 const metrics = readFileSync(new URL('../lib/metrics.mjs', import.meta.url), 'utf8')
-ok('exit.95_is_contract', JOB_EXIT.contractInvalid === 95 && /exit === 95/.test(ledger) && /Number\(job\?\.exit\) === 95/.test(metrics))
+// Die Regel steht an einer Stelle: `job-ledger.isContractRejected`. `metrics.mjs`
+// liest sie, statt sie ein zweites Mal zu formulieren. Der Test prueft deshalb
+// die Zahl UND die Richtung des Zugriffs, nicht die Kopie.
+ok('exit.95_is_contract',
+  JOB_EXIT.contractInvalid === 95 && /exit\) === 95/.test(ledger) && /isContractRejected/.test(metrics))
 
 // Die Crash-Recovery schreibt weiter 99, und der Pump benutzt die Klassifikation.
 // Der Anker prueft die echte Kette statt einer Zeilenform: der Sweep laeuft

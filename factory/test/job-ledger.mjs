@@ -2,6 +2,7 @@
 // Ergebnis; ein 429 ohne Job ist kein Lernergebnis. quality kommt aus dem
 // Job-Ergebnis, contractRejectRate ist eine eigene Dimension.
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { removeTree } from './lib/tmp-cleanup.mjs'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +57,22 @@ try {
     hierarchyModule.isTerminalState('running') === false &&
     hierarchyModule.isTerminalState('queued') === false &&
     hierarchyModule.isTerminalState('complete') === true)
+
+  // --- Eine Reject-Regel ---------------------------------------------------
+  // Vorher formulierten `job-ledger.jobOutcomeFromRow` und `metrics.isRejected`
+  // dieselbe Bedingung. Jetzt liest `metrics.mjs` die Funktion aus dem Ledger.
+  const { isContractRejected, jobOutcomeFromRow } = await import('../lib/job-ledger.mjs')
+  ok('ledger.contract_reject_rule',
+    isContractRejected({ status: 'invalid_contract' }) === true &&
+    isContractRejected({ status: 'complete', exit: 95 }) === true &&
+    isContractRejected({ status: 'complete', exit: 0 }) === false &&
+    isContractRejected({ status: 'complete_with_errors', exit: 0 }) === false)
+  ok('ledger.contract_reject_from_row',
+    jobOutcomeFromRow({ state: 'complete_with_errors', status: 'invalid_contract', exit: 0 }).contractRejected === true)
+  const metricsSource = readFileSync(new URL('../lib/metrics.mjs', import.meta.url), 'utf8')
+  ok('ledger.contract_reject_no_copy_in_metrics',
+    !/invalid_contract/.test(metricsSource) && !/===\s*95/.test(metricsSource),
+    /invalid_contract/.test(metricsSource) ? 'Kopie steht noch in metrics.mjs' : 'eine Regel')
 
   const at = (seconds) => new Date(Date.UTC(2026, 11, 6, 9, 0, seconds)).toISOString()
   const job = (id, { role = 'orchestrator', provider = 'agnes', model = 'agnes-2.5-flash', state = 'complete', status = 'complete', exit = 0, ms = 2000, tokens = 1000, task = 'Stage planen und delegieren', replaces = null } = {}) => {
