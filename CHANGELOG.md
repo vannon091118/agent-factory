@@ -35,6 +35,7 @@ von Hand.
 
 Zweig `feat/dice-mission` (`a15e7da`, Merge-Basis `2b73ccb`) gegen `main`
 (`9acc153`) geprueft. Portiert sind die drei Protokolle, nicht der Code.
+Pull Request #168.
 
 - **Wille des Zweigs.** `plan-review.mjs` schrieb den Plan vor dem Review in
   `mission_steps` und als `.factory/mission-plan.json`; ein fehlender CONTRACT
