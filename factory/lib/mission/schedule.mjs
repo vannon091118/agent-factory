@@ -5,7 +5,7 @@ import { run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { MISSION_STAGES, promptFor, stageDefinition, stageRows, stageOutputs } from './stages.mjs'
-import { planFromContract, planStageJob, planSteps } from './plan.mjs'
+import { loadPlan, planFromContract, planStageJob, planSteps } from './plan.mjs'
 import { getMission } from './report.mjs'
 import { assertSessionActive } from '../session-repo.mjs'
 
@@ -44,7 +44,7 @@ export function assertStageOrderable(mission, stageId) {
   return definition
 }
 
-export async function enqueueStage(mission, stageId, stepId = null) {
+export async function enqueueStage(mission, stageId, stepId = null, { retryNote = '' } = {}) {
   const stage = assertStageOrderable(mission, stageId)
   const index = stage.index
   const previous = stageRows(mission.id)
@@ -79,8 +79,10 @@ export async function enqueueStage(mission, stageId, stepId = null) {
     id: jobId,
     role: 'orchestrator',
     task: promptFor(mission, index, previous, step,
-      stage.id === 'plan-review' ? { plan: planFromContract(planSource) } : {}),
-    context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.`,
+      stage.id === 'plan-review'
+        ? { plan: loadPlan(mission.id, Number(mission.revision) || 1) || planFromContract(planSource) }
+        : {}),
+    context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.${retryNote ? `\n${retryNote}` : ''}`,
     sessionId: mission.session_id,
     // Die Stufe traegt die Revision, unter der sie abgenommen wird. Ohne diese
     // Bindung kann ein Scope-Wechsel alte Arbeit nicht als alt erkennen.

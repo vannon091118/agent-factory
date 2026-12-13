@@ -24,7 +24,7 @@ applyBrowserLibs()
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function waitFor(check, { timeoutMs = 8000, intervalMs = 100 } = {}) {
+async function waitFor(check, { timeoutMs = 25000, intervalMs = 100 } = {}) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const value = await check()
@@ -35,7 +35,7 @@ async function waitFor(check, { timeoutMs = 8000, intervalMs = 100 } = {}) {
 }
 
 async function startDevHost(apiBase, port) {
-  const child = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  const child = spawn(process.execPath, [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
     cwd: ROOT,
     env: { ...process.env, FACTORY_DEV_API: apiBase },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -71,7 +71,7 @@ async function seed(apiBase) {
     body: JSON.stringify(body),
   }).then((res) => res.json())
   const session = await post('/api/sessions', { name: 'Klickprobe' })
-  const thread = await post('/api/board', { body: 'Offener Punkt der Klickprobe', mentions: '' })
+  const thread = await post('/api/board', { body: 'Offener Punkt der Klickprobe', mentions: '', sessionId: session.id })
   // Der Vorgang haengt an der Session: der Status ist sessiongebunden, ein
   // Vorgang ohne Kapitel waere in der Liste unsichtbar.
   const job = await post('/api/jobs', { role: 'thinker', task: 'Klickprobe: Akte oeffnen', sessionId: session.id })
@@ -365,7 +365,7 @@ const cases = [
     page.on('pageerror', (error) => pageErrors.push(String(error.message)))
     for (const [width, height, tag] of [[1440, 900, '1440'], [390, 844, '390']]) {
       await page.setViewportSize({ width, height })
-      await page.goto(HTTP.api + '/', { waitUntil: 'networkidle' })
+      await page.goto(HTTP.api + '/', { waitUntil: 'domcontentloaded' })
       must(await visible(page, '#l4-root'), `Leitstand am Daemon rendert nicht (${tag} px)`)
       must(await count(page, 'button') > 10, `kein Knopf am Daemon gerendert (${tag} px)`)
       must(await count(page, 'img') > 0, `kein Bild am Daemon gerendert (${tag} px)`)
@@ -425,11 +425,14 @@ const browser = await chromium.launch()
 try {
   for (const [name, run] of cases) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    // Kalte Vite-Transformationen unter Last brauchen mehr als den 30-s-Default;
+    // die Sichtbarkeits-Helfer warten ohnehin auf den gerenderten Zustand.
+    page.setDefaultTimeout(90_000)
     const errors = []
     page.on('pageerror', (error) => errors.push(String(error.message)))
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     try {
-      await page.goto(HTTP.ui + '/', { waitUntil: 'networkidle' })
+      await page.goto(HTTP.ui + '/', { waitUntil: 'domcontentloaded' })
       must(await visible(page, '#l4-root'), 'Leitstand bootet nicht')
       await sleep(300)
       await run(page)

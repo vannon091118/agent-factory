@@ -7,7 +7,7 @@ import { saveAgentStatus } from '../../agent-state.mjs'
 import { missionContextForJob } from '../../mission.mjs'
 import { activeChildren, directChildren, waitRowFor } from '../prompt.mjs'
 import { transition } from '../../domain/transitions.mjs'
-import { decideStep } from '../../loop.mjs'
+import { decideLoop } from '../../loop.mjs'
 import { managerHooks } from './hooks.mjs'
 
 // Ein wartender Manager belegt keinen Worker. Sobald kein direktes Kind mehr
@@ -16,13 +16,15 @@ export async function wakeParent(parentId, source = 'child_end') {
   if (!parentId) return false
   const parent = get('SELECT id, role, state, agent_id FROM jobs WHERE id = ?', parentId)
   const active = parent?.state === 'waiting' ? activeChildren(parentId) : []
-  const step = decideStep({ kind: 'wake', parentState: parent?.state || null, activeChildren: active.length })
+  const step = decideLoop(source, { parentState: parent?.state || null, activeChildren: active.length })
   if (step.action !== 'resume') return false
   if (await deferEmptyHandoff(parent, source)) return false
   // Ein blockierender Review ist kein Ergebnis, das man nur noch einmal liest.
-  // Bevor der Manager aufwacht, geht genau eine Reparatur zurueck in die Queue.
-  // Der Parent bleibt `waiting`; sein naechster Resume sieht das Ergebnis der
-  // Reparatur. Ohne diesen Schritt war `block` eine Notiz im Prompt.
+  // Bevor der Manager aufwacht, laeuft die Reparatur an: automatisch nur mit
+  // Opt-in oder Schreibrecht im Workspace, sonst als Freigabe-Frage an den
+  // Nutzer (Audit: Weg 1 vor Weg 2). Der Parent bleibt `waiting`; sein
+  // naechster Resume sieht das Ergebnis. Ohne diesen Schritt war `block`
+  // eine Notiz im Prompt.
   try {
     const { queueBlockedRepairs } = await import('../../self-repair.mjs')
     const repair = await queueBlockedRepairs(parentId, { source })

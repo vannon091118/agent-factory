@@ -108,6 +108,34 @@ try {
   job('late-important', { priority: 100, created: 20 })
   ok('scheduler.candidate_priority_first', nextCandidate({ limit: 1 })[0]?.id === 'late-important', nextCandidate({ limit: 1 })[0]?.id)
 
+  // 7. Prioritaet setzen (Audit): Einreihen mit Feld, Umstellen im PATCH-Pfad.
+  const { setJobPriority } = await import('../lib/orchestrator.mjs')
+  const [prioJob] = await enqueueBatch([{ role: 'editor', task: 'Prioritaetsprobe', priority: 7 }])
+  ok('scheduler.enqueue_priority',
+    Number(get('SELECT priority FROM jobs WHERE id = ?', prioJob.id)?.priority) === 7,
+    prioJob.id)
+  const changed = setJobPriority('job-low', 50)
+  const reordered = nextCandidate({ limit: 10 }).map((row) => row.id)
+  ok('scheduler.set_priority_reorders',
+    changed.previous === 1 && changed.priority === 50
+      && reordered.indexOf('job-low') < reordered.indexOf('job-high'),
+    `${JSON.stringify(changed)} · ${reordered.join(',')}`)
+  let rangeError = null
+  try { setJobPriority('job-low', 999) } catch (error) { rangeError = error }
+  ok('scheduler.set_priority_range',
+    rangeError?.code === 'bad_request' && rangeError?.feld === 'priority',
+    rangeError?.message || 'kein Fehler')
+  let runningError = null
+  try { setJobPriority('dep-run', 3) } catch (error) { runningError = error }
+  ok('scheduler.set_priority_running_refused',
+    runningError?.code === 'conflict',
+    runningError?.message || 'kein Fehler')
+  let terminalError = null
+  try { setJobPriority('dep-done', 3) } catch (error) { terminalError = error }
+  ok('scheduler.set_priority_terminal_refused',
+    terminalError?.code === 'conflict',
+    terminalError?.message || 'kein Fehler')
+
   ok('scheduler.no_second_queue',
     all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%queue%'`).length === 0)
 } finally {

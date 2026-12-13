@@ -103,6 +103,31 @@ export function recipeForPair(a, b) {
   return null
 }
 
+// Verhaltensdelta (Audit: Zahlen-Delta ja, Verhaltens-Delta nein):
+// Ausloeser-Ueberlappung der Quellen. 0 = verschiedene Ereignisse;
+// manuelle Fusion darf es (sichtbar), Auto-Fusion nicht.
+function triggerSetFor(row) {
+  const raw = Array.isArray(row?.triggers) ? row.triggers : safeParse(row?.triggers, [])
+  return new Set((Array.isArray(raw) ? raw : []).map((t) => String(t).trim().toLowerCase()).filter(Boolean))
+}
+
+export function behaviorDeltaFor(rows = []) {
+  const sets = rows.map(triggerSetFor)
+  if (sets.length < 2) return 0
+  let min = 1
+  for (let i = 0; i < sets.length; i += 1) {
+    for (let k = i + 1; k < sets.length; k += 1) {
+      const a = sets[i]
+      const b = sets[k]
+      const union = new Set([...a, ...b]).size
+      const overlap = [...a].filter((t) => b.has(t)).length
+      const score = union ? overlap / union : 0
+      if (score < min) min = score
+    }
+  }
+  return Number(min.toFixed(4))
+}
+
 export function findFusionCandidates(skills = []) {
   const list = skills.map((s) => (s.skillKey ? s : hydrateSkillRow(s)))
   const candidates = []
@@ -136,6 +161,7 @@ export function findFusionCandidates(skills = []) {
       resultingPower: Math.round(sumPower * 1.45) + 6,
       reason: `Redundanz-Abbau (${DOMAIN_META[domain]?.label || domain})`,
       isRedundant: true,
+      behaviorDelta: behaviorDeltaFor(bundle),
       freedSlots: bundle.length - 1,
     })
   }
@@ -165,6 +191,7 @@ export function findFusionCandidates(skills = []) {
         resultingPower: Math.round((a.powerValue + b.powerValue) * 1.5) + 8,
         reason: recipe.reason,
         isRedundant: false,
+        behaviorDelta: behaviorDeltaFor([a, b]),
         freedSlots: 1,
       })
     }
@@ -191,6 +218,7 @@ export function findFusionCandidates(skills = []) {
       resultingPower: Math.round((a.powerValue + b.powerValue) * 1.4) + 6,
       reason: `Pool-Konsolidierung (${a.shortLabel} + ${b.shortLabel})`,
       isRedundant: false,
+      behaviorDelta: behaviorDeltaFor([a, b]),
       freedSlots: 1,
     })
   }
@@ -231,6 +259,10 @@ export function performFusionTx(agentId, role, candidate, { sourceKey = null, tr
   const byId = new Map(rows.map((r) => [r.id, r]))
   const selected = candidate.skillIds.map((id) => byId.get(id)).filter(Boolean)
   if (selected.length < 2) return null
+  const behaviorDelta = behaviorDeltaFor(selected)
+  // Auto-Fusion braucht Verhaltensnachweis (Audit): fremde Domaenen ohne
+  // einen gemeinsamen Ausloeser werden nicht automatisch gebuendelt.
+  if (trigger === 'auto' && behaviorDelta === 0 && new Set(selected.map((s) => s.domain)).size > 1) return null
 
   const existingTarget = rows.find((r) => r.skill_key === candidate.targetKey && !candidate.skillIds.includes(r.id))
   const combinedFusedFrom = [
@@ -362,6 +394,7 @@ export function performFusionTx(agentId, role, candidate, { sourceKey = null, tr
     skill: hydrateSkillRow(get('SELECT * FROM agent_skills WHERE id = ?', targetId)),
     fusedNames: selected.map((s) => s.name),
     freedSlots: selected.length - (existingTarget ? 0 : 1),
+    behaviorDelta,
     summary,
   }
 }

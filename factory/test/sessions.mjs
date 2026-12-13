@@ -11,6 +11,8 @@ await rm(TMP, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
+await mkdir(path.join(TMP, 'perm-ws'), { recursive: true })
+process.env.FACTORY_WORKSPACES = `PermWs=${path.join(TMP, 'perm-ws')}|rw`
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -104,6 +106,21 @@ try {
     !listB.some((t) => t.id === threadA.id) && listGlobal.some((t) => t.id === threadA.id),
     `A=${listA.length} B=${listB.length} global=${listGlobal.length}`)
   ok('session.forum_new_session_empty', listB.length === 0, `B=${listB.length}`)
+
+  // Schreibrecht im Workspace ist die Freigabe des Betreibers: ein
+  // schreibbarer Workspace entscheidet Terminal-Freigaben dauerhaft selbst,
+  // ohne Workspace bleibt die Freigabe pending und wartet auf den Nutzer.
+  const { requestPermission, listGrants } = await import('../lib/factory-tool.mjs')
+  const writableSession = createSession({ name: 'Perm-Auto', workspace: 'PermWs' })
+  const autoPerm = requestPermission({ sessionId: writableSession.id, command: 'node -e "console.log(1)"', reason: 'auto-test' })
+  ok('session.workspace_auto_permission',
+    autoPerm.status === 'allowed' && autoPerm.autoGranted === true &&
+    listGrants({ sessionId: writableSession.id }).some((g) => g.commandKey === autoPerm.commandKey && g.scope === 'always'),
+    JSON.stringify({ status: autoPerm.status, autoGranted: autoPerm.autoGranted }))
+  const manualPerm = requestPermission({ sessionId: session.id, command: 'node -e "console.log(2)"', reason: 'manual-test' })
+  ok('session.workspace_no_auto_permission',
+    manualPerm.status === 'pending',
+    JSON.stringify({ status: manualPerm.status }))
 
   const closed = closeSession(session.id)
   // Seit dem Archiv-Lifecycle schreibt closeSession den Zustand 'archived';

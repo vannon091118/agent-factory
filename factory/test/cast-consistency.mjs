@@ -205,7 +205,7 @@ const displayFiles = [
   'factory/lib/guild.mjs',
   'factory/web/GuildHall.jsx',
   'factory/web/OrchestratorChatPanel.jsx',
-  'factory/web/DockComposer.jsx',
+  'factory/web/ChatComposer.jsx',
   'factory/web/panel-logic.js',
   'factory/ui/job-report.js',
   'factory/ui/store.js',

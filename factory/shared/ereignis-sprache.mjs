@@ -219,6 +219,13 @@ const RULES = [
     say: (d) => ({ was: `${actor(d.role)} hat die Arbeit zur Freigabe vorgelegt.` }),
   },
   {
+    test: (t) => t === 'job.priority_changed',
+    say: (d) => ({
+      was: `Ein Auftrag für ${actor(d.role)} wurde in der Reihenfolge nach vorn oder hinten gestellt.`,
+      warum: 'Die Warteschlange arbeitet ihn jetzt früher oder später ab.',
+    }),
+  },
+  {
     test: (t) => t === 'job.state_refused',
     say: () => ({ was: 'Die Fabrik hat einen Wechsel des Zustands abgelehnt, weil die Regel ihn nicht erlaubt.' }),
   },
@@ -410,6 +417,28 @@ const RULES = [
     say: () => ({
       was: 'Der Plan wurde abgelehnt, weil er die vereinbarte Form nicht erfüllt.',
       dann: 'Sieh dir den Plan an, bevor der Auftrag weiterläuft.',
+    }),
+  },
+  {
+    test: (t) => t === 'mission.plan_missing',
+    say: (d) => ({
+      was: `Der Auftrag ist ohne lesbaren Plan in die Etappe ${stageWord(d.stage)} gegangen.`,
+      warum: 'Die Prüfung trägt die feste Stufenfolge allein, bis ein Plan vorliegt.',
+      dann: 'Sieh dir die Planung an, wenn der Auftrag hängen bleibt.',
+    }),
+  },
+  {
+    test: (t) => t === 'mission.stage_retry',
+    say: (d) => ({
+      was: `Die Etappe ${stageWord(d.stage)} startet neu (Versuch ${count(d.versuch) || 1} von ${count(d.maxVersuche) || 1}).`,
+      warum: 'Der vorherige Versuch wurde nicht abgenommen; die Mission bleibt laufen.',
+    }),
+  },
+  {
+    test: (t) => t === 'mission.stage_retry_error',
+    say: () => ({
+      was: 'Die Etappe konnte nicht neu starten.',
+      dann: 'Prüfe den Auftrag, sonst bleibt er stehen.',
     }),
   },
   {
@@ -631,6 +660,21 @@ const RULES = [
     say: (d) => ({ was: `Der Leitstand hat den Ablauf von ${actor(d.role)} nachgezogen.` }),
   },
   {
+    test: (t) => t === 'daemon.unhandled_rejection',
+    say: () => ({
+      was: 'Ein Fehler außerhalb eines Auftrags wurde abgefangen; die Fabrik bleibt an.',
+      dann: 'Sieh dir die Meldung an, wenn sich etwas verändert.',
+    }),
+  },
+  {
+    test: (t) => t.startsWith('bootstrap.'),
+    say: (d) => (d.grund === 'production'
+      ? { was: 'Die Fabrik startet mit dem vorhandenen Bestand; ein neuer Startbestand wurde in Produktion nicht angelegt.' }
+      : d.fehler
+        ? { was: 'Der Startbestand konnte nicht angelegt werden.', dann: 'Prüfe den Start, sonst bleibt die Bühne leer.' }
+        : { was: 'Die Fabrik hat ihren Startbestand angelegt. Katalog, Besetzung und Team stehen.' }),
+  },
+  {
     test: (t) => t === 'daemon.start' || t === 'daemon.recover',
     say: (d) => ({ was: d.jobs !== undefined
       ? `Die Fabrik hat ${count(d.jobs)} offene Arbeiten nach dem Neustart übernommen.`
@@ -776,6 +820,21 @@ const RULES = [
   {
     test: (t) => t === 'ledger.cancel',
     say: (d) => ({ was: `${actor(d.role)} hat den Auftrag samt Folgearbeiten abgebrochen.` }),
+  },
+  {
+    test: (t) => t === 'repair.approval_pending',
+    say: (d) => ({
+      was: `Eine Reparatur für ${actor(d.role)} wartet auf deine Freigabe.`,
+      warum: 'Automatische Reparatur läuft nur mit deinem Opt-in oder Schreibrecht im Workspace.',
+      dann: 'Gib die Reparatur frei oder lehne sie ab.',
+    }),
+  },
+  {
+    test: (t) => t === 'repair.approval_error',
+    say: () => ({
+      was: 'Die Reparatur-Freigabe konnte nicht vorbereitet werden.',
+      dann: 'Die Arbeit bleibt stehen, bis du entscheidest.',
+    }),
   },
   {
     test: (t) => t === 'repair.blocking_queued',

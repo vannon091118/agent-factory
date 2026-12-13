@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { ROOT, config } from '../../lib/store.mjs'
 import { json, bodyOf } from '../../lib/http.mjs'
 import {
-  enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob,
+  enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob, setJobPriority,
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
 import { lastRunForJob } from '../../lib/last-run.mjs'
@@ -280,6 +280,17 @@ export async function flowRoutes({ req, res, url, route }) {
   if (release && req.method === 'POST') {
     requireSameOrigin(req)
     json(res, 200, await releaseJob(decodeURIComponent(release[1]), await bodyOf(req)))
+    return true
+  }
+
+  // Prioritaet umstellen, solange der Job wartet (Audit).
+  const jobPriority = route.match(/^\/api\/jobs\/([^/]+)$/)
+  if (jobPriority && req.method === 'PATCH') {
+    requireSameOrigin(req)
+    const id = decodeURIComponent(jobPriority[1])
+    const changed = setJobPriority(id, (await bodyOf(req)).priority)
+    await trace('job.priority_changed', { jobId: id, von: changed.previous, zu: changed.priority, state: changed.state })
+    json(res, 200, changed)
     return true
   }
 

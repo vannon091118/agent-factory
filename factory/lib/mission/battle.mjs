@@ -7,9 +7,8 @@
 // entscheidet der Nutzer. `assertBattleCleared()` ist das Gate: ohne Freigabe
 // verlaesst kein Folgejob das Battle.
 //
-// Die Protokoll- und Vote-Funktionen sind rein. Nur `runBattle` und die
-// Einreihung sprechen mit Modell, DB oder Queue; beides ist ueber `deps`
-// injizierbar.
+// Protokoll/Vote sind rein; nur `runBattle` und die Einreihung sprechen
+// mit Modell, DB oder Queue — beides ueber `deps` injizierbar.
 import { createHash } from 'node:crypto'
 import { badRequest, conflict } from '../domain/errors.mjs'
 import { declareCapability } from '../model-capabilities.mjs'
@@ -17,6 +16,9 @@ import { activeProviderId, getProvider, providerModel } from '../providers.mjs'
 import { isAgnesFlashModel } from '../model-policy.mjs'
 import { VECTOR_DIMENSIONS } from '../routing-policy.mjs'
 import { assertCatalogApproved, validateCatalog, voteQuestions } from '../intake/question-catalog.mjs'
+import { withBattleSlot } from './battle-capacity.mjs'
+
+export { battleInflightTotal } from './battle-capacity.mjs'
 
 export const BATTLE_VERSION = 1
 export const BATTLE_OF = 5
@@ -858,10 +860,7 @@ export function reopenBattle(battle) {
   return next
 }
 
-/**
- * Fuenf unabhaengige Antworten, Overlay-Protokoll, fuenf Stimmen. Das Ergebnis
- * ist ein Entwurf, der auf den Nutzer wartet. Es wird kein Job eingeordnet.
- */
+/** Fuenf Antworten, Overlay, fuenf Stimmen — Entwurf, kein Job wird eingeordnet. */
 export async function runBattle({ catalog, pins = null, missionId = null, deps = {} } = {}) {
   assertCatalogApproved(catalog)
   const chatFn = deps.chat || (await import('../llm.mjs')).chat
@@ -885,7 +884,7 @@ export async function runBattle({ catalog, pins = null, missionId = null, deps =
     const rivalry = battleRivalryFor({ role: panel.role, questions, actorId, biasFn })
     rivalries.set(panel.role, rivalry)
     const { messages } = buildAnswerMessages({ catalog, panel, rivalry })
-    const response = await chatFn({
+    const response = await withBattleSlot(pin, traceFn, missionId, () => chatFn({
       config,
       messages,
       routes: [routeForPin(pin)],
@@ -894,7 +893,7 @@ export async function runBattle({ catalog, pins = null, missionId = null, deps =
       limitRpm: Number(config.rpmLimit || 40),
       jobId: deps.jobId || null,
       sessionId: deps.sessionId || null,
-    })
+    }))
     return normalizeAnswer(response?.content, panel, catalog, {
       model: pin.model,
       provider: pin.provider,
@@ -907,7 +906,7 @@ export async function runBattle({ catalog, pins = null, missionId = null, deps =
     if (!pin) throw invalid('pins', `Pin fuer ${panel.role} fehlt`)
     const rivalry = rivalries.get(panel.role) || null
     const { messages } = buildVoteMessages({ catalog, protocol, panel, rivalry })
-    const response = await chatFn({
+    const response = await withBattleSlot(pin, traceFn, missionId, () => chatFn({
       config,
       messages,
       routes: [routeForPin(pin)],
@@ -916,7 +915,7 @@ export async function runBattle({ catalog, pins = null, missionId = null, deps =
       limitRpm: Number(config.rpmLimit || 40),
       jobId: deps.jobId || null,
       sessionId: deps.sessionId || null,
-    })
+    }))
     return normalizeBallot(response?.content, panel, {
       model: pin.model,
       provider: pin.provider,
@@ -1021,10 +1020,8 @@ export async function releaseBattleJobs(battle, jobs, { enqueue: enqueueFn = nul
   return enqueueBatchFn(list)
 }
 
-// Das Battle erreicht die Oberflaeche als Objekt: `battle-store.mjs` liest die
-// gespeicherte Zeile und gibt `parseBattle` heraus, `getBattle` und
-// `battleForMission` sind die API. Eine Serialisierung mit eigener Validierung
-// daneben hatte keinen Leser und damit keine Aufgabe.
+// Das Battle erreicht die Oberflaeche als Objekt (`battle-store.mjs`); eine
+// Serialisierung mit eigener Validierung daneben hatte keinen Leser.
 export function parseBattle(raw) {
   const parsed = parseJson(raw, 'battle.json')
   const check = validateBattle(parsed)

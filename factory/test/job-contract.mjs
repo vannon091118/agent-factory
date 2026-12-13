@@ -318,7 +318,23 @@ run(
     blockedTarget.id,
   )
   run("UPDATE jobs SET state = 'waiting' WHERE id = 'job-blocked-parent'")
-  const blockedRepair = await queueBlockedRepairs('job-blocked-parent', { source: 'test' })
+  // Freigabe vor Automatik (Audit Weg 1/Weg 2): ohne Opt-in entsteht eine
+  // Freigabe-Anfrage statt eines Reparaturjobs.
+  const pendingRepair = await queueBlockedRepairs('job-blocked-parent', { source: 'test' })
+  const pendingRow = get(`SELECT id, action, command FROM permission_requests WHERE action = 'repair' AND status = 'pending' ORDER BY created_at DESC LIMIT 1`)
+  check('dispatch.blocked_repair_waits_for_approval', [
+    ...(pendingRepair === null ? [] : ['Reparatur lief ohne Freigabe los']),
+    ...(pendingRow?.action === 'repair' ? [] : ['keine Freigabe-Anfrage']),
+    ...(String(pendingRow?.command || '').includes(blockedTarget.id) ? [] : [`command=${pendingRow?.command}`]),
+    ...(Number(get('SELECT COUNT(*) AS n FROM jobs WHERE replaces_job_id = ?', blockedTarget.id).n) === 0 ? [] : ['Reparaturjob trotz Freigabe-Pflicht angelegt']),
+  ])
+  const { decidePermission } = await import('../lib/factory-tool.mjs')
+  decidePermission(pendingRow.id, { decision: 'allow', scope: 'once' })
+  let blockedRepair = null
+  for (let i = 0; i < 40 && !blockedRepair; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    blockedRepair = get('SELECT id FROM jobs WHERE replaces_job_id = ? ORDER BY created_at DESC LIMIT 1', blockedTarget.id) || null
+  }
   const blockedRepairAgain = await queueBlockedRepairs('job-blocked-parent', { source: 'test' })
   const blockedRepairRow = blockedRepair?.id
     ? get('SELECT parent_id, replaces_job_id, acceptance, dedupe_key, state FROM jobs WHERE id = ?', blockedRepair.id)
@@ -332,6 +348,39 @@ run(
     ...(blockedRepairAgain === null ? [] : ['zweiter Lauf legte eine Reparatur an']),
     ...(Number(get('SELECT COUNT(*) AS n FROM jobs WHERE replaces_job_id = ?', blockedTarget.id).n) === 1 ? [] : ['mehr als eine Reparatur']),
   ])
+  // Auto-Weg mit Opt-in: sofortige Reparatur ohne Freigabe-Frage.
+  const { config } = await import('../lib/store.mjs')
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-auto-parent', 'team-lead', 'Auto-Eltern', 'running', ?, 'session-dispatch')`,
+    at,
+  )
+  const autoTarget = await dispatchJobs(
+    { role: 'team-lead', jobId: 'job-auto-parent', sessionId: 'session-dispatch' },
+    { role: 'editor', task: 'Auto-Arbeit', acceptance: 'Der Test ist gruen.' },
+  )
+  run(
+    `UPDATE jobs SET state = 'complete', exit = 0, contract = ? WHERE id = ?`,
+    JSON.stringify({
+      role: 'editor', status: 'complete', summary: 'Test rot', verdict: 'block',
+      findings: [{ id: 'F1', severity: 'major', problem: 'Test rot', required_correction: 'Test reparieren' }],
+      evidence: [], board: { state: 'blocked', summary: 'rot', openTasks: [], knownIssues: [], checked: [], handoff: '' },
+      scope: 'x', acceptance: 'Der Test ist gruen.',
+    }),
+    autoTarget.id,
+  )
+  run("UPDATE jobs SET state = 'waiting' WHERE id = 'job-auto-parent'")
+  config.autoRepair = true
+  try {
+    const autoRepair = await queueBlockedRepairs('job-auto-parent', { source: 'test' })
+    check('dispatch.blocked_repair_auto_with_optin', [
+      ...(autoRepair?.id ? [] : ['keine Auto-Reparatur mit Opt-in']),
+      ...(autoRepair?.replacesJobId === autoTarget.id ? [] : [`ersetzt=${autoRepair?.replacesJobId}`]),
+      ...(Number(get(`SELECT COUNT(*) AS n FROM permission_requests WHERE action = 'repair' AND command LIKE ?`, `%${autoTarget.id}%`).n) === 0 ? [] : ['Auto-Weg erzeugte eine Freigabe-Anfrage']),
+    ])
+  } finally {
+    config.autoRepair = false
+  }
 }
 
 // --- 7. Null-Kind-Regel im Gate (nur echte Missionsbaeume) ----------------

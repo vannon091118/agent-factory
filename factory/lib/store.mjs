@@ -67,6 +67,7 @@ config.skillOutjob = outjobEnv === undefined
   : outjobEnv === '1' || outjobEnv === 'true'
 if (process.env.FACTORY_HEARTBEAT_MS) config.heartbeatMs = Number(process.env.FACTORY_HEARTBEAT_MS)
 if (process.env.FACTORY_MAX_DELEGATION_ROUNDS) config.maxDelegationRounds = Number(process.env.FACTORY_MAX_DELEGATION_ROUNDS)
+if (process.env.FACTORY_STAGE_RETRIES) config.stageRetries = Number(process.env.FACTORY_STAGE_RETRIES)
 // Prompt-Budget in Tokens (Bytes/4). Ungesetzt heisst unbegrenzt: der
 // Rollenaufbau selektiert dann ueber promptPlan, verwirft aber nichts.
 if (process.env.FACTORY_PROMPT_BUDGET_TOKENS) config.promptBudgetTokens = Number(process.env.FACTORY_PROMPT_BUDGET_TOKENS)

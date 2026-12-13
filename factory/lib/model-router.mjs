@@ -137,11 +137,14 @@ export function chooseRoute({
       // Capability-Registry statt einer zweiten Kontextformel: der Kandidat
       // muss den Input nach Abzug der Output-Reservierung wirklich aufnehmen
       // koennen. Ein unbekannter/abgelaufener Wert ist konservativ, nie Infinity.
+      // Das Budget traegt Systemprompt + Aufgabe: wer nur die Aufgabe zaehlt,
+      // routet 4k-Modelle sicher in den Kontext-Overflow (Delegationslauf:
+      // Aufgabe 100 Byte, System 6,4 KB, Limit 6144).
       const capability = selected.capability
       const inputBytes = capability
         ? capabilityInputBytes(capability)
         : Number(selected.contextWindow || 0) * 4
-      if (!primary && contextBytes > inputBytes) continue
+      if (!primary && contextBytes + 16384 > inputBytes) continue
       const routeKey = `${id}:${selected.id}`
       assignedNow[routeKey] = Math.max(running[routeKey] || 0, agentLoad[routeKey] || 0) + (assigned.get(routeKey) || 0)
       candidates.push({
@@ -284,6 +287,6 @@ export function poolView() {
 
 // Die oeffentliche Flaeche bleibt an dieser Datei haengen, damit kein Aufrufer
 // seinen Import aendern muss.
-export { loadScores, learnedVectorFor, recordModelOutcome, recordJobOutcome, refreshModelScore, rebuildModelScores, modelScores } from './scoring/ledger.mjs'
+export { loadScores, learnedVectorFor, recordJobOutcome, refreshModelScore, rebuildModelScores, modelScores } from './scoring/ledger.mjs'
 export { weightsFor } from './scoring/weights.mjs'
 export { classifyTask, scoreKey }

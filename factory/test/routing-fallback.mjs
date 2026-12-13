@@ -55,7 +55,9 @@ try {
   const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
   const { getProvider, reloadProviders } = await import('../lib/providers.mjs')
   const { reloadKeys } = await import('../lib/router.mjs')
-  const { chooseRoute, recordModelOutcome } = await import('../lib/model-router.mjs')
+  const { chooseRoute, refreshModelScore } = await import('../lib/model-router.mjs')
+  const { classifyTask } = await import('../lib/routing-policy.mjs')
+  const { run: seedRun } = await import('../lib/db.mjs')
   const llm = await import('../lib/llm.mjs')
 
   const good = 'agnes-2.5-flash'
@@ -71,9 +73,23 @@ try {
   reloadKeys('agnes')
   reloadKeys('openrouter')
 
-  recordModelOutcome({ role: 'editor', task: 'implement', provider: 'agnes', model: good, valid: true, status: 'complete', ms: 200, tokens: 400 })
-  recordModelOutcome({ role: 'editor', task: 'implement', provider: 'agnes', model: good, valid: true, status: 'complete', ms: 200, tokens: 400 })
-  recordModelOutcome({ role: 'editor', task: 'implement', provider: 'openrouter', model: heavy, valid: false, status: 'invalid_contract', ms: 60000, tokens: 24000 })
+  // Echte Job-Zeilen + Ledger-Pfad statt EMA-Seeding (Audit).
+  const seedOutcome = (id, provider, modelId, valid, ms, tokens) => {
+    const t0 = '2026-12-13T10:00:00.000Z'
+    const t1 = new Date(Date.parse(t0) + ms).toISOString()
+    seedRun(
+      `INSERT INTO jobs(id, role, task, state, status, exit, provider, model, started_at, finished_at, usage, created_at)
+       VALUES (?, 'editor', 'implement', 'complete', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, valid ? 'complete' : 'invalid_contract', valid ? 0 : 95, provider, modelId, t0, t1,
+      JSON.stringify({ prompt_tokens: tokens, completion_tokens: 0 }), t0,
+    )
+  }
+  seedOutcome('job-fb-agnes-1', 'agnes', good, true, 200, 400)
+  seedOutcome('job-fb-agnes-2', 'agnes', good, true, 200, 400)
+  seedOutcome('job-fb-openrouter', 'openrouter', heavy, false, 60000, 24000)
+  const fbScope = classifyTask('editor', 'implement')
+  refreshModelScore({ scope: fbScope, provider: 'agnes', model: good })
+  refreshModelScore({ scope: fbScope, provider: 'openrouter', model: heavy })
 
   const selection = chooseRoute({ role: 'editor', task: 'implement', contextBytes: 0, config: {} })
   const queue = selection?.routes || []

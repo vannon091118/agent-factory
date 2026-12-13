@@ -14,7 +14,7 @@ const FACADE_LIMIT = 120
 const FUNCTION_LIMIT = 60
 
 // Vor dem Schnitt gemessen, danach unveraendert: die Fassade exportiert genau
-// diese 34 Namen. Kein Name darf verschwinden; ein neuer Name braucht eine
+// diese 35 Namen. Kein Name darf verschwinden; ein neuer Name braucht eine
 // bewusste Aenderung an dieser Liste.
 const FROZEN_EXPORTS = [
   'agentsList', 'boardPost', 'boardState', 'cancelJob', 'closeThread', 'commentOnThread',
@@ -22,7 +22,7 @@ const FROZEN_EXPORTS = [
   'inboxNote', 'inboxRows', 'init', 'job', 'jobRunnableProblem', 'messageJob',
   'normalizeCheckedRoles', 'readThread', 'registerRole', 'releaseJob', 'removeRole',
   'retireAgent', 'rolesList', 'runTeamMeetingJob', 'runsList', 'scheduleSkillOutjob',
-  'setRoleMode', 'shutdown', 'spawnAgent', 'status', 'threads', 'wakesManager',
+  'setJobPriority', 'setRoleMode', 'shutdown', 'spawnAgent', 'status', 'threads', 'wakesManager',
 ]
 
 let failed = 0

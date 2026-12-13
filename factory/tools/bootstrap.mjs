@@ -33,6 +33,7 @@ import { upsertCatalogModel } from '../lib/model-catalog.mjs'
 import { identitiesList, personasList, seedIdentities } from '../lib/identities.mjs'
 import { guildSnapshot, syncGuild } from '../lib/guild.mjs'
 import { poolView } from '../lib/model-router.mjs'
+import { pathToFileURL } from 'node:url'
 
 const say = (message) => console.log(message)
 
@@ -58,7 +59,9 @@ function seedCatalog() {
         model: model.id,
         pool: true,
         source: 'seed',
-        ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
+        // Fehlendes Modell-Fenster erbt das Provider-Fenster statt null:
+        // eine Katalogzeile ohne Kontext wuerde sonst als 8k-Modell routen.
+        contextWindow: model.contextWindow || provider.contextWindow,
         ...(model.maxTokens ? { maxOutputTokens: model.maxTokens } : {}),
       })
       created.push(`${provider.id}/${model.id}`)
@@ -92,15 +95,16 @@ function seedGuild() {
   }
 }
 
-function main() {
-  say(`bootstrap: mode=${MODE} db=${DB_FILE}`)
+// Die Seed-Schritte als Funktion fuer die Startkette: der Daemon ruft sie
+// beim Boot (idempotent, fuellt nur Fehlendes). Die CLI unten ist dieselbe
+// Funktion mit Ausgabe und Exit-Code.
+export function ensureBootstrap() {
   // Seed ist Entwicklungswerkzeug: Katalog, Cast, Gilde und Team sind der
   // Startbestand einer Werkbank, nicht der einer ausgelieferten Installation.
   // Wer wirklich bootstrappen will, sagt es — ein stiller Lauf in Produktion
   // waere ein Datenbestand, den niemand angefordert hat.
   if (isProduction && process.env.FACTORY_BOOTSTRAP_ALLOW_PRODUCTION !== '1') {
-    console.error('bootstrap: Produktionsmodus — verweigert. Setze FACTORY_BOOTSTRAP_ALLOW_PRODUCTION=1, wenn dieser Bestand gewollt ist.')
-    return 1
+    return { skipped: 'production', ok: false }
   }
   const catalog = seedCatalog()
   // Der Provider-Cache haelt die Modelle; nach dem Schreiben muss er neu lesen,
@@ -111,17 +115,35 @@ function main() {
   const pool = poolView()
   const forum = count('SELECT COUNT(*) AS n FROM forum_posts')
 
-  say(`catalog: ${catalog.created.length} angelegt, ${catalog.skipped.length} vorhanden`)
-  for (const row of catalog.created) say(`  + ${row}`)
-  say(`cast: personas=${cast.personas} rollen=${cast.castIdentities}`)
-  say(`guild: aktiv=${guild.active} neu=${guild.created} aktualisiert=${guild.updated} team=${guild.team} pins=${guild.pins}`)
-  say(`pool: modelle=${pool.totals.models} routbar=${pool.totals.enabled} provider=${pool.totals.providers} free=${pool.totals.free}`)
-  say(`forum: posts=${forum} (unberuehrt)`)
-
   // Abnahme in einem Satz: eine leere Installation muss danach einen Pool,
   // eine Gilde und ein Team haben. Fehlt eins, ist der Lauf rot.
   const ok = pool.totals.models > 0 && guild.active > 0 && guild.team > 0 && cast.personas > 0
-  if (!ok) {
+  return {
+    skipped: null,
+    ok,
+    catalogCreated: catalog.created,
+    catalogSkipped: catalog.skipped.length,
+    cast,
+    guild,
+    pool: pool.totals,
+    forum,
+  }
+}
+
+function main() {
+  say(`bootstrap: mode=${MODE} db=${DB_FILE}`)
+  const result = ensureBootstrap()
+  if (result.skipped) {
+    console.error('bootstrap: Produktionsmodus — verweigert. Setze FACTORY_BOOTSTRAP_ALLOW_PRODUCTION=1, wenn dieser Bestand gewollt ist.')
+    return 1
+  }
+  say(`catalog: ${result.catalogCreated.length} angelegt, ${result.catalogSkipped} vorhanden`)
+  for (const row of result.catalogCreated) say(`  + ${row}`)
+  say(`cast: personas=${result.cast.personas} rollen=${result.cast.castIdentities}`)
+  say(`guild: aktiv=${result.guild.active} neu=${result.guild.created} aktualisiert=${result.guild.updated} team=${result.guild.team} pins=${result.guild.pins}`)
+  say(`pool: modelle=${result.pool.models} routbar=${result.pool.enabled} provider=${result.pool.providers} free=${result.pool.free}`)
+  say(`forum: posts=${result.forum} (unberuehrt)`)
+  if (!result.ok) {
     console.error('bootstrap: unvollstaendig — pool, gilde, team oder personas sind leer')
     return 1
   }
@@ -129,13 +151,16 @@ function main() {
   return 0
 }
 
-let code = 1
-try {
-  code = main()
-} catch (error) {
-  console.error(`bootstrap: ${error.message}`)
-  code = 1
-} finally {
-  closeDb()
+const isCli = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+if (isCli) {
+  let code = 1
+  try {
+    code = main()
+  } catch (error) {
+    console.error(`bootstrap: ${error.message}`)
+    code = 1
+  } finally {
+    closeDb()
+  }
+  process.exit(code)
 }
-process.exit(code)

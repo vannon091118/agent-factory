@@ -250,7 +250,7 @@ function dependenciesComplete(step, byId) {
 // Zeilenzahl verschiebt Indizes; `stage` und `stepId` bleiben gueltig.
 // Rueckgabe: null (Abhaengigkeit nicht erfuellt) | { done: true } |
 // { stage, stepId }.
-export function nextStage(missionId, revision, currentStageId, { completedStage = null, plan: pending = null } = {}) {
+export function nextStage(missionId, revision, currentStageId, { completedStage = null, plan: pending = null, falsify = false } = {}) {
   const start = STAGE_IDS.indexOf(String(currentStageId || ''))
   if (start === -1) return null
   // `pending` ist der Plan aus dem Contract, der noch nicht in
@@ -278,6 +278,10 @@ export function nextStage(missionId, revision, currentStageId, { completedStage 
   for (let index = start + 1; index < MISSION_STAGES.length; index += 1) {
     const stage = MISSION_STAGES[index].id
     const own = (byStage.get(stage) || []).slice().sort((a, b) => a.ordinal - b.ordinal)
+    // Die Pruefstufe ist mit Falsifizierung Pflicht, auch ohne eigenen
+    // Plan-Schritt: sonst ueberspringt ein persistierter Plan die Pruefung
+    // und der Lauf geht am Urteil vorbei (Audit Missionskette).
+    if (stage === 'plan-review' && falsify && !own.length) return { stage, stepId: null }
     if (!own.length) {
       if (MANDATORY_STAGES.has(stage)) return { stage, stepId: null }
       continue

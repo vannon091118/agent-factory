@@ -139,10 +139,15 @@ if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
 // Letzte Wand gegen einen Daemon-Tod aus dem Nichts: eine unbehandelte
 // Ablehnung ausserhalb eines Jobs (Timer, Welle, Stream) darf den Prozess
 // nicht beenden. Sie wird sichtbar geloggt (stderr landet im Daemon-Log der
-// Tests und im Service-Log); der betroffene Pfad meldet seinen Fehler selbst
-// im Trace. Job-Fehler laufen ueber `recoverOrFail` und sind davon unberuehrt.
+// Tests und im Service-Log) UND als Trace-Ereignis (`daemon.unhandled_rejection`):
+// stderr allein war fuer die Buehne unsichtbar (Audit). Der betroffene Pfad
+// meldet seinen Fehler selbst im Trace. Job-Fehler laufen ueber
+// `recoverOrFail` und sind davon unberuehrt.
 process.on('unhandledRejection', (error) => {
   console.error('factory: unhandledRejection (Daemon bleibt am Leben):', error?.stack || error)
+  void trace('daemon.unhandled_rejection', {
+    fehler: String(error?.message || error).slice(0, 500),
+  }).catch(() => {})
 })
 
 let ready = false
@@ -153,6 +158,25 @@ const boot = (async () => {
   await sweepArchives('startup')
   archiveSweep = setInterval(() => { void sweepArchives('interval') }, ARCHIVE_SWEEP_MS)
   archiveSweep.unref?.()
+  // Bootstrap gehoert in die Startkette (Audit): eine frische DB bekommt
+  // Katalog, Cast, Gilde und Team beim ersten Start, statt leer zu bleiben,
+  // bis jemand `npm run bootstrap` findet. Idempotent; Fehler blockieren nicht.
+  try {
+    const { ensureBootstrap } = await import('./tools/bootstrap.mjs')
+    const seeded = ensureBootstrap()
+    if (seeded.skipped) await trace('bootstrap.skipped', { grund: seeded.skipped })
+    else if (seeded.catalogCreated?.length || !seeded.ok) {
+      await trace('bootstrap.done', {
+        katalogNeu: seeded.catalogCreated?.length || 0,
+        personas: seeded.cast?.personas || 0,
+        gildeAktiv: seeded.guild?.active || 0,
+        team: seeded.guild?.team || 0,
+        vollstaendig: seeded.ok,
+      })
+    }
+  } catch (error) {
+    await trace('bootstrap.error', { fehler: error.message })
+  }
   // Der persistente Capability-Snapshot wird beim Start aus den versionierten
   // Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
   // Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.

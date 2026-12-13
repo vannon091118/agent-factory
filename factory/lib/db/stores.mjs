@@ -12,7 +12,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { openDatabase, DATA_DIR, db as globalDb } from './connection.mjs'
+import { openDatabase, DATA_DIR, db as globalDb, reopenGlobalDb } from './connection.mjs'
 import { applySchema } from './schema.mjs'
 import { migrate } from './migrate.mjs'
 
@@ -47,7 +47,15 @@ export function storeFileFor(id) {
 
 export function storeConnection(id) {
   const clean = String(id || '').trim()
-  if (!clean) return globalDb
+  if (!clean) {
+    // Nach `closeDb()` ist der globale Handle geschlossen, aber noch im
+    // Modul gebunden: frisch oeffnen statt die tote Verbindung zu liefern.
+    if (globalDb.isOpen) return globalDb
+    const handle = reopenGlobalDb()
+    applySchema(handle)
+    migrate(handle, true)
+    return handle
+  }
   const existing = handles.get(clean)
   if (existing) return existing
   const file = storeFileFor(clean)

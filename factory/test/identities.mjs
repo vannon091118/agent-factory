@@ -236,6 +236,23 @@ check('identity.unknown_null', identityFor('gibt-es-nicht') === null ? [] : ['un
 const list = identitiesList()
 check('identities.list', list.length === DEFAULT_IDENTITIES.length ? [] : [`liste=${list.length} cast=${DEFAULT_IDENTITIES.length}`])
 
+// Bootstrap in der Startkette (Audit): fuellt Katalog/Cast/Gilde/Team und
+// ist beim zweiten Lauf idempotent (keine zweiten Zeilen).
+const { ensureBootstrap } = await import('../tools/bootstrap.mjs')
+const bootFirst = ensureBootstrap()
+check('bootstrap.fills_empty_db', [
+  ...(bootFirst.ok ? [] : ['nicht ok']),
+  ...(bootFirst.catalogCreated.length > 0 ? [] : ['kein Katalog']),
+  ...(bootFirst.cast.personas > 0 ? [] : ['keine Personas']),
+  ...(bootFirst.guild.active > 0 ? [] : ['keine Gilde']),
+  ...(bootFirst.guild.team > 0 ? [] : ['kein Team']),
+])
+const bootSecond = ensureBootstrap()
+check('bootstrap.idempotent', [
+  ...(bootSecond.ok ? [] : ['zweiter Lauf nicht ok']),
+  ...(bootSecond.catalogCreated.length === 0 ? [] : [`erneut ${bootSecond.catalogCreated.length} Katalogzeilen`]),
+])
+
 const failed = results.filter((entry) => !entry.ok)
 for (const entry of results) {
   console.log(`${entry.ok ? 'PASS' : 'FAIL'}  ${entry.name}${entry.detail ? ` — ${entry.detail}` : ''}`)

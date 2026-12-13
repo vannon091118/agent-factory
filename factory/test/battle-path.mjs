@@ -221,6 +221,56 @@ await check('Battle-Input traegt den decayten Rivalitaets-Bias je Rolle und Frag
   assert.ok(routeCalls.every(({ route }) => ['bearer', 'x-api-key', 'none'].includes(route.model.auth)))
 })
 
+// Kapazitaet sichtbar (Audit): zwei parallele Battles am selben Modell
+// halten dessen deklarierte In-flight-Grenze ein und warten sichtbar.
+await check('Battle-Kapazitaet: Modellgrenze wird eingehalten und sichtbar', async () => {
+  const limitedPins = pins.map((pin) => {
+    const next = { ...pin, capabilities: { ...pin.capabilities, inflightLimit: 1 }, fingerprint: '' }
+    next.fingerprint = battle.fingerprintFor(next)
+    return next
+  })
+  assert.equal(battle.validatePins(limitedPins).ok, true)
+  const stubChat = async ({ messages }) => {
+    if (messages[0].content.includes('Du stimmst')) return { content: JSON.stringify({ vote: 'approve', reason: 'ok' }) }
+    return {
+      content: JSON.stringify({
+        selections: questions.map((question) => ({ questionKey: question.key, optionId: question.options[0].id })),
+        note: '',
+        evidence: '',
+        confidence: 1,
+      }),
+    }
+  }
+  const active = new Map()
+  let maxConcurrent = 0
+  let maxTotalInflight = 0
+  const waits = []
+  const slowChat = async (args) => {
+    const model = args.routes[0].model.id
+    const now = (active.get(model) || 0) + 1
+    active.set(model, now)
+    maxConcurrent = Math.max(maxConcurrent, now)
+    maxTotalInflight = Math.max(maxTotalInflight, battle.battleInflightTotal())
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    active.set(model, now - 1)
+    return stubChat(args)
+  }
+  const deps = {
+    chat: slowChat,
+    config: { rpmLimit: 40 },
+    trace: async (type) => { if (type === 'battle.capacity_wait') waits.push(type) },
+  }
+  const [firstRun, secondRun] = await Promise.all([
+    battle.runBattle({ catalog, pins: limitedPins, deps }),
+    battle.runBattle({ catalog, pins: limitedPins, deps }),
+  ])
+  assert.equal(firstRun.answerCalls, 5)
+  assert.equal(secondRun.answerCalls, 5)
+  assert.ok(maxConcurrent <= 1, `maxConcurrent=${maxConcurrent}`)
+  assert.ok(waits.length >= 1, 'kein capacity_wait im Trace')
+  assert.ok(maxTotalInflight >= 5, `battleInflightTotal=${maxTotalInflight}`)
+})
+
 function makeBattle(missionId) {
   const answers = battle.BATTLE_PANEL.map((panel, i) => ({
     role: panel.role,

@@ -9,7 +9,7 @@ import { createRunner } from './harness.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const { ok, done } = createRunner()
-const { LOOP_ACTIONS, createLoopContext, decideStep } = await import('../lib/loop.mjs')
+const { LOOP_ACTIONS, LOOP_TRIGGERS, createLoopContext, decideLoop, decideStep } = await import('../lib/loop.mjs')
 
 const step = (ctx) => decideStep(ctx)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -77,6 +77,28 @@ ok('loopDecide.manager_blocked_status_finishes',
     contractStatus: 'blocked', childFailure: 'Kind kaputt',
   }), { action: 'finish', reason: 'no_blocker' }))
 
+// --- 3b. Kanonischer Einstieg: ein Entscheider, sechs Ausloeser ----------
+const WAKE_TRIGGERS = ['event.job.end', 'event.manager.wait', 'child_end', 'user_message', 'timeout', 'heartbeat']
+ok('loopDecide.triggers_closed',
+  same(Object.keys(LOOP_TRIGGERS).sort(), [...WAKE_TRIGGERS, 'manager_turn'].sort()),
+  Object.keys(LOOP_TRIGGERS).join(','))
+for (const trigger of WAKE_TRIGGERS) {
+  const tag = trigger.replace(/[^a-z]/g, '_')
+  ok(`loopDecide.trigger_${tag}_resume`,
+    same(decideLoop(trigger, { parentState: 'waiting', activeChildren: 0 }), { action: 'resume', reason: 'children_terminal' }))
+  ok(`loopDecide.trigger_${tag}_wait`,
+    same(decideLoop(trigger, { parentState: 'waiting', activeChildren: 2 }), { action: 'wait', reason: 'active_children' }))
+  ok(`loopDecide.trigger_${tag}_ignore`,
+    same(decideLoop(trigger, { parentState: 'running' }), { action: 'ignore', reason: 'not_waiting' }))
+}
+ok('loopDecide.manager_turn_waits',
+  same(decideLoop('manager_turn', { manager: true, activeChildren: 1, rounds: 0, maxRounds: 3 }), { action: 'wait', reason: 'active_children' }))
+ok('loopDecide.manager_turn_rejects',
+  same(decideLoop('manager_turn', { manager: true, activeChildren: 0, contractStatus: 'complete', childFailure: 'Kind kaputt' }), { action: 'reject_complete', reason: 'failed_children' }))
+let unknownTrigger = null
+try { decideLoop('quatsch', {}) } catch (error) { unknownTrigger = error }
+ok('loopDecide.unknown_trigger_throws', /unbekannt/.test(String(unknownTrigger?.message || '')), unknownTrigger?.message || 'kein Fehler')
+
 // --- 4. Reinheit und Verdrahtung ------------------------------------------
 const input = {
   kind: 'manager', manager: true, activeChildren: 0,
@@ -90,18 +112,20 @@ ok('loopDecide.decision_is_pure',
   `${first.action}/${second.action}`)
 
 const loopSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'loop.mjs'), 'utf8')
-// Seit dem Schnitt vom 11.12.2026 entscheidet der Turn-Abschluss ueber
-// `decideStep`, der Wake-Pfad liegt in `manager/wake.mjs`.
+// Seit dem Audit-Schnitt entscheidet BEIDES ueber den einen `decideLoop`:
+// der Turn-Abschluss mit `manager_turn`, der Wake-Pfad mit seinem Ausloeser.
 const orchestrator = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'turn', 'finish.mjs'), 'utf8')
 const manager = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'manager', 'wake.mjs'), 'utf8')
 ok('loopDecide.module_has_no_imports',
   !/^import\s/m.test(loopSource) && !/\bfrom\s+'/m.test(loopSource),
   'loop.mjs ist reine Funktion')
 ok('loopDecide.wired_in_loop',
-  /decideStep\(\{/.test(orchestrator) &&
+  /decideLoop\('manager_turn'/.test(orchestrator) &&
   /step\.action === 'block_rounds'/.test(orchestrator) &&
-  /decideStep\(\{ kind: 'wake'/.test(manager) &&
-  /step\.action !== 'resume'/.test(manager),
-  'turn/finish.mjs und manager/wake.mjs entscheiden ueber decideStep')
+  /decideLoop\(source/.test(manager) &&
+  /step\.action !== 'resume'/.test(manager) &&
+  !/decideStep\(/.test(manager) &&
+  !/decideStep\(\{/.test(orchestrator),
+  'beide Pfade entscheiden ueber den einen decideLoop')
 
 process.exit(done('loopDecide') ? 0 : 1)

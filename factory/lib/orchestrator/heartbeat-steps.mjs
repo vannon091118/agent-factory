@@ -96,6 +96,20 @@ export async function sweepWaits() {
   return { waiting, timedOut }
 }
 
+// Gilden-Outjobs im Heartbeat-Takt (Audit: `runGuildOutjob` war ohne
+// Aufrufer). Hoecchstens zwei Kompressionen je Sweep; Fehler stehen im
+// Ereignisstrom statt den Takt zu kippen. Die Gilde ist global.
+export async function sweepGuildOutjobs() {
+  try {
+    const { runOverdueGuildOutjobs } = await import('../guild.mjs')
+    const ran = await withGlobal(() => runOverdueGuildOutjobs({ limit: 2 }))
+    return { ran: ran.length }
+  } catch (error) {
+    await trace('guild.outjob_sweep_error', { fehler: error.message })
+    return { ran: 0 }
+  }
+}
+
 // Ein *laufender* Manager bekommt die Nachricht ueber den stepHook. Ein
 // *wartender* hat keinen Loop: er braucht sie in der Inbox plus Wake.
 async function deliverToWaitingManager(item, payload, waitingLead, hooks) {

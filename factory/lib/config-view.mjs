@@ -20,7 +20,11 @@ export function configView() {
   // total ist die Overlay-Summe ueber alle Key-Slots eines Providers. Sie ist
   // die Zahl, gegen die add/save pruefen; effective bleibt die tatsaechliche
   // Routing-Sicht (Prozess gewinnt).
-  const providerViews = providers.map((entry) => {
+  // Stillgelegte Provider (github, retired) gehoeren nicht in die waehlbare
+  // Liste: deklariert = lebend. Der Eintrag bleibt in der Registry als
+  // Historie, zaehlt aber nicht als verfuegbarer Provider (Audit: 12
+  // deklariert, 11 lebend).
+  const providerViews = providers.filter((entry) => !entry.retired).map((entry) => {
     const rpmLimit = rpmLimitFor(entry.id, 40)
     const effective = Math.max(0, Number(entry.keyCount) || 0)
     return {

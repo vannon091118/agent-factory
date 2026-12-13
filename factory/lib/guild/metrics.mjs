@@ -22,6 +22,10 @@ function blankMetric() {
     xp: 0,
     cleanJobs: 0,
     warnJobs: 0,
+    // Zeilen ohne `guild_identity_id`, die ueber den Sitz-1-Fallback ihres
+    // Modells gebucht wurden (Audit: Legacy fail-open). Der Fallback bleibt
+    // (Altbestand ohne Bindung), ist aber als Zahl sichtbar statt still.
+    legacyAttributed: 0,
     router: { attempts: 0, valid: 0, failures: 0, contractRejects: 0, score: 0, reliability: 0 },
     competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
     relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
@@ -81,8 +85,11 @@ function metricsForIdentities(rows = []) {
     if ((Number(row.seat) || 1) === 1) legacyByBase.set(identityKey(row.provider, row.model), row.id)
   }
   const metricFor = (row) => {
-    const id = row.guild_identity_id || legacyByBase.get(identityKey(row.provider, row.model))
-    return id ? out.get(id) || null : null
+    if (row.guild_identity_id) return out.get(row.guild_identity_id) || null
+    const fallbackId = legacyByBase.get(identityKey(row.provider, row.model))
+    const metric = fallbackId ? out.get(fallbackId) || null : null
+    if (metric) metric.legacyAttributed += 1
+    return metric
   }
   const composites = new Map()
   const qualities = new Map()

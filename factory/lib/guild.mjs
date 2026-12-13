@@ -24,7 +24,7 @@ export { decayedRelationRisk, guildWeights, rankGuild, selectGuildTeam } from '.
 export { guildSnapshot } from './guild/snapshot.mjs'
 export { selectGuildIdentityForRole, bindJobIdentity, setGuildSelection } from './guild/selection.mjs'
 export { recordGuildTurn } from './guild/turn.mjs'
-export { guildOutjobMessages, applyGuildOutjob, runGuildOutjob, atomizeGoal } from './guild/outjob.mjs'
+export { guildOutjobMessages, applyGuildOutjob, runGuildOutjob, runOverdueGuildOutjobs, atomizeGoal } from './guild/outjob.mjs'
 
 export function guildRivalryDirective(actorId) {
   return rivalryDirective(actorId)

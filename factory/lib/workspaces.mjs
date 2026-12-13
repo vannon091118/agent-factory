@@ -176,9 +176,10 @@ function parseRegistry() {
       }))
       .filter((entry) => NAME.test(entry.id) && path.isAbsolute(entry.path))
   } catch {
-    // Eine kaputte Registry ist kein Grund, den Daemon oder die Env-Eintraege
-    // zu verlieren. Sie wird beim naechsten Schreibvorgang sauber ersetzt.
-    return []
+    // Kaputte Registry NIE still als leer werten: der naechste Schreibvorgang
+    // wuerde die alten Eintraege mit einem frischen Bestand ueberschreiben
+    // (stiller Datenverlust). Laut scheitern statt leise leeren.
+    throw conflict('Workspace-Registry ist defekt (JSON unlesbar); Eintraege bleiben unberuehrt, bis sie repariert sind')
   }
 }
 

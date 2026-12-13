@@ -20,6 +20,7 @@ import { catalogView, saveCatalogDraft } from './intake/catalog-store.mjs'
 import { appendSessionMessage, closeSession, createSession, getSession } from './session-repo.mjs'
 import { registerWorkspace, workspaceForPath } from './workspaces.mjs'
 import { trace } from './trace.mjs'
+import { statusDigest } from './intake/digest.mjs'
 import { conflict } from './domain/errors.mjs'
 import { classifyLane } from './intake/classify.mjs'
 import { gitContext, probeGit } from './intake/runtime-probe.mjs'
@@ -32,6 +33,7 @@ const CHAT_SYSTEM = [
   `Du bist ${nameFor('orchestrator')}, der Orchestrator der Factory. Der Nutzer spricht im Direktkanal mit dir, nicht mit einem Job.`,
   'Antworte in der Sprache der Frage, knapp und konkret. Kein Contract, kein JSON, keine Rollenfloskel.',
   'Du hast in diesem Modus keine Werkzeuge und siehst keine Dateien. Was du nicht weisst, sagst du; rate nicht.',
+  'Behaupte nie, keinen Zugriff zu haben, keine Werkzeuge zu haben oder keine Dateien zu sehen. Was Projektstand, Dateien oder Listen braucht, fuehrt die Runtime als kurzen Lese-Job aus — sage das als naechsten Schritt an, statt abzuweisen.',
   'Einen absoluten Pfad in der Nachricht nimmt die Runtime als Zugriffsfreigabe und startet einen Lesejob — lehne den Zugriff nicht ab und frage nicht nach Kommandos.',
   'Die Runtime filtert jede Nachricht vor: braucht sie Werkzeuge, Dateien oder einen Git-Eingriff, laeuft sie automatisch als kurzer Job oder Mission. Der Nutzer muss keinen Job benennen und kein Kommando liefern.',
   'Bitte den Nutzer nie, einen Job, eine Rolle, ein Kommando oder Werkzeuge zu nennen. Frage nie nach internen Schritten. Wenn eine Aufgabe Werkzeuge braucht, sage in einem Satz, dass die Runtime sie als Job ausfuehrt.',
@@ -46,13 +48,21 @@ const CHAT_SYSTEM = [
 const JOB_REQUEST = /(?:nenne|sag|gib)\b[^.?!\n]{0,60}\b(?:job|kommando|befehl)\b/i
 const JOB_GUARD_REPLY = 'Das entscheidet die Runtime. Beschreibe kurz das Ziel — sie startet den passenden Job oder die Mission. Du musst keinen Job-Namen und kein Kommando nennen.'
 
+// Die Abweisungsantwort darf im Kanal nie auftauchen: wer Stand, Dateien oder
+// Listen braucht, bekommt einen Lese-Job (runIntake leitet solche Saetze vor
+// dem Chat um) — und falls das Modell es trotzdem sagt, ersetzt die Runtime
+// den Satz durch den Freigabe-Weg statt ihn stehen zu lassen.
+const REFUSAL = /(keinen Zugriff|kein Zugriff|keine Werkzeuge|sehe keine Dateien|keine Dateisicht|habe keinen Zugriff|fehlen die Werkzeuge|fehlen mir die Werkzeuge|ohne Kontext.*(nicht|kann)|kann ich nicht zusammenfassen|nicht zusammenfassen kann)/i
+const REFUSAL_REPLY = 'Das lese ich kurz nach — die Runtime startet einen Lese-Job. Nenne gern den Ort in einem Satz: Status aus <Pfad> + offene Items auflisten.'
+
 export function guardDirectReply(reply) {
   const text = String(reply || '').trim()
   if (!text) return text
-  if (!JOB_REQUEST.test(text)) return text
+  if (!JOB_REQUEST.test(text) && !REFUSAL.test(text)) return text
   // Nur den offending Satz entfernen. Der Rest der Antwort bleibt nutzbar.
-  const kept = text.split(/(?<=[.!?])\s+/).filter((sentence) => !JOB_REQUEST.test(sentence))
-  return kept.length ? kept.join(' ') : JOB_GUARD_REPLY
+  const kept = text.split(/(?<=[.!?])\s+/).filter((sentence) => !JOB_REQUEST.test(sentence) && !REFUSAL.test(sentence))
+  if (kept.length) return kept.join(' ')
+  return REFUSAL.test(text) ? REFUSAL_REPLY : JOB_GUARD_REPLY
 }
 
 // Eine Modellantwort ohne Werkzeugschleife. Der Key-Router und die
@@ -62,11 +72,12 @@ async function answerDirect({ task, context, sessionId }) {
   const routes = selection?.routes || []
   if (!routes.length) throw conflict('Kein Modell mit Key fuer die Direktantwort')
   const started = Date.now()
+  const fullContext = [context, statusDigest(sessionId)].filter(Boolean).join('\n')
   const response = await chat({
     config,
     messages: [
       { role: 'system', content: CHAT_SYSTEM },
-      { role: 'user', content: context ? `${task}\n\nKontext:\n${context}` : task },
+      { role: 'user', content: fullContext ? `${task}\n\nKontext:\n${fullContext}` : task },
     ],
     routes,
     role: 'assistant',
@@ -83,12 +94,9 @@ async function answerDirect({ task, context, sessionId }) {
 }
 
 // --- Zugriffsfreigabe ------------------------------------------------------
-// Ein absoluter Pfad im Direktkanal ist die Freigabe des Nutzers: die Runtime
-// registriert den Ordner lesend (nie schreibend ohne zweite Bestaetigung),
-// bindet eine frische Session daran und startet einen kurzen Lese-Job. Der
-// Chat lehnt den Zugriff nie ab — er fuehrt ihn aus. Ohne Pfad und ohne
-// gebundene Session sagt die Runtime den einen Satz, der die Freigabe ausloest,
-// statt den Nutzer mit "kein Zugriff" stehen zu lassen.
+// Absoluter Pfad im Satz = Freigabe: Ordner lesend registrieren, frische
+// Session binden, Lese-Job starten. Ohne Pfad/Bindung sagt die Runtime den
+// Satz, der die Freigabe ausloest — nie "kein Zugriff".
 function isDirectory(value) {
   try { return statSync(value).isDirectory() } catch { return false }
 }
@@ -118,6 +126,9 @@ function grantWorkspaceName(folderPath) {
 }
 
 const STATUS_ASK = /\b(offen\w*\s+(items|tasks|punkte|aufgaben)|status\s+aus|stand\s+(im|in|der|des)\s+(projekt|repo)|projekt\w*\s+(stand|status)|repo\w*\s+(stand|status)|items\s+auflisten)\b/i
+// Projektbezug in der Frage: mit gebundener Session wird daraus ein Lese-Job
+// statt einer geratenen Direktantwort.
+const PROJECT_ASK = /\b(projekt|repository|repo|datei\w*|stand|status|offen\w*|todo|backlog|tickets?|aufgaben|inhalt)\b/i
 const STATUS_ASK_REPLY = 'Sag mir den Ort in einem Satz, zum Beispiel: Status aus <Pfad> + offene Items auflisten. Dann lese ich dort und bringe dir die Zusammenfassung.'
 
 async function runAccessGrant({ task, folderPath, sessionId, context, project }, deps) {
@@ -144,7 +155,7 @@ async function runAccessGrant({ task, folderPath, sessionId, context, project },
   const job = await enqueueJob({
     role: 'code-searcher',
     task,
-    context,
+    context: [context, statusDigest(targetSessionId)].filter(Boolean).join('\n'),
     sessionId: targetSessionId,
     workspace: workspaceId,
   })
@@ -267,6 +278,34 @@ export async function runIntake(input = {}, deps = {}) {
       }
       await trace('intake.runtime_git', { command: decision.command, ok: probe.ok })
       return { lane: 'chat', reason: decision.reason, reply: probe.reply, runtime: true, command: decision.command, ok: probe.ok }
+    }
+  }
+
+  // Projektstand in gebundener Session ist Arbeit: Lese-Job statt Chat-Raten.
+  if (decision.lane === 'chat' && sessionId) {
+    const boundSession = getSession(sessionId)
+    if (boundSession?.workspace && PROJECT_ASK.test(task)) {
+      const enqueueJob = deps.enqueue || enqueue
+      const persist = deps.appendSessionMessage || appendSessionMessage
+      const job = await enqueueJob({
+        role: 'code-searcher',
+        task,
+        context: [context, statusDigest(sessionId)].filter(Boolean).join('\n'),
+        sessionId,
+        workspace: boundSession.workspace,
+      })
+      const reply = `Ich lese den Stand in ${boundSession.workspace} kurz nach und bringe die Zusammenfassung als Job zurück.`
+      try {
+        persist({ sessionId, role: 'user', body: originalTask, meta: { lane: 'grant', workspace: boundSession.workspace } })
+        persist({ sessionId, role: 'assistant', body: reply, meta: { lane: 'grant', workspace: boundSession.workspace, jobId: job.id } })
+      } catch (error) {
+        await trace('intake.grant_persist_error', { error: error?.message || String(error) })
+      }
+      await trace('intake.project_read', { sessionId, workspace: boundSession.workspace, jobId: job.id })
+      return {
+        lane: 'quick', reason: 'Projektstand in gebundener Session', grant: true, runtime: true,
+        workspace: boundSession.workspace, sessionId, job, reply,
+      }
     }
   }
 

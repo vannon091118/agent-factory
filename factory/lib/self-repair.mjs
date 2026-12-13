@@ -10,6 +10,9 @@ import { MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { HIERARCHY, RELEASE_SCOPES, WRITE_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 import { blockingFindings } from './domain/contract.mjs'
 import { trace } from './trace.mjs'
+import { config } from './store.mjs'
+import { getWorkspace } from './workspaces.mjs'
+import { requestPermission } from './factory-tool.mjs'
 
 export { runApprovedTest } from './self-repair/test-exec.mjs'
 
@@ -57,10 +60,35 @@ async function createRepair(target, context, text) {
   return { ...job, replacesJobId: target.id }
 }
 
+// Auto-Reparatur ist Opt-in (Audit Weg 2): Konfig-Schalter (`autoRepair`),
+// Env (`FACTORY_AUTO_REPAIR=1`) oder Schreibrecht im Workspace der Session.
+// Sonst fragt die Runtime zuerst — Weg 1 (Freigabe) steht vor Weg 2 (Automatik).
+function repairAutoAllowed(sessionId) {
+  if (config.autoRepair === true || process.env.FACTORY_AUTO_REPAIR === '1') return true
+  try {
+    const session = get('SELECT workspace FROM sessions WHERE id = ?', sessionId)
+    const ws = session?.workspace ? getWorkspace(session.workspace) : null
+    return ws?.readOnly === false
+  } catch {
+    // Workspace unlesbar: keine Auto-Freigabe, die Frage steht.
+    return false
+  }
+}
+
+function sessionWorkspaceName(sessionId) {
+  try {
+    return String(get('SELECT workspace FROM sessions WHERE id = ?', sessionId)?.workspace || '')
+  } catch {
+    // Session-Zeile unlesbar: die Freigabe traegt den leeren Workspace und
+    // `requestPermission` faellt auf den Session-Workspace zurueck.
+    return ''
+  }
+}
+
 // Die offenen Punkte eines Blocks, als Auftrag. Genau eine Reparatur pro
 // Weckruf und genau eine pro blockiertem Kind: sobald ein spaeterer Job es
 // ersetzt, ist der Punkt erledigt und wird nicht erneut beauftragt.
-export async function queueBlockedRepairs(parentId, { source = 'child_end' } = {}) {
+export async function queueBlockedRepairs(parentId, { source = 'child_end', force = false, approvedChildId = null } = {}) {
   const parent = get('SELECT id, role, state, session_id, cancel_requested FROM jobs WHERE id = ?', parentId)
   if (!parent || String(parent.state || '') !== 'waiting') return null
   if (Number(parent.cancel_requested) === 1) return null
@@ -83,7 +111,7 @@ export async function queueBlockedRepairs(parentId, { source = 'child_end' } = {
     try { contract = JSON.parse(row.contract || 'null') } catch { contract = null }
     return blockingFindings(contract).length > 0
   })
-  const child = blocked[0]
+  const child = approvedChildId ? blocked.find((row) => row.id === approvedChildId) : blocked[0]
   if (!child) return null
   // Dieselbe Grenze wie dispatch: nur Rollen, die dieser Manager beauftragen darf.
   if (!HIERARCHY[managerRole]?.includes(child.role)) return null
@@ -91,6 +119,32 @@ export async function queueBlockedRepairs(parentId, { source = 'child_end' } = {
   try { contract = JSON.parse(child.contract || 'null') } catch { contract = null }
   const findings = blockingFindings(contract)
   const fixes = findings.map((finding) => finding.required_correction || finding.problem).filter(Boolean)
+  // Freigabe vor Automatik: ohne Opt-in/Schreibrecht entsteht eine
+  // Freigabe-Anfrage statt eines Reparaturjobs. Die erteilte Freigabe kommt
+  // ueber `decidePermission` mit force=true hierher zurueck.
+  if (!force && !repairAutoAllowed(parent.session_id)) {
+    let request = null
+    try {
+      request = requestPermission({
+        sessionId: parent.session_id,
+        jobId: parentId,
+        workspace: sessionWorkspaceName(parent.session_id),
+        action: 'repair',
+        command: `repair:${child.id}`,
+        reason: `Blockierte Abnahme ${child.id} (${child.role}) reparieren? Befunde: ${fixes.slice(0, 3).join(' | ')}`,
+      })
+    } catch (error) {
+      await trace('repair.approval_error', { jobId: parentId, kindId: child.id, fehler: error.message })
+      return null
+    }
+    if (!request?.autoGranted) {
+      await trace('repair.approval_pending', {
+        jobId: parentId, role: parent.role, kindId: child.id,
+        freigabeId: request?.id || null, quelle: source,
+      })
+      return null
+    }
+  }
   const task = [
     `Reparatur der blockierten Abnahme ${child.id} (${child.role}).`,
     'Der Review hat den Auftrag mit `verdict: block` abgelehnt. Behebe genau die offenen Punkte und liefere einen neuen Contract mit Evidenz.',
@@ -110,6 +164,13 @@ export async function queueBlockedRepairs(parentId, { source = 'child_end' } = {
     quelle: source,
   })
   return job
+}
+
+// Die erteilte Reparatur-Freigabe loest genau ihre Reparatur aus (Weg 1):
+// `decidePermission` ruft dies nach einem Allow fuer `action === 'repair'`.
+export async function runApprovedRepair(request) {
+  const childId = String(request?.command || '').replace(/^repair:/, '').trim().split(/\s+/)[0] || null
+  return queueBlockedRepairs(request.job_id, { force: true, approvedChildId: childId, source: 'repair_approval' })
 }
 
 export async function repairChild(args = {}, context = {}) {

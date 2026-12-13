@@ -10,6 +10,7 @@ import { activeProvider } from '../providers.mjs'
 import { jobFromRow, agentFromRow } from '../records.mjs'
 import { agentStatuses } from '../agent-state.mjs'
 import { missionSummary } from '../mission.mjs'
+import { battleInflightTotal } from '../mission/battle.mjs'
 import { releaseSummary } from '../release-service.mjs'
 
 // Feldnamen und Reihenfolge sind HTTP-Vertrag (server.mjs /api/status, UI).
@@ -35,6 +36,7 @@ export function statusFor(state, sessionId = '') {
     entryMode: config.entryMode || 'orchestrator',
     orchestratorOnly: (config.entryMode || 'orchestrator') === 'orchestrator',
     missions,
+    battleInflight: battleInflightTotal(),
     release: releaseSummary(),
     modell: model.id,
     provider: {

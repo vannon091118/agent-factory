@@ -514,6 +514,18 @@ const env = {
   AGNES_API_KEY: '',
   OPENROUTER_API_KEY: '',
   GROQ_API_KEY: '',
+  // Alle uebrigen Key-Namen der Registry leer: ein nicht geleerter Name
+  // faellt in der Key-Aufloesung auf die Projekt-.env zurueck und der
+  // Stub-Daemon routet an echte Provider (gemessen: Agnes-Diagnosejobs).
+  AGNES_API_KEY_2: '',
+  GEMINI_API_KEY: '',
+  GOOGLE_API_KEY: '',
+  MISTRAL_API_KEY: '',
+  CEREBRAS_API_KEY: '',
+  TOGETHER_API_KEY: '',
+  GITHUB_TOKEN: '',
+  GH_TOKEN: '',
+  OPENAI_API_KEY: '',
 }
 let daemon = null
 let daemonLog = ''

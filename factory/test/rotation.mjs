@@ -38,7 +38,7 @@ const CASES = [
     id: 'routing-hot-peak-pinned',
     layers: 'routing-policy + model-router DB + Job-Queue',
     async run() {
-      const { recordModelOutcome, chooseRoute, modelScores } = await import('../lib/model-router.mjs')
+      const { refreshModelScore, chooseRoute, modelScores } = await import('../lib/model-router.mjs')
       const { enqueue } = await import('../lib/orchestrator.mjs')
       const { createSession } = await import('../lib/session-repo.mjs')
       const { run } = await import('../lib/db.mjs')
@@ -46,8 +46,16 @@ const CASES = [
       // Beide Kandidaten haben identische Tokens/Qualität; nur der Peak
       // unterscheidet sie. Sonst gewinnt das große Modell allein über die
       // Effizienz und der Test wäre grün, obwohl die Peak-Logik kaputt ist.
-      recordModelOutcome({ role: 'thinker', task: 'Plan', provider: 'mistral', model: 'mistral-large-latest', valid: true, status: 'complete', ms: 500, tokens: 1000 })
-      recordModelOutcome({ role: 'thinker', task: 'Plan', provider: 'mistral', model: 'mistral-small-latest', valid: true, status: 'complete', ms: 500, tokens: 1000 })
+      // Echte Job-Zeilen + Ledger-Pfad statt EMA-Seeding (Audit).
+      const seedValid = (id, model) => run(
+        `INSERT INTO jobs(id, role, task, state, status, exit, provider, model, started_at, finished_at, usage, created_at)
+         VALUES (?, 'thinker', 'Plan', 'complete', 'complete', 0, 'mistral', ?, '2026-12-13T10:00:00.000Z', '2026-12-13T10:00:00.500Z', ?, '2026-12-13T10:00:00.000Z')`,
+        id, model, JSON.stringify({ prompt_tokens: 1000, completion_tokens: 0 }),
+      )
+      seedValid('job-rot-large', 'mistral-large-latest')
+      seedValid('job-rot-small', 'mistral-small-latest')
+      refreshModelScore({ scope: 'planning', provider: 'mistral', model: 'mistral-large-latest' })
+      refreshModelScore({ scope: 'planning', provider: 'mistral', model: 'mistral-small-latest' })
       run(`UPDATE model_scores SET peak_tokens = 24000 WHERE provider = 'mistral' AND model = 'mistral-large-latest'`)
       const hot = modelScores('planning').find((entry) => entry.model === 'mistral-large-latest')
       assert.ok(hot && hot.peakTokens >= 24000, `Peak fehlt: ${hot?.peakTokens}`)
