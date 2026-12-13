@@ -678,14 +678,13 @@ Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot. Die
 Abhakliste steht in
 [`docs/audits/ui-klick/2026-12-12-inventar.md`](audits/ui-klick/2026-12-12-inventar.md).
 
-**Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
-(`factory/test/suites.mjs:714`) und ist gemessen, nicht geraten: die Grenze ist
-der doppelte schlechteste Gate-Wert, auf das nächste 30-s-Raster gehoben,
-mindestens 240 s. Die Herleitung mit den drei Einzelmessungen steht im
-[`CHANGELOG.md`](../CHANGELOG.md) unter `0.0.13`; den heutigen Gate-Lauf nennt
-die CSV, nicht dieser Absatz. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
-namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit `--no-verify`
-umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern eine Ausrede.
+**Zeitbudget.** Das Gesamtbudget steht in `factory/test/budgets.mjs`
+(`TOTAL_MIN_MS`) und wächst mit den gemessenen Dauern der Teile, die wirklich
+an sind; es ist keine feste Zahl aus einem alten Lauf. Die Grenze je Teil ist
+2x die gemessene Dauer (Untergrenze 30 s, Deckel 300 s). Ein gerissenes Budget
+endet als namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit
+`--no-verify` umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern
+eine Ausrede.
 
 **Werkzeuge werden geprobt, nicht geraten.** Jede Suite, die ein Werkzeug
 braucht, traegt in `factory/test/suites.mjs` ein `requires`: `gh`, `chromium`
@@ -840,20 +839,31 @@ npm run pipeline:docker               # Container bauen, starten, Pipeline fahre
 npm run hooks:install                 # lokale Hooks aktivieren
 ```
 
-`npm test` ist das **schnelle Gate**: Es fährt die Suiten mit `gate: true` aus
+`npm test` ist die **Standardlinie**: Es fährt die Suiten mit `fast: true` aus
 `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows
-standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated`
-markierten Kerntests — Mission, lokales Release, Progression, Delegationskette —
-seriell und ohne
-Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated`
-fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes
-Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist,
-wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
+standardmäßig zwei Starter, sonst vier). `fast` heißt gemessen: alles, was auf
+dieser Maschine unter sechs Sekunden bleibt — ohne Netz, ohne Browser, ohne
+Modell. Wie lange die Linie wirklich braucht, steht als ein Wert im
+[Messblock](audits/testkette/runner-messung.md).
+
+Pflicht ist nicht mehr eine Zahl, sondern eine Menge von Namen:
+`factory/test/checks.mjs` führt je Suite die Pflichtfälle; `npm run
+checks:record` schreibt sie aus einem echten Lauf. Ein fehlender Name ist rot,
+ein neuer Name ist eine Warnung. Eine Summe konnte den Tausch zweier Fälle
+nicht sehen — gleiche Zahl, andere Abdeckung.
+
+Die Kerntests (Mission, lokales Release, Progression, Delegationskette) laufen
+nicht mehr bei jedem Push: der alte Gesamtlauf brauchte gemessen 678,9 s, der
+separierte Block allein 348,4 s. Sie laufen im Tiefenlauf mit;
+`npm run test:separated` fährt sie allein. Kein Test ist entfallen.
+Zeitüberschreitungen und ein gerissenes Pool-Budget werden namentlich als
+Fehler benannt. Was nicht Teil der Linie ist, wird als nicht ausgeführt
+ausgewiesen und nicht als grüner Test gezählt.
 
 Die Zeitgrenze je Suite kommt aus der Messung: `factory/test/budgets.mjs` setzt
-sie auf 3x `estMs` (Untergrenze 60 s, Deckel 300 s, 120 s ohne Messung), das
-Gesamtbudget auf den letzten vollständigen Gate-Lauf dieser Maschine (2x, in
-`factory/test/.tmp/gate-budget.json`), mindestens 240 s. Ein Timeout nennt
+sie auf 2x `estMs` (Untergrenze 30 s, Deckel 300 s, 120 s ohne Messung), das
+Gesamtbudget auf den letzten vollständigen Lauf dieser Maschine (2x, in
+`factory/test/.tmp/gate-budget.json`), mindestens 120 s. Ein Timeout nennt
 diese Messung und heißt „Grenze falsch bemessen“, nicht „Code kaputt“; ein
 Budgetriss bei fremden Läufen zählt als Last, nicht als Code-Fehler.
 
@@ -872,11 +882,11 @@ zählt bei einem Timeout auch die Zahl fremder Node-Testprozesse auf der Maschin
 ### Was ist das Tiefen-Gate?
 
 `npm run test:deep` ist derselbe Runner mit `--deep`: Er fährt **alle**
-registrierten nativen Suiten, also die Gate-Teile plus die langsameren
-Tiefen-Teile (`prompt-plan`, `responsive`, `hooks`, `auth`, Registry, Rotation
-und die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
-im Pool; der 60-Sekunden-Deckel des Alltagsgates gilt nicht. Browser-E2E läuft
-nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
+registrierten nativen Suiten, also die Standardlinie plus die langsameren
+Teile (Mission, Release, Progression, Delegation, Rotation, Browser-Suiten,
+Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
+im Pool; das Zeitfenster der Standardlinie gilt nicht. Browser-E2E läuft nur
+mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
 
 Der echte Provider-Lauf ist eine eigene Abnahme: `npm run test:e2e:live` startet
 einen echten Daemon, seeded den Modell-Pool und fährt einen echten Job gegen den

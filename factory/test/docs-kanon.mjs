@@ -68,15 +68,24 @@ const BUDGET = 240
 const readmeFaults = []
 if (readmeLines > BUDGET) readmeFaults.push(`README.md hat ${readmeLines} Zeilen, Budget ${BUDGET}`)
 if (/npm run test/.test(readme)) readmeFaults.push('README.md nennt Testkommandos (`npm run test…`) — die gehoeren in die Systembeschreibung')
-// Die Wortliste war zu kurz: "895 von 895 Pruefungen" fiel durch, weil
-// "Pruefungen" nicht darin stand und "PASS" nicht vorkam. Das README behauptete
-// damit einen Messstand, den die CSV nicht kannte, und das Gate schwieg.
-// Zwei Muster: eine Zahl vor einem Mengenwort, und "N von N".
-const numberClaim = readme.match(/\b\d+\s+(Module|UI-Module|Einstiege|Zeilen|Prüfungen|Pruefungen|Prueffälle|Tests|Teile)\b/)
-if (numberClaim) readmeFaults.push(`README.md behauptet "${numberClaim[0]}" — Zahlen gehoeren in die CSV`)
-const ratioClaim = readme.match(/\b\d+\s+von\s+\d+\b/)
-if (ratioClaim) readmeFaults.push(`README.md nennt einen Messstand "${ratioClaim[0]}" — der gehoert in den Messblock`)
-if (/\bPASS\b/.test(readme)) readmeFaults.push('README.md nennt PASS-Zahlen — die gehoeren in den Messblock')
+// Frueher stand hier eine Wortliste: jede Zahl vor "Module|Pruefungen|Tests"
+// war verboten. Das prueft nicht, ob eine Aussage stimmt, sondern ob ein Wort
+// vorkommt — und es zwang jede Doku, die eine Zahl nennt, in ein Verstummen.
+// Jetzt gilt die Gegenrichtung: nennt das README ein Testergebnis, muss die
+// Zahl mit dem Messstand uebereinstimmen. Eine falsche Zahl ist rot, eine
+// wahre ist erlaubt.
+let measured = null
+try {
+  measured = JSON.parse(read('docs/audits/testkette/metrics.json'))
+} catch {
+  readmeFaults.push('docs/audits/testkette/metrics.json ist nicht lesbar — das README kann seinen Messstand nicht belegen')
+}
+if (measured) {
+  for (const claim of readme.matchAll(/([\d.]+)\s*(?:PASS|Prüfungen|Pruefungen|Tests|Prueffälle)\b/g)) {
+    const value = Number(claim[1].replace(/\./g, ''))
+    if (value !== measured.pass) readmeFaults.push(`README.md nennt "${claim[0]}", der Messstand nennt PASS=${measured.pass}`)
+  }
+}
 if (/\.mjs:\d+/.test(readme)) readmeFaults.push('README.md nennt Code-Zeilenanker — die gehoeren in die Architektur')
 report('kanon.readme_budget', readmeFaults, `${readmeLines} Zeilen (Budget ${BUDGET})`)
 

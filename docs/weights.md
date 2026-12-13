@@ -153,8 +153,8 @@ Den letzten Messstand (Wandzeit, Totals, Gate, Rotation) nennt der
 [`metrics.json`](audits/testkette/metrics.json). Diese Datei ist der Besitzer
 der Testzahlen; dieses Dokument nennt keinen eigenen Gesamtstand und keine
 eigene Gate-Zeile. Die 214 s des seriellen Laufs sind die historische Baseline.
-Der Gewichtsteil meldet `weights=41/41` (`EXPECTED.weights` in
-`factory/test/suites.mjs`). Ein Lauf mit echtem GitHub-Remote bleibt unbelegt:
+Der Gewichtsteil meldet seine Faelle namentlich; die Pflichtliste steht in
+`factory/test/checks.mjs`. Ein Lauf mit echtem GitHub-Remote bleibt unbelegt:
 `gh` und Chromium fehlen in dieser Umgebung und bleiben geprobte
 Umgebungslücken.
 

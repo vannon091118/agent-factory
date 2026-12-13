@@ -27,7 +27,6 @@ const TIME = 'docs/audits/testkette/runner-final.time'
 const LOG = 'docs/audits/testkette/runner-final.log'
 const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
-const BASELINE_DEFAULT_MS = 214000
 const nf = new Intl.NumberFormat('de-DE')
 
 const report = (name, faults, detail) => {
@@ -45,19 +44,25 @@ function loadMetrics() {
   } catch (error) {
     throw new Error(`${METRICS}: kein gueltiges JSON (${error.message})`)
   }
-  for (const key of ['measuredAt', 'gate', 'rotation', 'sourceLog', 'sourceTime']) if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
-  for (const key of ['wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'baselineMs']) if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || !/^\d+\/\d+$/.test(m.rotation) || m.wallMs <= 0 || m.baselineMs <= 0) throw new Error(`${METRICS}: Datum/Rotation/Groesse ungueltig`)
-  if (m.pass + m.fail + m.notRun !== m.nativeExpected) throw new Error(`${METRICS}: PASS+FAIL+not_run != native_expected`)
+  for (const key of ['measuredAt', 'gate', 'sourceLog', 'sourceTime']) if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
+  // `rotation` ist keine Aussage der Standardlinie: die Rotation laeuft nur im
+  // Tiefenlauf. Fehlt sie, steht das im Block als `—`, nicht als Zahl.
+  if (m.rotation !== null && (typeof m.rotation !== 'string' || !/^\d+\/\d+$/.test(m.rotation))) throw new Error(`${METRICS}: rotation ungueltig`)
+  for (const key of ['wallMs', 'pass', 'fail', 'missing', 'notRun']) if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || m.wallMs <= 0) throw new Error(`${METRICS}: Datum/Groesse ungueltig`)
+  // Kein `native_expected` mehr: die Zahl wurde aus demselben Lauf geschrieben,
+  // den sie pruefen sollte (`PASS + FAIL + not_run` ergab sie per Konstruktion).
+  // Ein Zusammenbruch konnte dort nie sichtbar werden. Die Aussage ist PASS,
+  // FAIL und `missing` — die Zahl der Pflichtfaelle, die der Lauf nicht hat.
   return m
 }
 
-const speedup = (m) => (m.baselineMs / m.wallMs).toFixed(2).replace('.', ',')
+
 
 function render(m) {
   return [
     START,
-    `**Aktueller Messstand (${m.measuredAt}):** ${nf.format(m.wallMs)} ms · native_expected=${m.nativeExpected} PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun} · rotation=${m.rotation} · GATE ${m.gate} · ${nf.format(m.baselineMs)} ms → ${nf.format(m.wallMs)} ms (${speedup(m)}×).`,
+    `**Letzter voller Lauf (${m.measuredAt}${m.commit ? ` @ \`${m.commit}\`` : ''}):** ${nf.format(m.wallMs)} ms · PASS=${m.pass} FAIL=${m.fail} missing=${m.missing} not_run=${m.notRun}${m.rotation ? ` · rotation=${m.rotation}` : ''} · GATE ${m.gate}.`,
     END,
   ].join('\n')
 }
@@ -75,45 +80,12 @@ function replaceBlock(doc, block) {
   return doc.slice(0, start) + block + doc.slice(start + old.length)
 }
 
-function needles(m) {
-  const one = (m.wallMs / 1000).toFixed(1).replace('.', ',')
-  return [
-    String(m.wallMs), nf.format(m.wallMs), `PASS=${m.pass}`,
-    `${m.pass}/${m.fail}/${m.notRun}`, `${m.pass} PASS`, one,
-    `${speedup(m)}×`, `rotation=${m.rotation}`, m.rotation,
-  ]
-}
-
-function driftFaults(m) {
-  const patterns = needles(m)
-  const faults = []
-  let files = 0
-  const walk = (dir, rel = '') => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const next = rel ? `${rel}/${entry.name}` : entry.name
-      if (entry.isDirectory()) {
-        if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits' || next === 'docs/evidence') continue
-        // Laufzeit-Klone und Worktrees gehoeren nicht zum Dokumentenbaum.
-        // Sonst macht ein verbundenes Repository die Doku-Messung rot, obwohl
-        // dort nur fremde Markdown-Dateien liegen.
-        if (next === 'factory/data' || next.startsWith('factory/data/')) continue
-        walk(path.join(dir, entry.name), next)
-      } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
-        files += 1
-        // Generierte Bloecke tragen die Messzahlen absichtlich. Sie sind die
-        // Quelle des Blocks, kein handgeschriebener Drift.
-        const body = read(next).replace(/<!-- test(?:numbers|metrics):start -->[\s\S]*?<!-- test(?:numbers|metrics):end -->/g, '')
-        body.split('\n').forEach((line, index) => {
-          for (const pattern of patterns) {
-            if (line.includes(pattern)) faults.push(`${next}:${index + 1} enthaelt "${pattern}" — aktuelle Zahl gehoert in den Messblock`)
-          }
-        })
-      }
-    }
-  }
-  walk(root)
-  return { faults, files }
-}
+// Kein "kommt diese Zahl irgendwo vor" mehr. Ein Doku-Gate, das jede
+// Wiederholung einer Messzahl roetlich macht, pflegt Zahlen statt Aussagen:
+// es faellt bei jedem Lauf neu aus und sagt nichts ueber Verhalten. Geprueft
+// wird die eine Behauptung, die dort steht — der Messblock nennt die Zahlen der
+// Quelle, und die Quelle steht im Baum (`metrics.freshness`,
+// `metrics.source_tracked`).
 
 // Frische heisst: die Quelle nennt dieselben Zahlen wie die Quelle der Wahrheit.
 // Ein mtime-Vergleich war hier falsch: jeder `git clone` und jeder Checkout
@@ -135,13 +107,13 @@ function freshnessFaults(m, allowEmptyLog) {
   const log = parseLog(text)
   const time = parseTime(read(m.sourceTime))
   const shown = (value) => (value === null || value === undefined ? '—' : value)
-  if (log.nativeExpected !== m.nativeExpected || log.pass !== m.pass || log.fail !== m.fail || log.notRun !== m.notRun) {
-    faults.push(`${m.sourceLog} nennt ${shown(log.nativeExpected)}/${shown(log.pass)}/${shown(log.fail)}/${shown(log.notRun)}, ${METRICS} fuehrt ${m.nativeExpected}/${m.pass}/${m.fail}/${m.notRun}; npm run docs:metrics`)
+  if (log.pass !== m.pass || log.fail !== m.fail || log.notRun !== m.notRun) {
+    faults.push(`${m.sourceLog} nennt PASS=${shown(log.pass)} FAIL=${shown(log.fail)} not_run=${shown(log.notRun)}, ${METRICS} fuehrt PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun}; npm run docs:metrics`)
   }
   if (time.wallMs !== m.wallMs || time.measuredAt !== m.measuredAt) {
     faults.push(`${m.sourceTime} nennt wall_ms=${shown(time.wallMs)} am ${shown(time.measuredAt)}, ${METRICS} fuehrt ${m.wallMs} am ${m.measuredAt}; npm run docs:metrics`)
   }
-  if (log.rotation && log.rotation !== m.rotation) {
+    if (m.rotation && log.rotation && log.rotation !== m.rotation) {
     faults.push(`${m.sourceLog} nennt rotation=${log.rotation}, ${METRICS} fuehrt rotation=${m.rotation}; npm run docs:metrics`)
   }
   if (log.gate && log.gate !== m.gate) {
@@ -181,8 +153,6 @@ function checkMode(allowEmptyLog) {
   report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
   const tracked = trackedFaults(m)
   report('metrics.source_tracked', tracked.faults, tracked.detail || `${m.sourceLog}, ${m.sourceTime}, ${METRICS} versioniert`)
-  const { faults, files } = driftFaults(m)
-  report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
 }
 
 function storedMetrics() {
@@ -197,21 +167,27 @@ function storedMetrics() {
 function parseTime(text) {
   const wall = text.match(/^wall_ms=(\d+)\s*$/m)
   const date = text.match(/^# Datum:\s*(\d{4}-\d{2}-\d{2})\s*$/m)
-  return { wallMs: wall ? Number(wall[1]) : null, measuredAt: date ? date[1] : null }
+  const commit = text.match(/^# Commit:\s*([0-9a-f]{7,40})\s*$/m)
+  return { wallMs: wall ? Number(wall[1]) : null, measuredAt: date ? date[1] : null, commit: commit ? commit[1] : null }
 }
 
 function parseLog(text) {
-  const summary = text.match(/^SUMMARY\s+native_expected=(\d+)\s+PASS=(\d+)\s+FAIL=(\d+)\s+not_run=(\d+)\s*$/m)
+  // Format ab 13.12.2026: `PASS= FAIL= missing= required= not_run=`. Alte Logs
+  // (mit `native_expected`) bleiben lesbar; `missing` ist dort unbekannt.
+  const current = text.match(/^SUMMARY\s+PASS=(\d+)\s+FAIL=(\d+)\s+missing=(\d+)\s+required=(\d+)\s+not_run=(\d+)\s*$/m)
+  const legacy = text.match(/^SUMMARY\s+native_expected=\d+\s+PASS=(\d+)\s+FAIL=(\d+)\s+not_run=(\d+)\s*$/m)
+  const summary = current || legacy
   const gate = text.match(/^GATE\s+(.+?)\s*$/m)
   const rotation = text.match(/rotation=(\d+\/\d+)/)
   // Ein Lauf mit Skips ist keine Messung. Die Zeile stammt aus
   // `lib/run-summary.mjs`; alte Logs haben sie nicht und bleiben unvollstaendig.
   const status = text.match(/^SUMMARY {2}status pass=(\d+) fail=(\d+) skip=(\d+) not_run=(\d+) run=(complete|incomplete)\s*$/m)
   return {
-    nativeExpected: summary ? Number(summary[1]) : null,
-    pass: summary ? Number(summary[2]) : null,
-    fail: summary ? Number(summary[3]) : null,
-    notRun: summary ? Number(summary[4]) : null,
+    pass: summary ? Number(summary[1]) : null,
+    fail: summary ? Number(summary[2]) : null,
+    missing: current ? Number(current[3]) : null,
+    required: current ? Number(current[4]) : null,
+    notRun: summary ? Number(current ? summary[5] : summary[3]) : null,
     gate: gate ? gate[1].replace(/\s+/g, ' ').trim() : null,
     rotation: rotation ? rotation[1] : null,
     skip: status ? Number(status[3]) : null,
@@ -228,8 +204,8 @@ function fromLogMode() {
     const time = parseTime(read(sourceTime))
     const log = parseLog(read(sourceLog))
     if (!time.wallMs || !time.measuredAt) throw new Error(`${sourceTime}: wall_ms/Datum fehlt`)
-    if (log.pass === null || log.fail === null || log.notRun === null || !log.nativeExpected) throw new Error(`${sourceLog}: SUMMARY unlesbar`)
-    if (!log.gate || !log.rotation) throw new Error(`${sourceLog}: GATE/rotation fehlt`)
+    if (log.pass === null || log.fail === null || log.notRun === null) throw new Error(`${sourceLog}: SUMMARY unlesbar`)
+    if (!log.gate) throw new Error(`${sourceLog}: GATE fehlt`)
     // Nur ein vollstaendiger Lauf ohne Skip ist eine Messung. Ein Log mit Skips
     // haette sonst eine PASS-Zahl, die vier nie gelaufene Teile nicht enthaelt,
     // und die Doku wuerde sie als Messstand uebernehmen.
@@ -240,13 +216,18 @@ function fromLogMode() {
     const m = {
       measuredAt: time.measuredAt,
       wallMs: time.wallMs,
-      nativeExpected: log.nativeExpected,
+      // Der Commit steht in der Zeitmarke, nicht in der Uhr: ein Lauf ohne
+      // Commit ist ein Lauf ohne Baum, und ein nachgetragener Hash waere eine
+      // Behauptung. Alte Quellen haben ihn nicht.
+      commit: time.commit || null,
       pass: log.pass,
       fail: log.fail,
+      missing: log.missing ?? 0,
       notRun: log.notRun,
       gate: log.gate,
-      rotation: log.rotation,
-      baselineMs: Number.isFinite(old.baselineMs) ? old.baselineMs : BASELINE_DEFAULT_MS,
+      // Nur wenn der Lauf die Rotation mitgefahren hat. Eine Standardlinie ohne
+      // Rotation behauptet keine Rotationszahl.
+      rotation: log.rotation || null,
       sourceLog,
       sourceTime,
     }

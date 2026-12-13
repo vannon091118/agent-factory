@@ -1,21 +1,20 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `844d7e2` (`0.0.16`), geprüft am 12.12.2026. Dieses Dokument
-beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
-trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
-nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
-„nicht belegt".
+Stand: `main`, geprüft am 13.12.2026. Dieses Dokument beschreibt **was da ist**,
+nicht was sein sollte. Jede strukturelle Aussage trägt eine Referenz
+`pfad:zeile`; alles, was am Baum nicht geprüft werden konnte, steht in
+[Abschnitt 8](#8-nicht-belegt) als „nicht belegt".
 
+Dieses Dokument führt **keine** Modul-, Zeilen- oder Prüfzahlen mehr. Solche
+Zahlen waren eine Pflegekette ohne Aussage: jede Umsortierung machte die Doku
+rot, und keine der Zahlen sagte etwas über Verhalten. Das Gate prüft jetzt,
+dass jeder genannte Pfad existiert und jeder Anker auflöst. Wie viel der Baum
+heute leistet, steht als **ein** Messstand in
+[`docs/audits/testkette/runner-messung.md`](audits/testkette/runner-messung.md).
 
-Zählbasis: 249 Module unter `factory/lib/**` (DFS über alle relativen
-
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 28 UI-Module unter `factory/ui/*.js`
-(dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
-sind) und 8 ausführbare
-Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
-(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`,
-`benchmark-stages.mjs`, `benchmark-live.mjs` und `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
-`npm run test:docs` gegen den Baum.
+Die Tabellen mit `Zeilen`-Spalten in diesem Dokument sind Momentaufnahmen des
+jeweiligen Schnitts. Sie werden nicht nachgezogen und nicht geprüft; wer eine
+Zahl braucht, misst sie am Baum.
 
 ## 1. Einstiegspunkte
 
@@ -82,8 +81,8 @@ re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
 mit `ReferenceError`, `/` startete nicht. Vier gruene UI-Suiten merkten es nicht,
 weil keine von ihnen `createStore()` aufrief. Behoben durch zusaetzliche lokale
-Importbindung (Re-Export bleibt), und `factory/test/ui-ids.mjs` ruft
-`createStore()` jetzt wirklich auf (`ui_ids.store_boots_and_exposes_selectors`:
+Importbindung (Re-Export bleibt), und `factory/test/ui-modules.mjs` ruft
+`createStore()` jetzt wirklich auf (`ui_modules.store_boots_and_exposes_selectors`:
 `uiMode` gesetzt, 15 Selectoren vorhanden). Mutationsprobe: lokale Bindung
 entfernt → genau eine Zeile rot (`ReferenceError`), Restore gruen.
 
@@ -127,19 +126,18 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · db/migratio
 ```
 
 Statische Kanten laufen nach unten — mit einer bewussten Ausnahme: der
-Event-Handler `lib/events/handlers.mjs` holt `orchestration/manager.mjs`
+Event-Handler `lib/events/handlers.mjs` holt `orchestrator/manager.mjs`
 für den Wake-Pfad. `job.end` und `manager.wait` werden über die Outbox
 zugestellt; der Heartbeat weckt nur noch bei Timeout und nach einem Neustart.
 Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
+`import './…'`, `export … from './…'`): **kein statischer Zyklus**.
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 249 Knoten.
 
-
-Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
-`import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
+Nach oben geht es ausschließlich zur Laufzeit: **dynamische
+`import('./…')`-Kanten** stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `release/markers.mjs` die Mission, `mission/markers.mjs` und
@@ -150,18 +148,15 @@ Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `store.mjs` für den Thinker-Call; `mission/battle.mjs` holt dieselben drei
 plus `trace.mjs`, `job-queue.mjs` und `relation.mjs` für den Battle- und Folgejob-Pfad;
 `orchestrator.mjs` holt `mission/battle-store.mjs` im Team-Meeting-Pfad.
-Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
-test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
-
-Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 14 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
-Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
+Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: die
+Richtung der statischen Kanten bleibt die Regel, die Laufzeitkante die
+begründete Ausnahme.
 
 ### Wo der Gilden-Code liegt (Schnitt vom 10.12.2026)
 
 `lib/guild.mjs` ist nur noch Fassade: gleiche Exportnamen, Körper in
 `lib/guild/*`. Jeder Block wurde zeilengleich verschoben, kein Verhalten
-geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
+geändert.
 
 | Modul | Zeilen | Inhalt |
 |---|---|---|
@@ -592,32 +587,27 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Kind. Vorher galt jede `200` als Beweis; ein fremder Daemon mit totem Stub
    machte aus einem Umgebungsrest 25 `netz`-FAILs, die niemandem gehörten.
    Ein fremder Prozess ist jetzt ein namentlicher FAIL mit Port, PID und DB.
-6. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
-   `SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
-   senkt, um grün zu werden, hat nichts repariert. Seit dem 07.12.2026 stehen
-   auch die Suiten im Tiefenlauf, die vorher nur über ein npm-Skript erreichbar
-   waren (`identities`, `l4Selectors`, `uiIds`, `promptPlan`, `routingPolicy`,
-   `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
-   `capabilities`, `hierarchy`, `sessions`, `skills`) —
-   jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
-   entschieden wurde; die schweren Kerntests
-   `mission`, `releaseLocal`, `progression` und seit 13.12.2026 auch
-   `delegation` sind **separiert**:
-   sie laufen bei jedem `npm test` nach dem 60-s-Pool seriell und ohne
-   Wanduhr, und ihre Ergebnisse zählen in dasselbe Gate. Der Grund ist der
-   Host, nicht die Assertion — auf einem langsamen Windows-Rechner kippen sie
-   im Pool an Prozessstarts und Wandzeit; die Mission war grün, aber zu
-   langsam, Release und Progression verloren ihre Kindprozesse. Die
-   Delegationskette braucht auf dem langsamen Host 209 s allein und lief mit
-   dem Pool-Deckel 300 s in die Zeitgrenze (30 von 39, kein FAIL); `budgets.mjs`
-   sagt für diesen Fall selbst: eigener Block, kein Pool. Die Laufzeit
-   steht ausschließlich im Messblock
-   `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
-   eine Ordnungsschätzung für die Reihenfolge, kein Messwert. Die Gate-Summe
-   zählt ausschließlich, was
-   über `verify.mjs` läuft; `l4-selectors.mjs` und `ui-ids.mjs` startet
-   `npm test` zusätzlich als Direktskripte, sie sind in der Summe **nicht**
-   enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
+6. **Pflichtfälle statt Sollzahlen.** `factory/test/checks.mjs` führt je
+   Suite die **Namen** ihrer Pflichtfälle; geschrieben von
+   `npm run checks:record` aus einem echten Lauf, gelesen von `verify.mjs`.
+   Ein fehlender Name ist rot und steht in der Zeile. Ein neuer Name ist eine
+   Warnung und wird bewusst aufgenommen. Eine Summe wie „71 Prüfungen" war
+   blind für den Tausch zweier Fälle — gleiche Zahl, andere Abdeckung.
+
+   Zwei Linien: die **Standardlinie** (`npm test`) fährt die Suiten mit
+   `fast: true` — in einem Lauf auf dieser Maschine gemessen (0,05–7,5 s),
+   ohne Netz, ohne Browser, ohne Modell. Die **Tiefenabnahme**
+   (`npm run test:deep`) fährt alles, inklusive Rotation, Mission, Release,
+   Progression und Delegation. Die separierten Kerntests laufen im
+   Tiefenlauf mit; `npm run test:separated` fährt sie allein. Der Grund ist
+   gemessen, nicht geschätzt: der alte Lauf mit 53 Suiten und dem separierten
+   Block brauchte 678,9 s, der separierte Block allein 348,4 s. Kein Test ist
+   entfallen; er läuft nur nicht bei jedem Push.
+
+   Die Laufzeit der Standardlinie steht als **ein** Wert im Messblock
+   `docs/audits/testkette/runner-messung.md`, nicht nach jedem Lauf in der
+   Doku. `estMs` in `suites.mjs` ordnet den Pool und begründet die Zeitgrenze;
+   es ist keine Behauptung über ein Ergebnis.
    `skills` bleibt Tiefenlauf, weil dort der
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
 5. **Flache UI-Dateinamen.** `factory/server/static.mjs:87`; jede neue UI-Datei muss dem
@@ -699,14 +689,14 @@ Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`contex
    wachsen.
 6. Doku im selben PR wie der Code. Dieses Dokument ist Teil des Baums, nicht
    Begleitmaterial.
-7. Dieses Dokument wird gemessen, nicht geglaubt. `npm run test:docs`
-   (`factory/test/docs-architektur.mjs`) prüft Modulzahl, UI-Module, Zahl der
-   Einstiege, Zyklusfreiheit, jede `N Zeilen`-Angabe (Einstiegstabelle,
-   Prosa, Release-Zeile), die Blocktabelle des Monolithen (Startzeile,
-   Endzeile, Anzahl) und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
-   ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
-   Gate herum — `pretest` ruft ihn vor `factory/test/verify.mjs`; dessen
-   `EXPECTED`-Zahlen bleiben unangetastet.
+7. Dieses Dokument wird geprüft, nicht geglaubt. `npm run test:docs`
+   (`factory/test/docs-architektur.mjs`) prüft, dass das Dokument existiert,
+   dass jeder genannte Pfad existiert, dass jeder `pfad:zeile`-Anker auflöst,
+   dass die Fassade `orchestrator.mjs` keinen Körper hat, dass die tragenden
+   Marker genau einmal stehen und dass hier **kein zweiter Messstand** steht.
+   Rot heißt: eine Behauptung stimmt nicht — nicht: eine Zahl ist veraltet.
+   Modul-, Zeilen- und Prüfzahlen prüft dieses Gate nicht mehr; sie wurden
+   entfernt, nicht nachgezogen.
 
 ## 8. Nicht belegt
 
@@ -808,7 +798,7 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
 - **B-Übernahme.** `factory/contracts/stage-1..7`, B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
   `smart-router-scene.js`. `canvas-edges.js` und `webgl-room.js` sind mit dem
   klassischen Leitstand entfallen; eine übernommene Datei ohne Importeur war
-  toter Code, kein Feature. `factory/shared/narrative.mjs` ist am 10.12.2026
+  toter Code, kein Feature. Die geteilte Narrative-Datei ist am 10.12.2026
   entfallen: reiner Re-Export, null Importeure. Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
