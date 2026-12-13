@@ -25,6 +25,6 @@ Vorgehen:
 Regeln:
 - Kein Commit, kein Push ohne Freigabe.
 - Deutsch.
-- Fehler melden an Vannon.fs1993@gmail.com (Fehler + Ursache + Auswirkung +
-  vermutete Ursache), solange kein Issue-Board verbunden ist.
+- Fehler melden an den Inhaber `VANNON091118` auf GitHub (Fehler + Ursache +
+  Auswirkung + vermutete Ursache), solange kein Issue-Board verbunden ist.
 }

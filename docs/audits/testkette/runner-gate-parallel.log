@@ -461,7 +461,7 @@ PASS  release.snapshot_refresh — release-mxc9tax1-7eab9e/ready
 PASS  release.running_recovery — 1
 PASS  release.tone — 1 Schritte, 2 Dateien, kein Wunder: · Evidenz: app.txt:2
 PASS  release.commit_push — complete/ea7bf2a8/ea7bf2a8
-PASS  release.identity — VANNON091118 <vannon.fs1993@gmail.com>
+PASS  release.identity — VANNON091118 <171514434+vannon091118@users.noreply.github.com>
 PASS  release.background — {"state":"complete","trigger":"human","startedAt":"2026-12-06T20:05:06.046Z","finishedAt":"2026-12-06T20:05:06.186Z","distill":{"skipped":false,"noteId":"note-mxc9tbqa-f4a12d","weight":1},"selfImprovement":{"skipped":fal
 PASS  release.second_cycle — ready/126
 PASS  release.autonomous_holds_main — ready/autonomous

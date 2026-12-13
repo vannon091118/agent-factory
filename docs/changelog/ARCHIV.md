@@ -2295,7 +2295,7 @@ Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaet
   `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
 - **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
 - **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
-  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
+  `VANNON091118 <171514434+vannon091118@users.noreply.github.com>`. Vorher zaehlte `git shortlog -sne`
   fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
   umgeschrieben, kein Force-Push.
 

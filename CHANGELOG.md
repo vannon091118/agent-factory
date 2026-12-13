@@ -31,6 +31,39 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17l — 2026-12-13 — Private Daten raus aus dem getrackten Baum
+
+Keine Funktion, keine Umstrukturierung, keine Historie umgeschrieben.
+
+- **Rollenprompt:** `factory/roles/main.txt:28` nannte ein privates Postfach als
+  Meldeadresse. Der Satz nennt jetzt `VANNON091118` auf GitHub; die Aufgabe
+  (Fehler + Ursache + Auswirkung + vermutete Ursache) ist unveraendert.
+- **Release-Identitaet:** `factory/lib/domain/release.mjs:11` fuehrt als
+  `identityEmail` die no-reply-Adresse. `factory/test/releases.mjs:121` erwartet
+  die neue Form weiter als exakte Zeichenkette — nachgezogen, nicht aufgeweicht.
+  `factory/ui-dist/l4-app.js` ist mit `npm run build:ui` neu gebaut.
+- **Neun Logs:** sieben unter `docs/audits/testkette/`, `docs/evidence/S4/releases.log`,
+  `docs/metrics/testrun-2026-12-10.log`: die PASS-Zeile `release.identity` bleibt,
+  nur die Adresse ist auf die no-reply-Form gezogen.
+- **Fliesstext:** `MILESTONES.md:404`; `docs/audits/governance/2026-12-12.md:244-245`
+  (Zaehlung 340/214 bleibt, Adressen entfallen); `docs/changelog/ARCHIV.md:2298`.
+- **`.mailmap`:** auf die no-reply-Adresse reduziert, keine private Adresse mehr.
+  Folge, offen benannt: `git shortlog -sne --all` zeigt danach mehrere Gruppen
+  (417 gmail-Schreibweise, 243 `Vannon`, 4 no-reply, 2+2 weitere). Eine
+  Zusammenfuehrung braucht die private Adresse in der Datei — genau die ist weg.
+- **Rechnerpfad:** `artifacts/ui-bedienfehler/README.md:19` zeigt
+  `C:\Users\<benutzer>` statt eines Benutzernamens.
+- **Prompt-Sollwert:** `factory/test/prompt-baseline.json` mit
+  `npm run prompt:baseline` neu gerechnet (40 Rollen), Grund am Dateikopf.
+- **Historie bewusst nicht umgeschrieben:** `git log -S` findet das Postfach in
+  20 von 669 Commits. Das entscheidet der Inhaber, nicht dieser Schnitt.
+- **Bleibt:** `docs/audits/testkette/gaps-mutation.json` nennt
+  `C:\Windows\TEMP\wt-gaps2` — Temp-Pfad ohne Benutzernamen, kein Personenbezug.
+
+Nachweis: `npm ci`, `npm run test:docs` (97 Anker, 57 npm-Kommandos), `npm test`
+GATE pass mit native_expected=1105, PASS=1105, FAIL=0, not_run=0, 107,9 s;
+Chromium ohne root installiert, `npm run test:ui:libs` eingerichtet.
+
 ## 0.0.17k — 2026-12-12 — Das Terminalkind hat kein HOME und keine Credentials
 
 **Zweig `fix/terminal-ohne-credentials`**, von `origin/main` @ `afafcca` (#163).

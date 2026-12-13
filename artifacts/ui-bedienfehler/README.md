@@ -16,5 +16,5 @@ Bundle und den Stylesheets aus diesem Zweig (`factory/ui-dist/l4-app.js`,
 | `02-klick-nachher.png` | Derselbe Klick mit dem Fix: die Figur bleibt stehen, die Akte `code-searcher · df35fa` ist offen. |
 | `03-auswahl-vorher.png` | Workspace-Auswahl, Text von innen über den Rand gezogen: die Auswahl ist zu. |
 | `04-auswahl-nachher.png` | Derselbe Zug: die Auswahl bleibt offen. Klick auf den Hintergrund schließt weiter, Escape schließt, Tab nicht. |
-| `05-pfad-weg-nachher.png` | Gemerkter Elternpfad existiert nicht mehr: Startwert `C:\Users\vanno` plus Hinweis, kein Fehler. |
+| `05-pfad-weg-nachher.png` | Gemerkter Elternpfad existiert nicht mehr: Startwert `C:\Users\<benutzer>` plus Hinweis, kein Fehler. |
 | `06-session-nachher.png` | Nach dem Sessionwechsel: Aufgabe und Kontext leer, kein Filter, Voreinstellung (gemerkter Elternpfad) bleibt. |
