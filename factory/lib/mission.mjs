@@ -257,7 +257,7 @@ async function startMissionInStore({
     if (catalog.lane !== 'mission') throw badRequest('Battle braucht einen Missionskatalog')
     assertCatalogApproved(catalog)
   }
-  const missionAcceptance = String(acceptance || acceptanceFromCatalog(catalog) || '').trim().slice(0, 4000)
+  const missionAcceptance = String(acceptance || acceptanceFromCatalog(catalog) || '').trim()
   if (battle && !missionAcceptance) {
     throw badRequest('Battle braucht eine Abnahme aus dem freigegebenen Katalog')
   }

@@ -81,7 +81,7 @@ export async function reportStage(missionId, stage, body, source = 'runtime', jo
   if (!text) return null
   const at = nowIso()
   const id = newId('report')
-  const capped = text.slice(0, 4000)
+  const capped = text
   tx(() => {
     run(
       'INSERT INTO mission_reports(id, mission_id, stage, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
