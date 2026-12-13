@@ -1,16 +1,18 @@
 // GitHub-Konnektor: Status, OAuth-Start/Callback, Repos, Worktrees.
 // Der OAuth-Callback antwortet bewusst als HTML-Seite, nicht als JSON.
 import { json, bodyOf, statusFor } from '../../lib/http.mjs'
-import { PORT } from '../shared.mjs'
+import { PORT, requireSameOrigin } from '../shared.mjs'
+import { badRequest } from '../../lib/domain/errors.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from '../../lib/github/oauth.mjs'
 import {
   putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
+  pushTarget, setPushTarget,
 } from '../../lib/github/store.mjs'
 import { whoami, listRepos as githubListRepos } from '../../lib/github/api.mjs'
 import { ghStatus, ghToken } from '../../lib/github/gh.mjs'
 import {
   branchOverview, connectRepo, connectedRepos, createPullRequest, listWorktrees,
-  addWorktree, removeWorktree, removeRepoFiles, syncRepo,
+  addWorktree, removeWorktree, removeRepoFiles, syncRepo, pushTargetFor, pushRepoBranch,
 } from '../../lib/github/service.mjs'
 import {
   approveForcePush, createIntegrationRun, getIntegrationRun, latestIntegrationRun,
@@ -222,6 +224,12 @@ export async function githubRoutes({ req, res, url, route }) {
 
   const githubRepo = route.match(/^\/api\/github\/repos\/([^/]+)$/)
   if (githubRepo && req.method === 'DELETE') {
+    requireSameOrigin(req)
+    // Der Dialog in der Oberflaeche ist keine Bestaetigung. Die Route verlangt
+    // sie im Request; ohne `confirm=1` passiert nichts.
+    if (url.searchParams.get('confirm') !== '1') {
+      throw badRequest('Loeschen braucht eine Bestaetigung im Request (confirm=1)')
+    }
     const repo = repoById(decodeURIComponent(githubRepo[1]))
     // Erst die Dateien, dann die Zeile: schlaegt das Loeschen fehl, bleibt das
     // Repo sichtbar, statt als "weg" zu gelten und Dateien zu hinterlassen.
@@ -230,6 +238,39 @@ export async function githubRoutes({ req, res, url, route }) {
     if (url.searchParams.get('remove') === '1') await removeRepoFiles(repo)
     removeRepo(repo.id)
     json(res, 200, { removed: repo.id, repos: connectedRepos() })
+    return true
+  }
+
+  // Push-Ziel: sichtbar gesetzt, nicht implizit. Ohne ausdrueckliche Vorgabe
+  // bleibt es der Fabrik-Zweig.
+  const pushTargetRoute = route.match(/^\/api\/github\/repos\/([^/]+)\/push-target$/)
+  if (pushTargetRoute) {
+    const id = decodeURIComponent(pushTargetRoute[1])
+    if (req.method === 'GET') {
+      const repo = repoById(id)
+      json(res, 200, { repoId: repo.id, branch: pushTarget(repo.id), defaultBranch: repo.default_branch })
+      return true
+    }
+    if (req.method === 'POST') {
+      requireSameOrigin(req)
+      const body = await bodyOf(req)
+      json(res, 200, setPushTarget(id, body.branch, { confirm: body.confirm === true }))
+      return true
+    }
+  }
+
+  // Ein Push aus dem Fabrik-Klon geht nur auf das gesetzte Ziel. Ein anderes
+  // Ziel muss ausdruecklich gesetzt und bestaetigt sein.
+  const pushRoute = route.match(/^\/api\/github\/repos\/([^/]+)\/push$/)
+  if (pushRoute && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const target = pushTargetFor(decodeURIComponent(pushRoute[1]), {
+      branch: body.branch || '', explicit: body.explicit === true,
+    })
+    json(res, 200, await pushRepoBranch(target.repoId, {
+      branch: target.branch, explicit: target.explicit, confirm: body.confirm === true,
+    }))
     return true
   }
 

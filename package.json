@@ -17,6 +17,7 @@
     "test:l4": "node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs && node factory/test/stage-dialog.mjs",
     "test:dialog": "node factory/test/stage-dialog.mjs",
     "test:forum": "node factory/test/forum-posts.mjs",
+    "test:fremd": "node factory/test/foreign-repo-order.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",

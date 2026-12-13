@@ -192,6 +192,11 @@ export async function flowRoutes({ req, res, url, route }) {
   const deleteSessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
   if (deleteSessionRoute && req.method === 'DELETE') {
     requireSameOrigin(req)
+    // Der Dialog in der Oberflaeche ist keine Bestaetigung. Die Route verlangt
+    // sie im Request; ohne `confirm=1` passiert nichts.
+    if (url.searchParams.get('confirm') !== '1') {
+      throw bad('Loeschen braucht eine Bestaetigung im Request (confirm=1)')
+    }
     json(res, 200, deleteSession(decodeURIComponent(deleteSessionRoute[1])))
     return true
   }

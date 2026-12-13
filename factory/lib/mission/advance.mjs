@@ -10,6 +10,7 @@ import { reportStall } from './report.mjs'
 import { stageDefinition } from './stages.mjs'
 import { enqueueStage } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
+import { applyBaselineBeforeStage } from './baseline.mjs'
 import { withMissionLock } from './lock.mjs'
 import {
   completeStepsForStage, loadPlan, nextStage, planFromContract, planStageJob, validatePlan, writePlan,
@@ -170,6 +171,7 @@ async function advanceMissionsInner() {
         await reportStall(mission, replanCurrent, previous)
         continue
       }
+      if (!(await applyBaselineBeforeStage(mission))) continue
       try {
         const { job } = await enqueueStage(mission, replanStage, mission.stage_step_id || null)
         await trace('mission.replanned', {
@@ -355,6 +357,7 @@ async function advanceMissionsInner() {
       advanced.push(mission.id)
       continue
     }
+    if (!(await applyBaselineBeforeStage(mission))) continue
     try {
       await enqueueStage(mission, next.stage, next.stepId || null)
       advanced.push(mission.id)
