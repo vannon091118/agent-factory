@@ -7,6 +7,7 @@ import { missionContextForJob } from '../../mission.mjs'
 import { contextSectionsForPrompt, recordContextSections } from '../../analytics/context-gamma.mjs'
 import { MANAGER_ROLES } from '../../domain/hierarchy.mjs'
 import { delegationHandoff, renderHandoff, resumeNote, inboxRows, inboxTextFrom } from '../manager.mjs'
+import { lastRunNote } from '../../last-run.mjs'
 import { fitPromptText, directChildren } from '../prompt.mjs'
 import { buildTurnPrompt } from './context.mjs'
 import { releaseTurnRoute } from './route.mjs'
@@ -40,6 +41,31 @@ async function planTurnBudget(turn) {
   planInbox(turn)
   await planHandoff(turn)
   await planResume(turn)
+  await planLastRun(turn)
+}
+
+// Der letzte Lauf zu diesem Auftrag ist Startwissen, keine Fortsetzung: der
+// Agent bekommt Versuche, Abbruchgrund und beruehrte Dateien, bevor er den
+// ersten Schritt macht. Fehlt der Lauf, steht das da — mit Grund.
+async function planLastRun(turn) {
+  const { job, remaining } = turn
+  const note = lastRunNote(job)
+  turn.lastRunText = null
+  const reserve = turn.inboxBytes + Buffer.byteLength(turn.resumeText || '', 'utf8') + 200
+  const room = Math.max(0, remaining - reserve)
+  if (room < 160) {
+    await trace('job.last_run_skipped', { jobId: job.id, role: job.role, grund: 'kontextbudget', room })
+    return
+  }
+  turn.lastRunText = fitPromptText(note.text, Math.min(room, 6000)).text
+  await trace('job.last_run_context', {
+    jobId: job.id,
+    role: job.role,
+    verfuegbar: note.available,
+    grund: note.reason,
+    versuche: note.attempts,
+    zeichen: turn.lastRunText.length,
+  })
 }
 
 // Noch nicht konsumieren: erst wenn ein Modellaufruf wirklich stattgefunden
@@ -103,7 +129,8 @@ async function planResume(turn) {
 
 async function enforceTurnBudget(turn) {
   const { job, systemBytes, prompt, hardLimit, resumeText, inboxBytes } = turn
-  const used = systemBytes + prompt.bytes + Buffer.byteLength(resumeText || '', 'utf8') + inboxBytes
+  const lastRunBytes = Buffer.byteLength(turn.lastRunText || '', 'utf8')
+  const used = systemBytes + prompt.bytes + Buffer.byteLength(resumeText || '', 'utf8') + inboxBytes + lastRunBytes
   if (used > hardLimit) {
     await trace('context.overflow', {
       jobId: job.id,
@@ -111,6 +138,7 @@ async function enforceTurnBudget(turn) {
       promptBytes: prompt.bytes,
       resumeBytes: Buffer.byteLength(resumeText || '', 'utf8'),
       inboxBytes,
+      lastRunBytes,
       limit: hardLimit,
     })
     releaseTurnRoute(turn)
@@ -128,6 +156,7 @@ async function enforceTurnBudget(turn) {
     sessionBytes: turn.session?.bytes || 0,
     resumeBytes: Buffer.byteLength(resumeText || '', 'utf8'),
     inboxBytes,
+    lastRunBytes,
   })
 }
 
@@ -137,6 +166,9 @@ async function buildTurnMessages(turn) {
     { role: 'system', content: turn.systemContent },
     { role: 'user', content: prompt.text },
   ]
+  // Der letzte Lauf steht direkt hinter dem Auftrag: er beschreibt den
+  // vorherigen Versuch, nicht die aktuelle Korrektur.
+  if (turn.lastRunText) messages.push({ role: 'user', content: turn.lastRunText })
   // Die Nutzerkorrektur steht vor dem Delegationsbericht. Nach 8000 Zeichen
   // Kind-Ergebnisse liest niemand mehr, was der Nutzer wollte.
   if (turn.inboxFitted) {

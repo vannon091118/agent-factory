@@ -17,6 +17,8 @@ factory/test/.session-api/
 factory/test/.routing-metrics/
 factory/test/.responsive-ui/
 factory/test/.github-connector/
+factory/test/.restart-resume-test/
+factory/test/.last-run-test/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
 # abgebrochenen Lauf, nicht die Loesung.
 

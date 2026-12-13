@@ -355,6 +355,15 @@ export const EXPECTED = {
   // Echter Lauf gegen einen echten Provider. Ohne Schluessel meldet die Suite
   // `NOT_RUN` mit Grund; dann ist der Lauf `incomplete`, nicht gruen.
   e2eLive: 10,
+  // 0.0.17: Wiederaufnahme nach Neustart — Setup/Exchange, waiting, Limit,
+  // fail-closed (Freigaben, Workspace, Revision, Mission), Sperre, echter
+  // Datenbank-Neustart und die Ledger-Zeilen. Erwartung vor dem Lauf
+  // aufgeschrieben, nicht aus der Ausgabe abgeschrieben.
+  restartResume: 18,
+  // 0.0.17: letzter Lauf — Quelle, Versuche, Fehlerklasse, Dateien, fehlender
+  // und unlesbarer Lauf, eigener Versuch, Route. Derselbe Leser fuer Route,
+  // Werkzeug und Startkontext.
+  lastRun: 13,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -953,6 +962,12 @@ export const NATIVE_SUITES = [
   // `safeEnv` steht als Gate-Suite oben und laeuft ohne Daemon und Netz
   // (0,6 s gemessen); hier nicht ein zweites Mal registriert.
   { key: 'authRead', script: 'auth-read-default.mjs', expected: EXPECTED.authRead, timeoutMs: 120000, estMs: 10102 },
+  // 0.0.17: Der Wiederaufnahme-Lauf ist ein Startpfad, kein Skript. Gate, weil
+  // ein Neustart ohne Fortsetzung genau der Fehler ist, den er behebt.
+  { key: 'restartResume', script: 'restart-resume.mjs', expected: EXPECTED.restartResume, timeoutMs: 120000, estMs: 800, gate: true },
+  // 0.0.17: Der letzte Lauf ist nur eine Faehigkeit, wenn Route und Kontext ihn
+  // wirklich lesen; die Suite prueft beide Wege gegen dieselbe Quelle.
+  { key: 'lastRun', script: 'last-run.mjs', expected: EXPECTED.lastRun, timeoutMs: 120000, estMs: 4000, gate: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
