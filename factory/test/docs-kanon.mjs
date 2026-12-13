@@ -68,8 +68,14 @@ const BUDGET = 240
 const readmeFaults = []
 if (readmeLines > BUDGET) readmeFaults.push(`README.md hat ${readmeLines} Zeilen, Budget ${BUDGET}`)
 if (/npm run test/.test(readme)) readmeFaults.push('README.md nennt Testkommandos (`npm run test…`) — die gehoeren in die Systembeschreibung')
-const numberClaim = readme.match(/\b\d+\s+(Module|UI-Module|Einstiege|Zeilen)\b/)
+// Die Wortliste war zu kurz: "895 von 895 Pruefungen" fiel durch, weil
+// "Pruefungen" nicht darin stand und "PASS" nicht vorkam. Das README behauptete
+// damit einen Messstand, den die CSV nicht kannte, und das Gate schwieg.
+// Zwei Muster: eine Zahl vor einem Mengenwort, und "N von N".
+const numberClaim = readme.match(/\b\d+\s+(Module|UI-Module|Einstiege|Zeilen|Prüfungen|Pruefungen|Prueffälle|Tests|Teile)\b/)
 if (numberClaim) readmeFaults.push(`README.md behauptet "${numberClaim[0]}" — Zahlen gehoeren in die CSV`)
+const ratioClaim = readme.match(/\b\d+\s+von\s+\d+\b/)
+if (ratioClaim) readmeFaults.push(`README.md nennt einen Messstand "${ratioClaim[0]}" — der gehoert in den Messblock`)
 if (/\bPASS\b/.test(readme)) readmeFaults.push('README.md nennt PASS-Zahlen — die gehoeren in den Messblock')
 if (/\.mjs:\d+/.test(readme)) readmeFaults.push('README.md nennt Code-Zeilenanker — die gehoeren in die Architektur')
 report('kanon.readme_budget', readmeFaults, `${readmeLines} Zeilen (Budget ${BUDGET})`)
