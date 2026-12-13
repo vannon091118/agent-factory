@@ -1,6 +1,9 @@
 // Factory_tool: interne Werkzeugfassade. Terminal nur nach sichtbarer
 // Nutzerfreigabe; kein Modell kann sich seine Freigabe selbst erteilen.
 import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { all, get, run } from './db.mjs'
 import { newId, nowIso, ROOT } from './store.mjs'
 import { getWorkspace } from './workspaces.mjs'
@@ -184,15 +187,19 @@ function findGrant({ sessionId, workspace = '', commandExact }) {
 // jeder Provider ohne eines dieser Woerter. Eine Blacklist sperrt nur, was
 // jemand vorher erraten hat; eine Whitelist erbt nur, was ein Befehl zum
 // Starten braucht. Diese Liste ist die einzige Quelle — kein zweiter Filter.
+//
+// `HOME` und `USERPROFILE` stehen bewusst nicht hier. Ein Kind mit dem echten
+// Benutzer-HOME liest `~/.gitconfig`, `~/.ssh`, `~/.netrc` und jeden dort
+// eingetragenen Credential-Helper — auch dann, wenn die Textpruefung `push`
+// verbietet. Jeder Aufruf bekommt deshalb ein eigenes leeres Verzeichnis
+// (`createIsolatedHome`), und das ist die Wand.
 const SAFE_ENV_NAMES = Object.freeze([
   'PATH',
   // Windows loest ueber COMSPEC/PATHEXT die ausfuehrbare Datei auf. Beides
-  // bleibt, weil `bash -lc` dort sonst kein Kommando findet; es traegt keinen
+  // bleibt, weil `bash` dort sonst kein Kommando findet; es traegt keinen
   // Wert, sondern nur die Endungsliste.
   'COMSPEC',
   'PATHEXT',
-  'HOME',
-  'USERPROFILE',
   'SYSTEMROOT',
   'TEMP',
   'TMP',
@@ -201,21 +208,47 @@ const SAFE_ENV_NAMES = Object.freeze([
 ])
 const SAFE_ENV_PREFIXES = Object.freeze(['LC_'])
 
+// Git ohne Konfiguration: das Kind liest weder `/etc/gitconfig` noch
+// `~/.gitconfig`; beide Pfade zeigen ins Leere. `GIT_ASKPASS`, `SSH_AUTH_SOCK`
+// und `GIT_SSH_COMMAND` stehen in keiner Liste und werden nicht durchgereicht.
+const GIT_ONLY_ENV = Object.freeze({
+  GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+  GIT_CONFIG_SYSTEM: process.platform === 'win32' ? 'NUL' : '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+})
+
+/**
+ * Ein leeres HOME fuer genau einen Terminalaufruf. Der Aufrufer loescht es.
+ */
+export function createIsolatedHome() {
+  return mkdtempSync(path.join(tmpdir(), 'factory-home-'))
+}
+
 // `source` ist nur fuer den Test da; im Betrieb ist es `process.env`.
-export function safeEnv(source = process.env) {
-  const env = {}
+// `home` ist das leere Verzeichnis aus `createIsolatedHome`. Ohne `home` erbt
+// das Kind gar kein HOME: ein Rueckfall auf das echte waere die Luecke, die
+// diese Datei schliesst.
+export function safeEnv(source = process.env, { home = '' } = {}) {
+  const env = { ...GIT_ONLY_ENV }
   for (const [name, value] of Object.entries(source || {})) {
     if (value === undefined) continue
     if (SAFE_ENV_NAMES.includes(name) || SAFE_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))) {
       env[name] = value
     }
   }
+  if (home) {
+    env.HOME = home
+    env.USERPROFILE = home
+  }
   return env
 }
 
-function runTerminal(command, cwd) {
+// Der Terminalpfad selbst. Fuer den Test direkt aufrufbar: ein Test gegen eine
+// Kopie der Env-Regeln beweist nicht, was das Kind wirklich sieht.
+export function runTerminal(command, cwd) {
   return new Promise((resolve) => {
     const started = Date.now()
+    const home = createIsolatedHome()
     let stdout = ''
     let stderr = ''
     let settled = false
@@ -224,6 +257,10 @@ function runTerminal(command, cwd) {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      // Das leere HOME verschwindet mit dem Aufruf; was ein Werkzeug dort
+      // ablegt, ueberlebt den Befehl nicht. Ein Fehler beim Raeumen ist kein
+      // Befund: der Prozess ist schon fertig.
+      try { rmSync(home, { recursive: true, force: true }) } catch {}
       resolve({ durationMs: Date.now() - started, ...result })
     }
     const timer = setTimeout(() => {
@@ -232,8 +269,13 @@ function runTerminal(command, cwd) {
       finish({ ok: false, exit: null, timeout: true, stdout, stderr: `${stderr}\n[Timeout ${TIMEOUT_MS} ms]`.trim() })
     }, TIMEOUT_MS)
     try {
-      child = spawn(process.env.FACTORY_SHELL || (process.platform === 'win32' ? 'bash' : '/bin/sh'), ['-lc', command], {
-        cwd, env: safeEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      // `-c` statt `-lc`: PATH steht in `env`, eine Login-Shell bringt fuer die
+      // Aufloesung nichts. Sie liest aber `/etc/profile` und `~/.profile` ein —
+      // genau die Dateien, in denen Key-Setups und Credential-Helper stehen.
+      // Mit leerem HOME ist der zweite Teil tot; `-l` wuerde nur den ersten
+      // wieder aufmachen.
+      child = spawn(process.env.FACTORY_SHELL || (process.platform === 'win32' ? 'bash' : '/bin/sh'), ['-c', command], {
+        cwd, env: safeEnv(process.env, { home }), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
       })
     } catch (error) {
       finish({ ok: false, exit: null, error: error.message, stdout: '', stderr: '' })
