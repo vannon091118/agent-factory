@@ -1,0 +1,688 @@
+npm notice run agent-factory@0.0.17 pretest
+npm notice run npm run test:docs
+npm notice run agent-factory@0.0.17 test:docs
+npm notice run node factory/test/docs-architektur.mjs && node factory/test/docs-metrics.mjs --check && node factory/test/docs-kanon.mjs && node docs/banners/build.mjs && node factory/test/screenshot-manifest.mjs
+PASS  docs.exists — 877 Zeilen
+PASS  docs.modules_exist — 217 genannte Dateien loesen auf
+PASS  docs.anchor_sweep — 46 Anker im Text loesen auf
+PASS  docs.orchestrator_facade — 40 Zeilen, keine Funktionsdeklaration
+PASS  docs.anchors — 10 Marker mit Sollinhalt
+PASS  docs.no_measurement — kein zweiter Messstand im Dokument
+Doku-Anker gruen: docs/ARCHITEKTUR.md passt zum Baum (217 Dateien, 46 Anker).
+PASS  metrics.source — 67.857 ms, PASS=441 FAIL=0 not_run=0, rotation=9/9
+PASS  metrics.block
+PASS  metrics.freshness
+PASS  metrics.source_tracked — docs/metrics/testrun-2026-12-13.log, docs/metrics/testrun-2026-12-13.time, docs/audits/testkette/metrics.json versioniert
+PASS  kanon.pflichtdokumente — 9 Pflichtdokumente vorhanden
+PASS  kanon.doku_karte — 9 Pflichtdokumente in der Landkarte
+PASS  kanon.readme_budget — 232 Zeilen (Budget 240)
+PASS  kanon.readme_faq — FAQ mit Fragen als "### …?"
+PASS  kanon.system_abschnitte — 4 Pflichtabschnitte
+PASS  kanon.todo_offen — keine Haken, 60 offene Punkte (53 beauftragt, 7 Eigentümer; P0 0, P1 16, P2 44)
+PASS  kanon.changelog_budget — 7 Versionen, 295 Zeilen
+PASS  kanon.version — 0.0.17o (Basis 0.0.17) = package.json
+PASS  kanon.roadmap — 5 Pflichtabschnitte, Scope getrennt
+PASS  kanon.architektur_zuletzt — Architektur steht am Ende der Pflichtreihenfolge
+PASS  kanon.keine_ci — keine Workflow-Datei, keine CI-Behauptung
+PASS  kanon.verweise — 94 lokale Links, 57 npm-Kommandos
+PASS  kanon.metrics_csv — 182 Kennzahlen, Spalten konsistent
+PASS  kanon.review_einstieg — Kopf, Einstiegsblock und 10 Vektoren
+PASS  kanon.anker — 94 Anker auf existierende Datei und Zeile geprueft
+Doku-Kanon gruen: 9 Pflichtdokumente, README 232 Zeilen, Changelog 7 Versionen.
+Banner-Check ok: 6 Banner, 5 Charakterbanner, 11 README-Verweise, Format und Masse stimmen.
+Belege ok: 14 UI-Review-PNG, jedes namentlich genannt, jedes in einem Dokument verankert.
+PASS  screenshots.folder — docs/screenshots/v0.0.17 mit 1 Datei(en)
+PASS  screenshots.namen — 1 Datei(en) im Muster
+PASS  screenshots.nummern — 01–01, lueckenlos
+PASS  screenshots.dateien — Signatur und Groesse stimmen
+PASS  screenshots.verweis — 1 Verweis(e) auf v0.0.17
+PASS  screenshots.verweise_aufloesbar — 10 Verweis(e) im README
+
+Screenshot-Manifest gruen: v0.0.17, 1 Bild(er), 1 Verweis(e) im README.
+npm notice run agent-factory@0.0.17 test
+npm notice run node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs && node factory/test/cast-consistency.mjs && node factory/test/verify.mjs --docs-checked
+PASS  gate.missing_name_is_red
+PASS  gate.exit_without_fail_line
+PASS  gate.skip_is_incomplete_not_pass
+PASS  gate.clean_run
+PASS  gate.no_reason_is_not_a_pass
+PASS  gate.not_run_is_incomplete
+PASS  gate.skip_and_not_run
+PASS  gate.budget_breach_is_fatal
+PASS  gate.missing_beats_skip
+PASS  gate.one_truth_for_run_and_gate
+PASS  gate.requires_names_a_probe
+PASS  gate.skip_description
+PASS  gate.deep_without_e2e
+PASS  gate.separated_marked_not_gate
+PASS  gate.no_count_targets
+PASS  gate.clean_unit_contract
+PASS  gate.name_check_semantics
+PASS  gate.registry_completeness
+PASS  gate.manifest_matches_suites
+PASS  l4.letters_from_board — count=1
+PASS  l4.letter_route_and_text — Shinon → Lhytaria
+PASS  l4.letter_key_stable
+PASS  l4.letter_key_changes_with_comment
+PASS  l4.letter_from_delegation — Orchestrator → Lhytaria
+PASS  l4.letter_ignores_other_events
+PASS  l4.letter_short_text
+PASS  l4.level_first_snapshot_does_not_pop
+PASS  l4.level_real_raise
+PASS  l4.level_same_snapshot_does_not_pop
+PASS  l4.level_drop_does_not_pop
+PASS  l4.store_stale_selection_cleared — {"selected":"","chat":0}
+L4-Ableitungen gruen
+(node:11808) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS  ui.legacy_removed — 23 Dateien entfernt
+PASS  ui.no_dangling_ui_imports — 28 Module geprueft
+PASS  ui.single_html_entry — l4.html
+PASS  ui.html_links_fonts_and_theme — fonts.css + theme-l4.css + l4-boot.js
+PASS  ui.theme_chain — theme-base + stage-room
+PASS  ui.stage_assets_present — 59 Dateien
+PASS  ui.stage_assets_complete — 6 Situationen · 5 Requisiten · 59 Pfade
+PASS  ui.room_stage_size — 1060x560
+PASS  ui.situation_follows_clock — 5 Uhrzeiten
+PASS  ui.situation_storm_only_recent — storm/midday
+PASS  ui.situation_normalizes_unknown — morning
+PASS  ui.registry_orders_by_order — a,b,group
+PASS  ui.registry_rejects_duplicate_id — doppelte id wirft
+PASS  ui.registry_rejects_unknown_area — fremder Bereich wirft
+PASS  ui.registry_requires_mount — Panel ohne mount wirft
+PASS  ui.registry_single_slot — Topbar einmal setzbar
+PASS  ui.shell_uses_registry — App.jsx liest rail/stage/overlay aus der Registry
+PASS  ui.shell_has_no_hardcoded_panels — keine Panel-Importe in der Shell
+PASS  ui.registry_covers_store_tabs — rail=chat,mission,monitor · monitor=ledger,trace,sessions
+PASS  ui.registry_covers_stage_views — swarm,router
+PASS  ui.stage_host_is_generic — StageIsland mountet den Registry-Eintrag
+PASS  ui.stage_renders_room_png — Raum, Requisiten, Wipe
+PASS  ui.stage_renders_faces — Gesichter + Zustandsbild + Namensschild
+PASS  ui.stage_has_no_second_renderer — kein Studio/WebGL-Pfad
+PASS  ui.portraits_complete — 30 IDs
+PASS  ui.report_has_tone_and_structure — ergebnis,fokus-editor,belege,notiz
+PASS  ui.report_has_five_agent_profiles — Shinon:lageplan · Vannon:werkbank · Lhytaria:uhrwerk · Lillith:revue · Jenova:pruefblatt
+PASS  ui.report_profiles_are_canonical — Shinon:Die Orchestratorin:orchestrator · Vannon:Der Solo Developer:main · Lhytaria:Die Edit-Expertin:editor · Lillith:The Evil Rein:evil-twin · Jenova:Die Zeugin mit zwei Blicken:crosscheck
+PASS  ui.report_voice_follows_the_agent — Shinon:bestimmt, knapp, ordnend · Vannon:handwerklich, direkt, knapp · Lhytaria:bestimmt, trocken, gemessen · Lillith:schneidend, trocken, präzise · Jenova:misstrauisch, doppelspurig, prüfend
+PASS  ui.report_layouts_are_distinct — Shinon:lageplan:ergebnis/fokus-orchestrator/belege · Vannon:werkbank:ergebnis/fokus-main/belege · Lhytaria:uhrwerk:ergebnis/fokus-editor/belege · Lillith:revue:ergebnis/fokus-evil-twin/belege · Jenova:pruefblatt:ergebnis/fokus-crosscheck/belege
+PASS  ui.report_typography_not_technical — Fließtext in Serif/Sans, kein Mono im Bericht
+PASS  ui.interim_report_at_every_compression — verlauf,fokus-evil-twin :: Lillith hat den Zwischenstand auf dem Prüfstand zerlegt, statt ihn abzunicken.
+PASS  ui.jenova_voice_doubts_unbacked_claim — Jenova hat im Zeugenstand abgeglichen, was die Verdichtung behauptet und was die Belege hergeben.
+PASS  ui.no_sixth_voice — Unbekannte Rollen erben eine der fuenf Stimmen, keine Werkstatt-Stimme
+PASS  ui.vannon_stamp_follows_acceptance — blockiert:Nicht abgenommen
+PASS  ui.report_writes_clean_sentences — Lhytaria hat den Schnitt gesetzt: „Die Datei factory/lib/status.mjs prüfen“. Die Naht ist 
+PASS  ui.report_normalizes_settings — Fallback sachlich, Struktur ignoriert, Notiz normalisiert
+PASS  ui.report_no_menu_or_palette — Kein Struktur-Menue, keine Ausgabe-Palette, kein Verdichtungs-Automatismus
+UI-Struktur gruen (38 Pruefungen)
+(node:6824) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+panel-logic: 54 Prüfungen grün
+(node:9260) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS  cast.roles.one_name — 18 Rollen
+PASS  cast.roles.core_five — Shinon, Vannon, Lhytaria, Lillith, Jenova
+PASS  cast.alias.same_identity — 5 Aliasse
+PASS  cast.alias.legacy_team — Shinon, Vannon, Lhytaria, Lillith, Jenova
+PASS  cast.roles.no_borrow — 8 Nebenrollen
+PASS  cast.db.seeded_names — 18 Zeilen
+PASS  cast.db.repair_old_name — Kuro -> Shinon
+PASS  cast.db.no_second_name — 18 Zeilen
+PASS  cast.ui.report_follows_source — 5 Profile
+PASS  cast.ui.manifest_follows_source — 5 Agenten
+PASS  cast.csv.mirrors_source — 18 Zeilen
+PASS  cast.docs.cast_table — 18 Doku-Zeilen
+PASS  cast.ui.no_old_name — 8 Dateien
+
+Cast: 13/13 PASS
+
+### metricsSync 684ms exit=0
+PASS  sync.erstlauf_exit — Exit 0
+PASS  sync.erstlauf_kopf — metric,2026-12-12T09:00Z
+PASS  sync.erstlauf_zeilen — 9 Kennzahlen
+PASS  sync.erstlauf_werte — testrun_pass=441 pkg_version=0.0.17
+PASS  sync.kein_sollwert — keine Sollzahl-Zeile in der CSV
+PASS  sync.fremd_vorbereitet — 2026-12-12T09:00Z | 2026-12-12T09:01Z
+PASS  sync.anhaengen_exit — Exit 0
+PASS  sync.anhaengen_eine_kopfzeile — genau eine Kopfzeile
+PASS  sync.anhaengen_spalten — 2026-12-12T09:00Z | 2026-12-12T09:01Z | 2026-12-12T09:02Z
+PASS  sync.anhaengen_fremde_kennzahl_bleibt — 09:01=4711
+PASS  sync.anhaengen_alte_spalte_unveraendert — alle Werte der ersten Spalte unveraendert
+PASS  sync.anhaengen_fremde_spalte_unveraendert — alle Werte des fremden Laufs unveraendert
+PASS  sync.anhaengen_keine_zeile_verloren — keine
+PASS  sync.anhaengen_neue_spalte_gefuellt — pkg_version=0.0.17
+PASS  sync.auffrischen_exit — Exit 0
+PASS  sync.auffrischen_keine_neue_spalte — 3 Spalten
+PASS  sync.auffrischen_wert_korrigiert — pkg_version=0.0.17 (Soll 0.0.17)
+PASS  sync.auffrischen_kopfzeile — genau eine Kopfzeile
+PASS  sync.unveraendert_bytes — Datei unangetastet
+PASS  sync.unveraendert_meldung — metrics: unveraendert (2026-12-12T09:02Z)
+PASS  sync.kaputt_bytes_gleich — Datei byte-gleich geblieben
+PASS  sync.kaputt_meldung — metrics: ..\..\..\..\..\..\..\Windows\TEMP\metrics-sync-Osfh54\factory-metrics.csv bleibt unveraendert (Zeile pkg_version hat 3 Zellen, Kopf 1). Commit laeuft weiter.
+Metrics-Sync-Pruefungen gruen
+
+### uiBundleFresh 990ms exit=0
+PASS  uiBundle.build_ok — 724358 Bytes
+PASS  uiBundle.byte_equal — 724358 eingecheckt / 724358 gebaut
+UI-Build-Frische gruen
+
+### browserPin 4128ms exit=0
+PASS  browserPin.pin_file — factory\test\browser-pin.json · playwright 1.64.1 · chromium 1248 (156.0.8078.4)
+PASS  browserPin.playwright — installiert 1.64.1 · gepinnt 1.64.1
+PASS  browserPin.revision — installiert 1248 · gepinnt 1248
+PASS  browserPin.binary — C:\Users\vanno\AppData\Local\ms-playwright\chromium-1248\chrome-win64\chrome.exe
+PASS  browserPin.browser_version — gestartet 156.0.8078.4 · gepinnt 156.0.8078.4
+Browser-Pin gruen
+
+### autonomy 7534ms exit=0
+PASS  autonomy.levels_three — 1:manuell 2:lernen 3:fusion
+PASS  autonomy.levels_staged — 1=false/false 2=true/false 3=true/true
+PASS  autonomy.default_is_one — level=1 outjob=false
+PASS  autonomy.normalize_clamps — 0->1 4->1 2.5->1 '2'->2
+PASS  autonomy.config_file_has_one — config.json autonomy=1
+PASS  autonomy.env_level_two
+PASS  autonomy.env_level_three
+PASS  autonomy.env_invalid_falls_back
+PASS  autonomy.env_outjob_override_hard
+PASS  autonomy.prompt_level_one_blocks_fusion — Stufe 1 nennt die Grenze, der Zaun bleibt
+PASS  autonomy.prompt_level_three_allows_fusion — Stufe 3 erlaubt Fusion, der Zaun bleibt
+PASS  autonomy.fusion_needs_level_three — action=fused pool=1 secret=1
+PASS  autonomy.fence_applies_without_fusion — action=learned secret=0 name=Design-System & Hierarchie
+PASS  autonomy.release_stays_manual — mode=manual policy=manuell
+PASS  autonomy.no_second_backjob — kinds=work,skill_outjob,legacy_system,team_meeting
+PASS  autonomy.orchestrator_passes_level — Laufzeit setzt die Grenze; der Bibliotheks-Default bleibt der manuelle Aufruf
+
+OK    autonomy (16 Pruefungen, 0 Fehler)
+
+### gateBudgetScope 232ms exit=0
+PASS  budget.from_measured — 40000 ms
+PASS  budget.reserve_for_load — 40000 ms
+PASS  budget.floor_for_fast — 30000 ms
+PASS  budget.unmeasured_gets_default
+PASS  budget.caps_runaway — 300000 ms
+PASS  budget.note_names_source — 138000 ms (2x 69000 ms)
+PASS  budget.note_names_ceiling — 300000 ms (3x 209000 ms = 418000 ms, Deckel 300000 ms)
+PASS  budget.total_floor — 120000 ms
+PASS  budget.total_scales — 800000 ms
+PASS  budget.total_from_last_run — 600000 ms
+PASS  budget.state_roundtrip — 123000 ms
+PASS  scope.path_to_area
+PASS  scope.unknown_is_named
+PASS  scope.union_dedup
+PASS  scope.one_file_two_areas — orchestrator,domain
+PASS  scope.plan_areas — ui
+PASS  scope.plan_names_unknown — Makefile
+PASS  scope.graph_finds_dependent — factory/lib/ap/a.mjs
+PASS  scope.lock_is_exclusive — zweit=false
+PASS  load.self_is_not_foreign — 0
+PASS  load.dead_marker_cleaned
+PASS  load.timeout_is_load_only_with_foreign
+PASS  scope.every_fast_suite_mapped — 28 Fast-Suiten zugeordnet
+PASS  scope.every_suite_mapped_or_full_run — 129 Suiten zugeordnet, 2 als Vollauf markiert
+PASS  scope.no_ghost_suites — keine
+Budget, Scope und Last gruen
+
+### performance 144ms exit=0
+PASS  performance.tiers_are_fixed — full,spar,not,reduced-motion
+PASS  performance.hardware_is_read — cores=4, mem=8
+PASS  performance.reduced_motion_is_detected — reduced=true, hidden=true
+PASS  performance.reduced_motion_wins_the_tier — Systemeinstellung schlägt Hardware
+PASS  performance.weak_machine_gets_spar — 2 Kerne oder 2 GB → spar
+PASS  performance.strong_machine_gets_full — 8 Kerne / 16 GB → full
+PASS  performance.guard_starts_in_auto — mode=auto, tier=full
+PASS  performance.manual_mode_switches_and_notifies — changes=2, last=spar
+PASS  performance.guard_stops_without_throw — stop ist idempotent
+Performance-Pruefungen gruen
+(node:2856) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### contractPlan 727ms exit=0
+PASS  stageplan.ids_match_runtime — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.planstages_are_ids — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.every_stage_has_purpose
+PASS  stageplan.roles_match_prompt:plan — plan=["thinker","atomizer"] prompt=["thinker","atomizer"]
+PASS  stageplan.roles_match_prompt:plan-review — plan=["evil-twin","red-team","static-analyst"] prompt=["evil-twin","red-team","static-analyst"]
+PASS  stageplan.roles_match_prompt:implement — plan=["code-researcher","code-searcher","editor","crosscheck","test-agent"] prompt=["code-researcher","code-searcher","editor","crosscheck","test-agent"]
+PASS  stageplan.roles_match_prompt:adversarial-review — plan=["red-team","static-analyst","crosscheck"] prompt=["red-team","static-analyst","crosscheck"]
+PASS  stageplan.roles_match_prompt:harden — plan=["editor","test-agent","static-analyst"] prompt=["editor","test-agent","static-analyst"]
+PASS  stageplan.roles_match_prompt:final-gate — plan=["crosscheck","static-analyst"] prompt=["crosscheck","static-analyst"]
+PASS  stageplan.roles_match_prompt:push — plan=[] prompt=[]
+PASS  stageplan.work_shape_in_prompt
+PASS  roles.five — orchestrator, department-manager, team-lead, thinker, atomizer
+PASS  role.template:orchestrator
+PASS  role.template:department-manager
+PASS  role.template:team-lead
+PASS  role.template:thinker
+PASS  role.template:atomizer
+PASS  role.template_valid:orchestrator — null
+PASS  role.template_valid:department-manager — null
+PASS  role.template_valid:team-lead — null
+PASS  role.template_valid:thinker — null
+PASS  role.template_valid:atomizer — null
+PASS  role.template_missing_acceptance_rejected — Rollen-Template fuer thinker ohne acceptance
+PASS  role.template_empty_scope_rejected — Rollen-Template fuer thinker ohne scope
+PASS  role.template_unknown_is_null
+PASS  role.scope_still_required — scope fehlt
+PASS  project_contracts.discovered_v1 — factory/test/fixtures/contracts/project-a/contracts/project.contract.json v1
+PASS  project_contracts.discovered_v2 — factory/test/fixtures/contracts/project-b/contracts/project.contract.json v2
+PASS  project_contracts.runtime_accepts_v2 — null
+PASS  project_contracts.runtime_rejects_version_drift — Contract-Version 1, erwartet 2
+PASS  project_contracts.versions_are_distinct — A=1 B=2
+PASS  project_contracts.unknown_version_rejected — Contract factory/test/fixtures/contracts/project-unknown-version/contracts/project.contract.json: Schema-Version 99 ist unbekannt (unterstuetzt: 1, 2)
+PASS  project_contracts.failure_context_names_project_source — factory/test/fixtures/contracts/project-unknown-version/contracts/project.contract.json v99 contract_schema_version_unknown
+PASS  project_contracts.invalid_catalog_rejected — Contract factory/test/fixtures/contracts/project-invalid/contracts/project.contract.json: $.allowedStatus: erwartet array, erhalten string (Schema ./schemas/project.v1.schema.json)
+PASS  project_contracts.missing_schema_rejected — Contract factory/test/fixtures/contracts/project-missing-schema/contracts/project.contract.json: Schema fehlt: ./schemas/fehlt.schema.json
+PASS  project_contracts.factory_is_fallback — factory/contracts/output.json v1
+
+Contract-Plan-Pruefungen: 36/36 gruen
+
+### projection 97ms exit=0
+PASS  projection.empty_snapshot_is_shaped — jobs=0, threads=0
+PASS  projection.job_defaults_and_task_fallback — state=queued, task=Zieltext
+PASS  projection.mission_revision_defaults — stage=2, revision=1
+PASS  projection.key_numbers_are_numbers — rpm=7
+PASS  projection.threads_count_comments_and_pings — comments=1
+PASS  projection.added_job_becomes_a_hint — added=j1
+PASS  projection.hints_are_ui_only — kind=projection-hint
+PASS  projection.finished_job_is_reported_once — finished=j1
+PASS  projection.state_change_is_a_hint — changed=j1
+PASS  projection.no_change_no_hints — hints=0
+Projektions-Pruefungen gruen
+
+### catchHygiene 301ms exit=0
+PASS  catch.scan — 547 Dateien, 228 leere Catches
+PASS  catch.coverage — Scan deckt 4 Laufzeitordner
+PASS  catch.explained — alle 228 Fundstellen begruendet
+catch-hygiene: 3 Pruefungen, 0 Fehler, 228 Fundstellen
+
+### run-all-self 512ms exit=0
+PASS  run_all.e2e_red_rotation_runs — Exit 1, beide Marker vorhanden
+PASS  run_all.failure_exit — Gesamt-Exit ist nicht null
+      Schichten: Kindprozesse + Abbruchsemantik + Standard-Runner
+
+### catchLogs 4228ms exit=0
+PASS  catch.store_subscriber_logged — store.notify: Abonnent warf abonnent kaputt
+PASS  catch.events_frame_logged — events-client: unlesbares Event verworfen {kaputt Expected property name or '}' in JSON at position 1 (line 1 column 2)
+PASS  catch.pool_outcome_logged — {"jobId":"job-catch-log","role":"editor","fehler":"ledger kaputt","id":1,"t":"2026-12-13T02:58:15.788Z","type":"job.outcome_error"}
+Catch-Logs: 0 Fehler
+(node:5792) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### locLimit 246ms exit=0
+PASS  loc.scan — 312 Dateien, Grenze 400
+PASS  loc.unlisted — keine unbekannte Datei ueber 400
+PASS  loc.no_growth — 18 gelistete Datei(en) nicht gewachsen
+PASS  loc.baseline_ratchet — 18 gelistete Datei(en) auf dem gemessenen Stand
+PASS  loc.baseline_paths — alle 18 Baseline-Pfade existieren
+PASS  loc.baseline_needed — kein Eintrag unter 400
+PASS  loc.ratchet_selftest — vier Faelle im Speicher: gleich, +1, -1, ohne Eintrag
+loc-limit: 6 Pruefungen, 0 Fehler, 312 Dateien, Grenze 400, 18 in der Baseline
+
+### graph 230ms exit=0
+PASS  scene.empty_world_is_not_a_crash — nodes=0, pairs=0
+PASS  scene.six_figures_max — nodes=6, pos=6
+PASS  scene.running_role_gets_a_node — node=role-editor, current=j1
+PASS  scene.focus_point_is_normalized — focus=0.283/0.768
+PASS  scene.board_builds_one_pair — pairs=editor|thinker
+PASS  scene.open_ping_wins — ping=open
+PASS  scene.main_is_not_a_figure — pairs=0, mainPosts=1
+PASS  scene.delegation_links_parent_and_child — delegations=1
+PASS  scene.delegation_task_is_short — task=Prüfe die Kante
+PASS  scene.ratio_uses_learned_limits — rpm=20/40 ratio=0.5
+PASS  scene.cooldown_marks_the_load — stroke=var(--bad)
+PASS  scene.mission_is_passed_through — mission=m1
+PASS  scene.signature_reacts_to_mission — gleiche Eingabe, gleiche Signatur; neue Mission, neue Signatur
+Bühnen-Pruefungen gruen
+(node:9804) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### stageDialog 240ms exit=0
+PASS  dialog.duration_floor_empty — 4000 ms
+PASS  dialog.duration_floor_short — 4000 ms
+PASS  dialog.duration_formula — 4040 ms bei 34 Zeichen
+PASS  dialog.duration_mid — 8000 ms bei 100 Zeichen
+PASS  dialog.duration_ceiling — 12000 ms
+PASS  dialog.duration_monotone — laengere Zeile ist nie kuerzer
+PASS  dialog.color_stable_same_identity — hsl(153 68% 62%)
+PASS  dialog.color_independent_of_order — hsl(336 68% 62%)
+PASS  dialog.color_differs_between_identities — hsl(153 68% 62%) != hsl(336 68% 62%)
+PASS  dialog.color_has_paper_and_ink — hsl(153 40% 93%) / hsl(153 45% 14%)
+PASS  dialog.identity_key_from_key — stub/model-a
+PASS  dialog.colors_without_random — kein Math.random() in l4-selectors.js
+PASS  dialog.board_builds_turns — 3 Turns
+PASS  dialog.board_text_is_real — Der Schnitt ist gesetzt. / Dann pruefe ich die Kante. / Nimm den zweiten Beleg dazu.
+PASS  dialog.alternates_speakers — editor > crosscheck > editor
+PASS  dialog.answer_names_next_speaker — crosscheck, editor, crosscheck
+PASS  dialog.turn_carries_duration — 4000, 4000, 4000
+PASS  dialog.single_sentence_stays_single — Ein Satz allein.
+PASS  dialog.single_sentence_uses_thread_recipient — crosscheck
+PASS  dialog.window_splits_distant_sentences — ,
+PASS  dialog.queue_is_capped — 6 <= 6
+PASS  dialog.queue_keeps_newest — Satz 39.
+PASS  dialog.stale_turns_dropped — TTL 180000 ms
+PASS  dialog.guild_name_is_speaker — Lhytaria
+PASS  dialog.cast_name_stays_visible — Lhytaria
+PASS  dialog.color_comes_from_guild_identity — stub/model-a
+PASS  dialog.guild_meta_carried — 7 / model-a
+PASS  dialog.event_text_used — Antwort aus dem Ereignis.
+PASS  dialog.id_independent_of_source — line:vam6lh == line:vam6lh
+PASS  dialog.idle_sentence_preserved — Ein ruhiger Satz.
+PASS  dialog.no_source_no_turn — leere Quellen erfinden keinen Satz
+Buehnen-Dialog gruen
+(node:11864) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### orchestratorModule 1341ms exit=0
+PASS  orchestrator.facade_exports — 34 Namen
+PASS  orchestrator.imports_resolve — 262 Knoten
+PASS  orchestrator.no_cycles — 0 statische Zyklen (262 Knoten inkl. Fremdmodule)
+PASS  orchestrator.file_limit — 40 Dateien ≤ 300 (Fassade ≤ 120)
+PASS  orchestrator.function_limit — keine Funktion > 60 Zeilen
+PASS  orchestrator.no_export_star — nur explizite Exporte
+PASS  orchestrator.facade_thin — 40 Zeilen
+PASS  orchestratorModule (guards green)
+
+### daemonIdentity 369ms exit=0
+PASS  identity.port_free — 56349 frei
+PASS  identity.port_taken — Port 127.0.0.1:56350 ist belegt (EADDRINUSE)
+PASS  identity.health_read — pid=12988 port=56350 db=identity.db
+PASS  identity.own_daemon — pid=12988 port=56350 db=identity.db
+PASS  identity.foreign_named — Port 56350 gehoert einem fremden Daemon (pid=12988 port=56350 db=identity.db), der eigene Kindprozess hat PID 12989
+PASS  identity.silent_daemon — eigener Daemon (PID 12988) antwortet nicht auf http://127.0.0.1:56350/api/health
+Daemon-Identitaet: eigener Prozess erkannt, fremder benannt
+
+### runSummary 97ms exit=0
+PASS  status.clean_complete
+PASS  status.clean_line
+PASS  status.fail_not_adoptable
+PASS  status.skip_incomplete
+PASS  status.skip_named — SUMMARY  skips=release(gh fehlt) | responsive(Chromium startet nicht: Systembibliotheken fehlen)
+PASS  status.skip_line_run
+PASS  status.skip_not_green
+PASS  status.notrun_incomplete
+PASS  status.clamps_noise
+PASS  parse.roundtrip — {"pass":2264,"fail":0,"skip":4,"notRun":0,"complete":false,"skips":[{"key":"release","reason":"gh fehlt"},{"key":"responsive","reason":"Chromium startet nicht: Systembibliotheken fehlen"}]}
+PASS  parse.skips
+PASS  parse.legacy_without_status
+PASS  parse.clean
+run-summary: 13 Pruefungen, 0 Fehler
+
+### rpmClock 104ms exit=0
+PASS  clock.window_production_guard — 60000
+PASS  clock.window_test_override
+PASS  clock.window_invalid
+PASS  clock.window_floor
+PASS  clock.prune_inside
+PASS  clock.prune_boundary — kurz vor der Grenze bleibt alles
+PASS  clock.prune_expired
+PASS  clock.prune_empty
+PASS  clock.free_when_empty
+PASS  clock.free_inflight
+PASS  clock.free_after_window — frei bei 1010000
+PASS  clock.free_cap_two — cap 2: der zweite Ueberlauf gibt den Slot frei
+PASS  clock.wait_min
+PASS  clock.wait_max
+PASS  clock.wait_rest
+PASS  clock.plan_free — {"freeAt":1000000,"retryAfterMs":250,"waitMs":250,"capMs":60000,"giveUp":false}
+PASS  clock.plan_rest_of_window — {"freeAt":1008000,"retryAfterMs":7000,"waitMs":7000,"capMs":60000,"giveUp":false}
+PASS  clock.plan_cap_binds — {"freeAt":1008000,"retryAfterMs":7000,"waitMs":250,"capMs":250,"giveUp":true}
+PASS  clock.steps_monotone — 8000 → 7000 → 4000 → 250 → 250
+PASS  clock.steps_free_at_end
+PASS  clock.deterministic — 0 Abweichungen in 20 Laeufen
+rpm-clock: 21 Pruefungen, 0 Fehler
+
+### catalogDrift 143ms exit=0
+PASS  drift.repo_clean — 40 Rollen, 18 Charaktere, 18 Sitze
+PASS  drift.roles_covered — 40 Dateien = 36 erreichbar + 4 extern
+PASS  drift.cast_reachable — 18 Charaktere
+PASS  drift.seats_reachable — 18 Sitze
+PASS  drift.review_single_source — output.json nennt 0 Rollen; Quelle: lib/role-truth.mjs (9)
+PASS  drift.review_roles_have_files — 9 Pruefrollen
+PASS  drift.cast_table_roles — 48 Cast-Zeilen
+PASS  drift.injected_unreachable — factory/roles: art-director — weder im HIERARCHY-Baum noch in EXTERNAL_ROLES
+PASS  drift.injected_phantom — domain/hierarchy.mjs: ghost — keine Rollendatei unter factory/roles
+PASS  drift.injected_seat — guild/cast.mjs: ghost — Sitz ohne Rollendatei
+PASS  drift.injected_review_copy — contracts/output.json: reviewIndependence.roles — zweite Liste (reviewer); die Quelle ist lib/role-truth.mjs
+Katalog-Drift: Rollen, Baum, Vertrag, Sitze und Klassen nennen dieselbe Menge
+
+### contractFields 120ms exit=0
+PASS  plan.purpose_required — plan.steps[0].purpose fehlt (Zweck des Schritts erwartet, Feld: purpose)
+PASS  plan.purpose_not_blank — plan.steps[0].purpose fehlt (Zweck des Schritts erwartet, Feld: purpose)
+PASS  plan.purpose_ok — gueltig
+PASS  plan.catalog_fields_enforced — 6 Felder aus dem Katalog: id, title, purpose, depends_on, expected_result, acceptance
+PASS  plan.new_catalog_field_enforced — plan.steps[0].rollback fehlt (Feld: rollback)
+PASS  plan.catalog_cache_invalidates — 7 -> 8 Felder
+PASS  plan.stage_prefix_known — plan.steps[0].id "deploy:api": Stufe "deploy" ist unbekannt (erwartet: plan, plan-review, implement, adversarial-review, harden, final-gate, push)
+PASS  findings.valid_contract — gueltig
+PASS  findings.problem_required — findings[0].problem fehlt
+PASS  findings.required_from_catalog — findingRequired=["problem"]
+PASS  required.new_field_enforced — ticket fehlt
+PASS  catalog.plan_stages_match_stage_plan — planStages=plan, plan-review, implement, adversarial-review, harden, final-gate, push · stagePlan=plan, plan-review, implement, adversarial-review, harden, final-gate, push
+Vertrag und Pruefer nennen dieselben Pflichtfelder
+
+### smartRouterMetrics 154ms exit=0
+PASS  smartRouter.loss_level_from_table — 9 Werte gegen 0.2/0.4/0.6
+PASS  smartRouter.loss_label_named — 0.1:ok · 0.2:warn · 0.4:eskaliert · 0.6:fehlgeschlagen
+PASS  smartRouter.loss_unknown_neutral — n/a/unknown/var(--dim)
+PASS  smartRouter.loss_colors_distinct — var(--mint) var(--warn) var(--bad)
+PASS  smartRouter.loss_drives_gate — var(--bad) · Verlust 60.0% · fehlgeschlagen · 1 Hallen
+PASS  smartRouter.loss_thresholds_not_copied — Schwellen aus weighting.mjs gelesen
+Router-Kontextverlust gruen
+(node:12508) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### promptPlan 165ms exit=0
+PASS  prompt.baseline_scope — 40 Rollen, Sollwert 40
+PASS  prompt.unbudgeted_identical — 40 Rollen verglichen
+PASS  prompt.baseline_sha256 — 40 Rollen byte-gleich zum Sollwert
+PASS  prompt.no_crlf_in_prompt — 40 Rollen ohne CR
+PASS  prompt.normalize_eol — CRLF und einzelnes CR werden zu LF, LF bleibt LF
+PASS  prompt.budget_p3_dropped_first — verworfen: context
+PASS  prompt.budget_p0_kept
+PASS  prompt.budget_counts — 300/400 Tokens
+PASS  prompt.budget_unset_is_unlimited — Budget 0 prueft nichts weg
+PASS  prompt.budget_forced_contract_counted — used=100 forced=100 budget=120
+PASS  prompt.skills_drop_first — Budget 1200 Tokens
+PASS  prompt.budget_keeps_role_and_contract — 2064 B ohne Skills
+PASS  prompt.coverage_claim — connected (Code sagt connected: plan=true, digest=true, P3=false)
+
+PASS  prompt-plan (13 Pruefungen, 0 Fehler)
+
+### portraits 142ms exit=0
+PASS  portraits.pool_size — 30 Plaetze
+PASS  portraits.pool_unique
+PASS  portraits.role_count — 39 Rollen
+PASS  portraits.role_covered — jede Rolle zeigt in den Pool
+PASS  portraits.core_present
+PASS  portraits.cast_nine — neun Teamplaetze
+PASS  portraits.files_present — 30 PNG
+PASS  portraits.files_not_empty
+PASS  portraits.src_is_flat
+PASS  portraits.portraitsrc_role
+PASS  portraits.board_twelve_unique — 12/12 eigene Gesichter
+PASS  portraits.board_same_role_differs
+PASS  portraits.core_owns_face — 5 Kerngesichter
+PASS  portraits.alias_same_identity — 5 Aliasse
+PASS  portraits.perspective_manifest — Manifest nennt dieselbe Perspektive
+PASS  portraits.report_uses_source — Bericht liest die Quelle
+PASS  portraits.avatar_name_sources — Identitaet, Cast, Manifest und Avatar nennen Shinon
+PASS  portraits.avatar_one_figure
+PASS  portraits.avatar_state_mapping
+PASS  portraits.avatar_assets_present
+PASS  portraits.avatar_asset_only — kein Fetch, img-Fallback
+PASS  portraits.guild_thirty_unique — 30/30
+PASS  portraits.seat_lowest_gets_role_face — niedrigster Sitz je Rolle traegt das Rollengesicht
+PASS  portraits.seat_faces_unique — kein Sitz teilt ein Gesicht
+PASS  portraits.seat_from_slot_lowest_gets_role_face — slot zaehlt als Sitz, nicht die ID
+PASS  portraits.seat_from_slot_faces_unique — kein Sitz teilt ein Gesicht
+PASS  portraits.team_growth_passes_seat
+PASS  portraits.deterministic
+PASS  portraits.overflow_degrades — mehr Agenten als Plaetze: Pool voll genutzt
+PASS  portraits.names_seed — Shinon/Lhytaria
+PASS  portraits.marks_cover
+PASS  portraits.marks_archetype — 30 Gattungen
+PASS  portraits.marks_three — genau drei Merkmale je Gesicht
+PASS  portraits.marks_archetype_unique
+PASS  portraits.marks_unique
+PASS  portraits.marks_pairwise — kein Paar teilt mehr als ein Merkmal
+
+Portrait-Pruefungen gruen · 36 PASS, 0 FAIL
+
+### loopDecide 108ms exit=0
+PASS  loopDecide.actions_closed — ignore,wait,resume,block_rounds,reject_complete,finish
+PASS  loopDecide.context_normalized — 2/0/0
+PASS  loopDecide.context_rejects_unknown_kind — LoopContext: unbekannte Art "quatsch"
+PASS  loopDecide.wake_unknown_parent
+PASS  loopDecide.wake_not_waiting
+PASS  loopDecide.wake_active_children
+PASS  loopDecide.wake_resume
+PASS  loopDecide.manager_non_manager
+PASS  loopDecide.manager_waits
+PASS  loopDecide.manager_round_limit
+PASS  loopDecide.manager_zero_limit
+PASS  loopDecide.manager_rejects_complete_over_failure
+PASS  loopDecide.manager_complete_without_failure
+PASS  loopDecide.manager_contract_error_skips_reject
+PASS  loopDecide.manager_blocked_status_finishes
+PASS  loopDecide.decision_is_pure — reject_complete/reject_complete
+PASS  loopDecide.module_has_no_imports — loop.mjs ist reine Funktion
+PASS  loopDecide.wired_in_loop — turn/finish.mjs und manager/wake.mjs entscheiden ueber decideStep
+
+OK    loopDecide (18 Pruefungen, 0 Fehler)
+
+### weights 1398ms exit=0
+PASS  weights.scales_present — vector,pool,note,promptTier,typography
+PASS  weights.scales_unique — vector,pool,note,promptTier,typography
+PASS  weights.scales_ranges
+PASS  weights.clamp01_one_definition — eine Funktion
+PASS  weights.clamp01_edges — 1/0/0
+PASS  weights.clamp01_no_local_copy — keine Kopie
+PASS  weights.preference_neutral — 0
+PASS  weights.preference_max — 0.27
+PASS  weights.preference_negative — -0.015
+PASS  weights.preference_clamped — 0.27
+PASS  weights.label_neutral — 1 · neutral
+PASS  weights.label_positive — 5 · +0.12
+PASS  weights.label_negative — 0.5 · −0.01
+PASS  weights.label_off — aus
+PASS  weights.note_weight_dominates
+PASS  weights.note_recency — 0.75 > 0.6077
+PASS  weights.note_evidence
+PASS  weights.note_bounded
+PASS  weights.tiers_sum — 0.35+0.35+0.3
+PASS  weights.plan_includes — {"P0":10,"P1":10,"P2":20}
+PASS  weights.plan_order — p0,p1,p3,p2
+PASS  weights.plan_unknown_tier_capped — [{"id":"alt","tier":"P2","tokens":20,"priority":0,"index":0,"reason":"budget"}]
+PASS  weights.no_p3_tier — P0,P1,P2
+PASS  weights.plan_used_bound — 40/200
+PASS  weights.tokens_estimate — 101
+PASS  weights.escalation_ok
+PASS  weights.escalation_warn
+PASS  weights.escalation_escalate
+PASS  weights.escalation_fail
+PASS  weights.escalation_unknown
+PASS  weights.escalation_note_drop — 0:ok 4:escalate 12:fail
+PASS  weights.note_drop_has_reader — report-weights zaehlt droppedHigh und meldet ohne Messung unknown
+PASS  weights.coverage_ids — 10 Punkte
+PASS  weights.regret_zero
+PASS  weights.regret_half — 0.5
+PASS  weights.reject_rate
+PASS  weights.context_loss — 0.3333
+PASS  weights.context_loss_no_events
+PASS  weights.context_loss_event_shape — 0.5
+PASS  weights.escalation_consumers — contractRejectRate:report-weights + job-ledger (contractValidity) routeRegret:report-weights contextLossRate:report-weights (session.digest) noteDropHigh:report-weights errorPressure:null contractRetries:null promptBudgetUse:report-weights
+PASS  weights.coverage_pool_history — Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie
+PASS  weights.no_false_llm_claim
+PASS  weights.tokens_per_job
+PASS  weights.impact_insufficient
+PASS  weights.impact_delta — {"successRate":0.5,"tokensPct":0}
+PASS  weights.impact_tokens — 0
+Gewichts-Pruefungen gruen
+
+### ereignisSprache 255ms exit=0
+PASS  ereignis.producer_scan — 207 Ereignistypen aus 290 Dateien
+PASS  ereignis.no_gap — alle Typen erklaert
+PASS  ereignis.language_blank — 207 Zeilen ohne Verstoss
+PASS  ereignis.language_filled — 207 Zeilen ohne Verstoss
+PASS  ereignis.real_lines — 8 echte Zeilen wortgleich
+PASS  ereignis.real_language — 8 echte Zeilen in Sprachform
+PASS  ereignis.three_questions — Ein offener Fall wartet auf dich. / Jenova führt ihn, entscheiden musst du. / Entscheide den Fall, sonst bleibt der Auftrag stehen.
+PASS  ereignis.action_for_owner — Sora hat den Auftrag abgebrochen, weil der Auftrag zu groß für das Modell war. Teile den Auftrag kleiner, dann passt er wieder.
+PASS  ereignis.no_identifiers — Sora hat den Auftrag abgeschlossen und das Ergebnis abgegeben.
+PASS  ereignis.cast_names — 13 Rollen gleich zur Besetzung
+PASS  ereignis.alias_names — Shinon / Shinon / Harvest
+PASS  ereignis.unknown_is_honest — Ein Vorgang ohne Beschreibung ist eingetroffen; die Aufzeichnung nennt weder Auslöser noch Folge.
+PASS  ereignis.single_source — domain.mjs re-exportiert, keine zweite Fassung
+PASS  ereignis.ui_reads_shared — TracePanel liest den gemeinsamen Satz
+PASS  ereignis.pulse_carries_language — Impuls · Sora hat den Auftrag abgebrochen, weil kein Modell verfügbar war. Ohne fertigen Auftrag fehlt dieser Schritt im Ergebnis. Ordne der Rolle ein Modell zu, dann kann der Auftrag neu starten.
+Ereignis-Sprache gruen: 207 Typen, 8 echte Zeilen
+
+### domain 149ms exit=0
+PASS  domain.clamp
+PASS  domain.job_state
+PASS  domain.event_kind
+PASS  domain.session_turn
+PASS  domain.wants_orchestrator
+PASS  domain.swarm_policy — {"collectors":2,"thinkers":0,"editors":1,"reviewers":2}
+PASS  domain.swarm_tasks — ["code-researcher","code-researcher","editor","crosscheck","crosscheck"]
+PASS  domain.swarm_caps
+PASS  domain.extract_fenced
+PASS  domain.normalize_roles
+PASS  domain.validate
+PASS  domain.validate_rejects
+PASS  domain.normalize_contract
+PASS  domain.exit
+Domaenen-Pruefungen gruen
+
+### weightsDecay 117ms exit=0
+PASS  decay.entry_present — decided
+PASS  decay.state_decided — decided
+PASS  decay.decision_pointer — docs/entscheidungen/decay-r7.md
+PASS  decay.file_exists — docs/entscheidungen/decay-r7.md
+PASS  decay.gap_states_read_time — Notizgewicht bleibt stabil; Rezenz/Evidenz nur im Lese-Rang (noteScore), kein Schreib-Decay
+PASS  decay.doc_date
+PASS  decay.doc_decision_section
+PASS  decay.doc_no_persistent_decay
+PASS  decay.doc_review_condition
+PASS  decay.doc_measurement_not_feeling
+PASS  decay.decided_have_files — docs/entscheidungen/decay-r7.md
+PASS  decay.states_known — connected,connected,partial,decided,missing,connected,connected,partial,connected,missing
+PASS  decay.read_time_rank_exists — 0.9 > 0.825
+PASS  decay.half_life_documented — 604800000
+PASS  decay.report_prints_decision
+PASS  decay.report_keeps_state — Zustand bleibt sichtbar
+Decay-Entscheidung gruen
+
+### pathsGuard 978ms exit=0
+PASS  paths.protected_present — 7
+PASS  paths.write_present — 29
+PASS  paths.protected_all_block
+PASS  paths.write_all_block
+PASS  paths.normal_open
+PASS  paths.read_vs_write
+PASS  paths.ui_read_only
+PASS  paths.tool_defs_write_only
+PASS  paths.copy_covers_protected
+PASS  paths.env_variants
+PASS  paths.deny_contract_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/contracts/output.json
+PASS  paths.deny_hooks_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/hooks/freebuff-hooks.mjs
+PASS  paths.deny_tool_defs_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/tools/defs.mjs
+PASS  paths.deny_mission_gate_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/mission/gate.mjs
+PASS  paths.deny_weighting_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/weighting.mjs
+PASS  paths.deny_mission_root_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/mission.mjs
+PASS  paths.allow_normal_target — erlaubt
+PASS  paths.deny_env_with_reason — Pfad ist gesperrt: .env
+PASS  paths.deny_outside — Pfad ausserhalb des Fabrik-Arbeitsbaums: ../ausserhalb.txt (ausserhalb)
+PASS  paths.allow_editor_workspace — erlaubt
+PASS  paths.allow_read_runtime — erlaubt
+Pfad-Guard gruen
+SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
+SUMMARY  domain=14 release=skip releaseApi=skip e2e=skip models=skip weights=46 fallback=skip keyless=skip cooldown=skip ledger=skip advance=skip gate=skip exhausted=skip orphan=skip cancel=skip provenance=skip releaseLock=skip auth=skip metrics=skip rpm=skip wave=skip markers=skip jobInput=skip releaseApprove=skip patches=skip graph=13 events=skip patchesApi=skip rotation=skip
+SUMMARY  sessionApi=skip idle=skip mission=skip loopChar=skip delegation=skip jobContract=skip outbox=skip transitions=skip plan=skip inbox=skip context=skip recovery=skip scheduler=skip pumpGuard=skip battlePath=skip schema=skip controlE2e=skip uiScheduler=skip progression=skip
+SUMMARY  deep=skip (103 Teile nur mit `npm run test:deep`) · Standardlinie 28 Teile · Grenze je Suite 2x Messung (mind. 60s), gesamt 120s
+SUMMARY  separated=skip (progression, releaseLocal, mission, delegation) — eigener Block: `npm run test:separated`
+SUMMARY  time=19.7s mode=gate
+SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
+SUMMARY  PASS=441 FAIL=0 missing=0 required=441 not_run=0
+SUMMARY  status pass=441 fail=0 skip=0 not_run=0 run=complete
+GATE    pass
+RC=0 WALL_MS=29719
