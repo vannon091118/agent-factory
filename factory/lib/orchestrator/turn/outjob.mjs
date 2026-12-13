@@ -47,6 +47,7 @@ async function callOutjobModel(turn, outjobMessages) {
       limitRpm: Number(config.rpmLimit || 40), role: job.role, jobId: job.id, agentId: agent.id,
       sessionId: job.sessionId || null, workspaceRoot: job.workspaceRoot || ROOT,
       workspaceName: job.workspace || null, workspaceReadOnly: true,
+      factoryWorktree: job.factoryWorktree || null,
     })
     releaseTurnRoute(turn)
     return response

@@ -39,7 +39,9 @@ const { preToolUse } = await import('../lib/hooks.mjs')
 const { execTool } = await import('../lib/tools.mjs')
 const { enqueue } = await import('../lib/orchestrator.mjs')
 // Pfad- und Rollengrenzen, nicht die Freigabe: der Kontext ist freigegeben.
-const ctx = (role, workspaceRoot = work) => ({ role, jobId: 'job-test', workspaceRoot, approvals: ['edit'] })
+// `factoryWorktree` ist die Grenze des Schreib-Guards: nur in einem
+// Fabrik-Arbeitsbaum wird geschrieben. Hier ist das der Test-Workspace.
+const ctx = (role, workspaceRoot = work) => ({ role, jobId: 'job-test', workspaceRoot, factoryWorktree: workspaceRoot, approvals: ['edit'] })
 
 try {
   await mkdir(path.join(work, 'src'), { recursive: true })

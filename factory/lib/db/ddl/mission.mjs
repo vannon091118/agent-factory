@@ -28,9 +28,26 @@ export const MISSION_SQL = `
     -- Release-Versuche ueberleben den Prozess. Ein Neustart darf denselben
     -- fehlschlagenden Snapshot nicht wieder bei null beginnen lassen.
     release_attempts INTEGER NOT NULL DEFAULT 0,
+    -- Gebundenes Fabrik-Repository. Nur ein Klon, den die Fabrik selbst
+    -- angelegt hat, darf Arbeitsbaum eines Auftrags sein.
+    repo_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  -- Rechtfertigungsprotokoll des Schreib-Guards: jeder abgelehnte Schreibversuch
+  -- mit Akteur, Werkzeug, Ziel und Grund. Append-only, damit niemand die Spur
+  -- eines Versuchs nachtraeglich aufraeumt.
+  CREATE TABLE IF NOT EXISTS write_denials (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    job_id TEXT,
+    role TEXT,
+    tool TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL DEFAULT '',
+    code TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS write_denials_at ON write_denials(at);
   -- Rechte je Werkzeug und Pfadbereich. Eine Freigabe wird hier zur
   -- Erlaubnis, eine Ablehnung zur Sperre; beides ist widerrufbar. Die Zeilen
   -- sind die Wahrheit, missions.rights ist der daraus gerenderte Prompt.

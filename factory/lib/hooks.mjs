@@ -5,6 +5,7 @@
 // IDE-Adapter schreibt zusaetzlich nach factory/state/hooks.jsonl.
 import path from 'node:path'
 import { isProtectedPath, isWriteProtectedPath, normalizeRelative } from './paths.mjs'
+import { factoryWorktreeGuard } from './write-guard.mjs'
 import { MANAGER_ROLES, RELEASE_SCOPES, WRITE_ROLES } from './domain/hierarchy.mjs'
 import { RIGHT_PRIORITY, PATH_SCOPED_RIGHTS, decisiveRight, parseRightPaths, pathInAreas, rightClassOf } from './mission/tool-rights.mjs'
 import { parsePreflight } from './mission/preflight.mjs'
@@ -36,15 +37,12 @@ export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TO
 // geschuetzten Pfade selbst. Nur Werkzeuge mit einem konkreten Ziel brauchen
 // die Pfadgrenze.
 const PATH_TOOLS = new Set(['read_file', 'list_dir', 'write_file', 'replace_in_file'])
-
 // Der optionale IDE-Adapter meldet sich als Rolle `host` UND mit
 // hostAdapter: true. Eine Daemon-Rolle namens `host` kann damit nicht
 // schreiben; die Schreibmenge selbst kommt aus domain/hierarchy.mjs.
-
 function allow() {
   return { allow: true }
 }
-
 function deny(reason) {
   return { allow: false, reason }
 }
@@ -226,6 +224,8 @@ const PRE_GUARDS = [
       return allow()
     },
   },
+  // Fail-closed: ohne Fabrik-Arbeitsbaum gibt es kein Schreiben.
+  factoryWorktreeGuard({ allow, deny, toolPath, isWriteTool: (tool) => WRITE_TOOLS.has(tool) }),
   {
     name: 'pfad-grenze',
     check({ tool, args = {}, context = {} }) {

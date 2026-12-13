@@ -17,7 +17,7 @@ const ok = (name, condition, detail = '') => {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const ctx = { role: 'editor', approvals: ['edit'], workspaceRoot: root }
+const ctx = { role: 'editor', approvals: ['edit'], workspaceRoot: root, factoryWorktree: root }
 
 ok('paths.protected_present', PROTECTED_PATHS.length > 0, String(PROTECTED_PATHS.length))
 ok('paths.write_present', WRITE_PROTECTED_PATHS.length > 0, String(WRITE_PROTECTED_PATHS.length))

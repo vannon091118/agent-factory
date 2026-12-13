@@ -147,6 +147,9 @@ export const EXPECTED = {
   contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 21,
+  // 27: fremder Klon, Fabrik-Zweig, Push-Ziel, Basis je Phase, Loeschen mit
+  // Bestaetigung und der Schreib-Guard mit echtem Schreibversuch nach draussen.
+  fremdRepo: 27,
   // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
   // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
   orchestratorModule: 8,
@@ -548,6 +551,10 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
+  // Fremde Repos: Klon, Zweig, Push-Ziel, Basis und Schreib-Guard. Braucht git
+  // und ein Temp-Repo, aber kein Netz und kein Modell. Gate, weil hier die
+  // Grenze zwischen Fabrik-Arbeitsbaum und Hauptbaum belegt wird.
+  { key: 'fremdRepo', script: 'foreign-repo-order.mjs', expected: EXPECTED.fremdRepo, timeoutMs: 120000, estMs: 4000, gate: true },
   // Der Schnitt haelt sich selbst: kein Name verschwindet, kein Zyklus, keine
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.

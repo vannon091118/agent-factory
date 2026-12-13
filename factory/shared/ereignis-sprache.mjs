@@ -147,6 +147,15 @@ const RULES = [
     say: (d) => ({ was: `${actor(d.role)} hat den Auftrag übernommen und arbeitet daran.` }),
   },
   {
+    test: (t) => t === 'job.worktree',
+    say: (d) => ({
+      was: d.worktree
+        ? `${actor(d.role)} arbeitet im Fabrik-Arbeitsbaum ${d.worktree}.`
+        : `${actor(d.role)} hat keinen Fabrik-Arbeitsbaum; Schreiben bleibt gesperrt.`,
+      warum: 'Nur ein Klon der Fabrik ist ein erlaubtes Schreibziel.',
+    }),
+  },
+  {
     test: (t) => t === 'job.waiting',
     say: (d) => ({
       was: `${actor(d.role)} pausiert bis zur nächsten Runde.`,

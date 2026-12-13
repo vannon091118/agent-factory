@@ -235,7 +235,7 @@ ok('capabilities.denial_is_a_runtime_event', deniedEvents >= 1, `events=${denied
 
 let allowedReached = null
 try {
-  await execTool('write_file', {}, { role: 'editor', workspaceRoot: ROOT })
+  await execTool('write_file', {}, { role: 'editor', workspaceRoot: ROOT, factoryWorktree: ROOT })
 } catch (error) { allowedReached = error }
 ok('capabilities.inside_set_reaches_handler',
   allowedReached !== null && allowedReached.code !== 'capability_denied',

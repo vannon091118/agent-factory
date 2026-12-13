@@ -46,7 +46,7 @@ function job(id, { missionId = null, role = 'editor', approvals = ['edit'] } = {
   )
 }
 const toolCtx = (jobId, role, approvals = ['edit']) => ({
-  role, jobId, sessionId: session.id, workspaceRoot: work, approvals,
+  role, jobId, sessionId: session.id, workspaceRoot: work, factoryWorktree: work, approvals,
 })
 const call = (tool, args, context) => preToolUse({ tool, args, context })
 
