@@ -116,6 +116,8 @@ try {
   console.log(`QUALITY-RISK  B: Mittel ${meanB.value} | Erfolge ${successB.value} | CVaR ${cvarB.value}`)
 } finally {
   closeDb()
+  // Aufraeumen: der Temp-Ordner dieser Suite hat nach dem Lauf keinen Wert;
+  // ein Fehler beim Loeschen darf den Befund nicht verdecken.
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

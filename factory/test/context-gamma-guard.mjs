@@ -103,6 +103,8 @@ try {
   ok('gamma.schema_columns', Number(columns?.n) === 3, `spalten=${columns?.n}`)
 } finally {
   closeDb()
+  // Aufraeumen: der Temp-Ordner dieser Suite hat nach dem Lauf keinen Wert;
+  // ein Fehler beim Loeschen darf den Befund nicht verdecken.
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

@@ -68,6 +68,8 @@ try {
     `alarms=${oneAlarm.alarms}`)
 } finally {
   closeDb()
+  // Aufraeumen: der Temp-Ordner dieser Suite hat nach dem Lauf keinen Wert;
+  // ein Fehler beim Loeschen darf den Befund nicht verdecken.
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

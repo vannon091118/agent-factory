@@ -92,6 +92,8 @@ try {
   ok('cost.norm_unchanged', COST_NORM_TOKENS === 12000)
 } finally {
   closeDb()
+  // Aufraeumen: der Temp-Ordner dieser Suite hat nach dem Lauf keinen Wert;
+  // ein Fehler beim Loeschen darf den Befund nicht verdecken.
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 
