@@ -35,7 +35,8 @@ von Hand.
 
 Portiert aus `feat/fremde-repos-klon` (`9c3c878`) auf `main` (`a8bef3b`),
 Commit `b438675`. Kein Merge des alten Zweigs: dort waren 24 Dateien reine
-CRLF-Diffs ohne Inhalt. Der geschlossene PR #151 bleibt geschlossen.
+CRLF-Diffs ohne Inhalt. Der geschlossene PR #151 bleibt geschlossen; dieser
+Stand ist PR #166.
 
 - **Ein Klon in der Fabrik.** `lib/github/service.mjs` bleibt die Fassung von
   main (`isGitRepo`, `cloneTarget`, Staging-Ordner); `connectRepo` ruft
