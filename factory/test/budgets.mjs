@@ -30,8 +30,13 @@ export function measuredFallbackMs(estMsList = []) {
   return measured.length % 2 ? measured[middle] : Math.round((measured[middle - 1] + measured[middle]) / 2)
 }
 
+// Die Basis ist der groessere der beiden gemessenen Werte: die eigene Messung
+// der Suite und der Median des Bestands. Die eigene Messung allein waere fuer
+// einen 100-ms-Teil eine 200-ms-Grenze — der Prozessstart im Pool frisst das
+// unter Last, bevor eine Pruefung laeuft. Der Median ist die gemessene
+// Untergrenze des Bestands, keine Konstante.
 export function suiteBudget(estMs, fallbackMs = 0) {
-  const measured = Number(estMs) > 0 ? Number(estMs) : Number(fallbackMs) > 0 ? Number(fallbackMs) : 0
+  const measured = Math.max(Number(estMs) > 0 ? Number(estMs) : 0, Number(fallbackMs) > 0 ? Number(fallbackMs) : 0)
   if (measured <= 0) return 0
   return Math.round(measured * BUDGET_FACTOR)
 }

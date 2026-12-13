@@ -30,6 +30,7 @@ ok('budget.from_measured', suiteBudget(20000) === 40000, `${suiteBudget(20000)} 
 ok('budget.reserve_for_load', suiteBudget(20000) >= 40000, `${suiteBudget(20000)} ms`)
 // Keine feste Untergrenze: eine kurze Suite bekommt das Doppelte ihrer Messung.
 ok('budget.no_floor', suiteBudget(500) === 1000, `${suiteBudget(500)} ms`)
+ok('budget.median_is_the_floor', suiteBudget(100, 1500) === 3000, `${suiteBudget(100, 1500)} ms`)
 // Der Fall, den niemand plant: noch nie gemessen. Der Fallback ist der Median
 // der gemessenen Teile — ohne jede Messung bleibt die Grenze 0 statt erfunden.
 ok('budget.unmeasured_uses_fallback', suiteBudget(0, 4000) === 8000 && suiteBudget(undefined, 4000) === 8000, `${suiteBudget(0, 4000)} ms`)

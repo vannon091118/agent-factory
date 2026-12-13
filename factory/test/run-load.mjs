@@ -179,5 +179,6 @@ export function writeResumeState(file, state) {
 }
 
 export function clearResumeState(file) {
+  // Testaufbau: eine bereits geloescherte Resume-Datei ist kein Fehler
   try { fs.unlinkSync(file) } catch {}
 }
