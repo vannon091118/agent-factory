@@ -290,6 +290,74 @@ ok('run.runtime_git_answers',
   probeRun.lane === 'chat' && probeRun.runtime === true && probeRun.reply.includes('clean') && probeEnqueued === 0,
   `lane=${probeRun.lane}, runtime=${probeRun.runtime}, enqueued=${probeEnqueued}`)
 
+// --- 2b. Zugriffsfreigabe im Direktkanal ------------------------------------
+// Ein Pfad im Satz ist die Freigabe: die Runtime registriert den Ordner
+// lesend, bindet eine frische Session und startet einen Lese-Job — statt
+// den Zugriff abzuweisen. Ohne Pfad und ohne Bindung sagt sie den einen
+// Freigabe-Satz; mit Bindung bleibt der Chat die Antwort.
+const { createSession: createGrantSession, getSession: getGrantSession } = await import('../lib/session-repo.mjs')
+const grantDir = path.join(TMP, 'grant-projekt')
+await mkdir(grantDir, { recursive: true })
+const unboundSession = createGrantSession({ name: 'Grant-Start', project: 'factory' })
+let grantInput = null
+const grantRun = await runIntake(
+  { task: `Status aus ${grantDir} + offene Items auflisten`, sessionId: unboundSession.id },
+  {
+    enqueue: async (input) => { grantInput = input; return { id: 'job-grant' } },
+    answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
+  },
+)
+const boundAfterGrant = grantRun.sessionId ? getGrantSession(grantRun.sessionId) : null
+ok('run.grant_runs_reader_job',
+  grantRun.lane === 'quick' && grantRun.grant === true && grantInput?.role === 'code-searcher'
+    && grantRun.workspace === 'grant-projekt' && grantInput?.workspace === 'grant-projekt'
+    && grantRun.sessionId !== unboundSession.id && boundAfterGrant?.workspace === 'grant-projekt'
+    && grantRun.reply.includes('grant-projekt'),
+  `lane=${grantRun.lane}, ws=${grantRun.workspace}, session=${grantRun.sessionId}, reply=${grantRun.reply}`)
+
+let grantCreates = 0
+let grantInput2 = null
+const grantRun2 = await runIntake(
+  { task: `Status aus ${grantDir} + offene Items auflisten`, sessionId: boundAfterGrant.id },
+  {
+    createSession: (input) => { grantCreates += 1; return { id: 'session-darf-nicht-entstehen' } },
+    enqueue: async (input) => { grantInput2 = input; return { id: 'job-grant-2' } },
+  },
+)
+ok('run.grant_reuses_bound_session',
+  grantRun2.grant === true && grantRun2.workspace === 'grant-projekt' && grantCreates === 0
+    && grantRun2.sessionId === boundAfterGrant.id && grantInput2?.sessionId === boundAfterGrant.id,
+  `creates=${grantCreates}, session=${grantRun2.sessionId}`)
+
+let hintEnqueued = 0
+const hintRun = await runIntake(
+  { task: 'Was ist der Stand im Projekt? Offene Items auflisten.', sessionId: unboundSession.id },
+  {
+    enqueue: async () => { hintEnqueued += 1; return { id: 'job-hint' } },
+    answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
+  },
+)
+ok('run.status_ask_gets_grant_sentence',
+  hintRun.lane === 'chat' && hintRun.runtime === true && hintEnqueued === 0
+    && hintRun.reply.includes('Status aus <Pfad> + offene Items auflisten'),
+  `lane=${hintRun.lane}, reply=${hintRun.reply}`)
+
+ok('lane.access_path_is_quick',
+  lane({ task: 'Status aus C:\\\\Projekte\\\\Mein-Projekt + offene Items auflisten' }) === 'quick',
+  reason({ task: 'Status aus C:\\\\Projekte\\\\Mein-Projekt + offene Items auflisten' }))
+
+let boundChat = 0
+const boundRun = await runIntake(
+  { task: 'Was ist der Stand im Projekt?', sessionId: boundAfterGrant.id },
+  {
+    answer: async () => { boundChat += 1; return { reply: 'antwortet im gebundenen Kanal', ms: 1, model: 'stub' } },
+    enqueue: async () => { throw new Error('kein job bei gebundener session erwartet') },
+  },
+)
+ok('run.status_ask_bound_session_chats',
+  boundRun.lane === 'chat' && boundChat === 1 && boundRun.reply === 'antwortet im gebundenen Kanal',
+  `lane=${boundRun.lane}, chat=${boundChat}`)
+
 let ctxInput = null
 await runIntake({ task: 'analysiere die main' }, {
   enqueue: async (input) => { ctxInput = input; return { id: 'job-ctx' } },

@@ -55,7 +55,7 @@ export async function agentRoutes({ req, res, url, route }) {
   }
 
   if (route === '/api/board' && req.method === 'GET') {
-    json(res, 200, boardState())
+    json(res, 200, boardState(url.searchParams.get('sessionId') || null))
     return true
   }
 

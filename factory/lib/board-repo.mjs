@@ -7,17 +7,24 @@ import { threadFromRow } from './records.mjs'
 import { parseJson } from './records.mjs'
 
 export async function boardPostIn(input, enqueue) {
-  // Das Forum ist globaler Bestand (Threads tragen keine Session): gelesen
-  // und geschrieben wird immer im globalen Store, auch aus einem Job heraus.
+  // Das Forum liegt im globalen Store, gehoert aber zur Session: eine neue
+  // Session startet mit leerem Forum. Gelesen und geschrieben wird immer
+  // global, die Sichtung filtert nach session_id.
   return withGlobal(() => boardPostInStore(input, enqueue))
 }
 
-async function boardPostInStore({ author = 'agent', role = null, title, body, mentions = [] }, enqueue) {
+async function boardPostInStore({ author = 'agent', role = null, title, body, mentions = [], sessionId = null }, enqueue) {
   if (!body) throw Object.assign(new Error('body ist Pflicht'), { code: 'bad_request' })
   const wanted = [...new Set(Array.isArray(mentions) ? mentions : [])]
+  const cleanSessionId = sessionId ? String(sessionId) : null
   let thread = null
   if (wanted.length && role) {
-    thread = all(`SELECT * FROM threads WHERE status = 'open'`).find((row) =>
+    // Wiederaufnahme nur im selben Forum: eine Session erbt keine offenen
+    // Threads aus einer anderen (sonst waere ihr Forum nicht leer).
+    const openThreads = cleanSessionId
+      ? all(`SELECT * FROM threads WHERE status = 'open' AND session_id = ?`, cleanSessionId)
+      : all(`SELECT * FROM threads WHERE status = 'open' AND session_id IS NULL`)
+    thread = openThreads.find((row) =>
       parseJson(row.mentions, []).includes(role),
     )
   }
@@ -28,17 +35,18 @@ async function boardPostInStore({ author = 'agent', role = null, title, body, me
     if (!thread) {
       threadId = newId('thread')
       run(
-        'INSERT INTO threads(id, title, author, role, status, mentions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO threads(id, title, author, role, status, mentions, session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         threadId,
         title || body.slice(0, 60),
         author,
         role,
         'open',
         JSON.stringify(wanted),
+        cleanSessionId,
         nowIso(),
       )
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
-      emitEvent('board.post', { threadId, author, mentions: wanted })
+      emitEvent('board.post', { threadId, author, mentions: wanted, sessionId: cleanSessionId })
     } else {
       threadId = thread.id
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
@@ -64,6 +72,7 @@ async function boardPostInStore({ author = 'agent', role = null, title, body, me
   for (const target of autoReply) {
     await enqueue({
       role: target,
+      sessionId: cleanSessionId,
       task: `Antworte im Board-Thread "${title || body.slice(0, 60)}" auf den offenen Punkt. Belege mit Pfad:Zeile oder Befund.`,
       context: all('SELECT author, body FROM comments WHERE thread_id = ?', threadId)
         .map((c) => `${c.author}: ${c.body}`)
@@ -161,10 +170,16 @@ async function closeThreadStore(threadId) {
   return threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))
 }
 
-export function threads() {
-  return withGlobal(() => threadsStore())
+export function threads(sessionId = null) {
+  return withGlobal(() => threadsStore(sessionId))
 }
 
-function threadsStore() {
-  return all('SELECT * FROM threads ORDER BY created_at ASC, rowid ASC').map(threadFromRow)
+function threadsStore(sessionId = null) {
+  // Mit Session: nur deren Threads (eine neue Session ist leer). Ohne:
+  // der globale Bestand wie bisher.
+  const scope = sessionId ? String(sessionId) : null
+  const rows = scope
+    ? all('SELECT * FROM threads WHERE session_id = ? ORDER BY created_at ASC, rowid ASC', scope)
+    : all('SELECT * FROM threads ORDER BY created_at ASC, rowid ASC')
+  return rows.map(threadFromRow)
 }

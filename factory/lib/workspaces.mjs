@@ -256,6 +256,16 @@ export function getWorkspace(name) {
   return found
 }
 
+// Der zum Pfad gehoerende Workspace (realpath-verglichen) oder null.
+// Interner Helfer fuer die Zugriffsfreigabe im Direktkanal; die Listen-API
+// bleibt pfadfrei, dieser Lookup verlaesst das Haus nicht.
+export function workspaceForPath(inputPath) {
+  let real
+  try { real = realpathSync(String(inputPath || '')) } catch { return null }
+  const found = withGlobal(() => allEntries()).find((entry) => entry.root && sameRoot(entry.root, real))
+  return found || null
+}
+
 export function registerWorkspace({ name, path: inputPath, readOnly = true, confirm = false, confirmWritable = false } = {}) {
   const id = String(name || '').trim()
   if (!NAME.test(id)) throw badRequest('Workspace-Name: 1-64 Zeichen, Buchstaben/Zahlen/_/-', 'name')

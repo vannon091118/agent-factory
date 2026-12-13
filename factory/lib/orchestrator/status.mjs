@@ -19,7 +19,7 @@ export function statusFor(state, sessionId = '') {
   const host = hostOf(model)
   const jobList = jobListFor(sessionId)
   const missions = missionBlock(sessionId)
-  const board = boardBlock()
+  const board = boardBlock(sessionId)
   const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
   const runningJobs = stateJobs(sessionId, 'running')
   const waitingJobs = stateJobs(sessionId, 'waiting')
@@ -137,21 +137,33 @@ function missionBlock(sessionId) {
   return missions
 }
 
-function boardBlock() {
-  return withGlobal(() => boardBlockInStore())
+function boardBlock(sessionId = '') {
+  return withGlobal(() => boardBlockInStore(sessionId))
 }
 
-function boardBlockInStore() {
-  const threads = get('SELECT COUNT(*) AS n FROM threads').n
-  const open = get(`SELECT COUNT(*) AS n FROM threads WHERE status = 'open'`).n
+function boardBlockInStore(sessionId = '') {
+  // Das Forum gehoert zur Session: mit Session zaehlt nur ihr Bestand,
+  // eine neue Session meldet ehrlich null statt das alte Forum.
+  const scope = String(sessionId || '')
+  const threads = Number(get(
+    scope ? 'SELECT COUNT(*) AS n FROM threads WHERE session_id = ?' : 'SELECT COUNT(*) AS n FROM threads',
+    ...(scope ? [scope] : []),
+  )?.n || 0)
+  const open = Number(get(
+    scope
+      ? `SELECT COUNT(*) AS n FROM threads WHERE status = 'open' AND session_id = ?`
+      : `SELECT COUNT(*) AS n FROM threads WHERE status = 'open'`,
+    ...(scope ? [scope] : []),
+  )?.n || 0)
   const receipts = get(
     `SELECT
-       SUM(CASE WHEN delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS delivered,
-       SUM(CASE WHEN fetched_at IS NOT NULL THEN 1 ELSE 0 END) AS fetched,
-       SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen,
-       SUM(CASE WHEN answered_at IS NOT NULL THEN 1 ELSE 0 END) AS done,
-       SUM(CASE WHEN delivered_at IS NOT NULL AND fetched_at IS NULL THEN 1 ELSE 0 END) AS pings
-     FROM receipts`,
+       SUM(CASE WHEN r.delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS delivered,
+       SUM(CASE WHEN r.fetched_at IS NOT NULL THEN 1 ELSE 0 END) AS fetched,
+       SUM(CASE WHEN r.seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen,
+       SUM(CASE WHEN r.answered_at IS NOT NULL THEN 1 ELSE 0 END) AS done,
+       SUM(CASE WHEN r.delivered_at IS NOT NULL AND r.fetched_at IS NULL THEN 1 ELSE 0 END) AS pings
+     FROM receipts r${scope ? ' JOIN threads t ON t.id = r.thread_id WHERE t.session_id = ?' : ''}`,
+    ...(scope ? [scope] : []),
   )
   return {
     threads,

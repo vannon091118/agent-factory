@@ -87,6 +87,24 @@ try {
   saveAgentStatus(agent, { state: 'retired', summary: 'pensioniert', openTasks: '[]', knownIssues: '[]', checked: '[]', handoff: '' })
   ok('session.retired_status', get("SELECT state FROM agent_status WHERE agent_id = ?", agent.id)?.state === 'retired', 'retired')
 
+  // Das Forum gehoert zur Session: ein Post in Session A ist in Session B
+  // unsichtbar, eine neue Session startet mit leerem Forum, der globale
+  // Bestand bleibt sichtbar.
+  const { boardPostIn, threads } = await import('../lib/board-repo.mjs')
+  const forumSessionB = createSession({ name: 'Forum-Zweite', project: 'factory' })
+  const threadA = await boardPostIn(
+    { author: 'main', sessionId: session.id, body: 'Punkt aus Session A @editor', mentions: ['editor'] },
+    async () => null,
+  )
+  const listA = threads(session.id)
+  const listB = threads(forumSessionB.id)
+  const listGlobal = threads()
+  ok('session.forum_scoped_to_session',
+    listA.some((t) => t.id === threadA.id) && listA.every((t) => t.sessionId === session.id) &&
+    !listB.some((t) => t.id === threadA.id) && listGlobal.some((t) => t.id === threadA.id),
+    `A=${listA.length} B=${listB.length} global=${listGlobal.length}`)
+  ok('session.forum_new_session_empty', listB.length === 0, `B=${listB.length}`)
+
   const closed = closeSession(session.id)
   // Seit dem Archiv-Lifecycle schreibt closeSession den Zustand 'archived';
   // 'closed' bleibt nur als lesbarer Altbestand erhalten.

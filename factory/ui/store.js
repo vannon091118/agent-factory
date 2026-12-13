@@ -268,6 +268,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       intakePreview: null,
     })
     void loadChatHistory(id)
+    // Der Wechsel laedt den gesamten Zustand der neuen Session: Status,
+    // Forum (scoped), Jobs und Verlauf — nicht die Sicht der alten.
+    void refreshAll()
   }
 
   const ensureSession = async ({ task = '' } = {}) => {
@@ -500,7 +503,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
           const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
             batch.has('status') ? apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')) : Promise.resolve(state.status),
             batch.has('routing') ? apiFn('/api/routing') : Promise.resolve(state.routing),
-            batch.has('board') ? apiFn('/api/board') : Promise.resolve(state.board),
+            batch.has('board') ? apiFn('/api/board' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')) : Promise.resolve(state.board),
             batch.has('roles') ? apiFn('/api/roles') : Promise.resolve(null),
             batch.has('sessions') ? apiFn('/api/sessions') : Promise.resolve(null),
             batch.has('workspaces') ? apiFn('/api/workspaces') : Promise.resolve(null),
@@ -757,7 +760,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
       apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')),
       apiFn('/api/routing'),
-      apiFn('/api/board'),
+      apiFn('/api/board' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')),
       apiFn('/api/roles'),
       apiFn('/api/sessions'),
       apiFn('/api/workspaces'),
@@ -977,6 +980,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         author: 'main',
+        sessionId: state.selectedSessionId || null,
         body: String(body || ''),
         mentions: String(mentions || '').split(',').map((s) => s.trim()).filter(Boolean),
       }),
@@ -1181,13 +1185,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         }]
       }
       setState({ optimisticChat: nextChat.slice(-200), intakePreview: null })
-      // Der Intake legt ohne Session eine an. Ohne Übernahme bliebe der Chat
-      // in der Gesamtansicht und der Auftrag wäre nicht dort, wo er entstand.
+      // Der Intake legt ohne Session eine an — und die Zugriffsfreigabe legt
+      // eine eigene, an den freigegebenen Workspace gebundene an. Ohne
+      // Übernahme bliebe der Chat in der falschen Session und die Antwort
+      // unsichtbar. Wechseln und den vollen Zustand dieser Session laden.
       const createdSessionId = res?.sessionId || res?.mission?.sessionId || res?.job?.sessionId || null
-      if (!sid && createdSessionId) {
-        sessionTouched = true
-        setState({ selectedSessionId: createdSessionId })
-        void refreshAll().catch(() => {})
+      if (createdSessionId && createdSessionId !== sid) {
+        selectSession(createdSessionId)
       }
       if (res?.lane === 'quick') showToast('Kurzer Job eingereiht')
       if (res?.lane === 'mission') showToast('Mission gestartet')

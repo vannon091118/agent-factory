@@ -138,9 +138,14 @@ export const CORE_SQL = `
     role TEXT,
     status TEXT NOT NULL DEFAULT 'open',
     mentions TEXT NOT NULL DEFAULT '[]',
+    -- Das Forum gehoert zur Session: eine neue Session startet mit leerem
+    -- Forum. NULL heisst globaler Bestand (vor dieser Spalte / ohne Session).
+    session_id TEXT,
     created_at TEXT NOT NULL,
     closed_at TEXT
   );
+  -- threads_session-Index entsteht erst in der Migration (nach der Spalte),
+  -- sonst bricht der Start auf Bestandsdatenbanken ohne session_id.
   CREATE TABLE IF NOT EXISTS comments (
     id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,

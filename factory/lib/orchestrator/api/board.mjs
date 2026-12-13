@@ -87,8 +87,8 @@ export function job(id) {
   return jobDetail(id)
 }
 
-export function boardState() {
-  return { threads: threads(), statuses: agentStatuses(), digest: boardDigest() }
+export function boardState(sessionId = null) {
+  return { threads: threads(sessionId), statuses: agentStatuses(), digest: boardDigest() }
 }
 
 export async function scheduleSkillOutjob(sourceJobId, { force = false } = {}) {

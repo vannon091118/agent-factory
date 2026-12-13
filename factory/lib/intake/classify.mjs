@@ -37,6 +37,10 @@ const WEAK_MISSION = /\b(stufen?|mehrere|plan|komplett\w*|agenten|ganze[srn]?)\b
 // steht in config.json?" sieht keine Datei und wuerde raten.
 const FILE_HINT = /`|\.(?:mjs|js|json|md|ts|tsx|css|html|yml|yaml|sh)\b/i
 
+// Absoluter Pfad (Windows-Laufwerk oder mindestens drei POSIX-Segmente, damit
+// Routen wie /api/board keine Freigabe ausloesen).
+const ABS_PATH = /(?:[A-Za-z]:\\|\/(?:[\w.\-]+\/){2,}[\w.\-]*)/
+
 const QUESTION_WORDS = /^(was|wer|wie|warum|wieso|weshalb|welche[srn]?|wo|wann|kannst du|kann man|gibt es|ist es|sind wir|erkl[äa]r\w*|zeig\w*|status|wie ?viel)\b/i
 
 // Handlungsverben. Die Endungen sind Pflicht, wo der Stamm sonst ein Nomen
@@ -138,6 +142,11 @@ export function classifyLane({ task, context = '', mode = '', role = '' } = {}) 
 
   const full = context ? `${text}\n${String(context)}` : text
   if (FILE_HINT.test(full)) return { lane: 'quick', reason: 'Datei oder Code', role: suggestRole(text), task: text }
+
+  // Ein absoluter Pfad im Satz ist die Zugriffsfreigabe: die Runtime bindet
+  // ihn als lesenden Workspace und startet einen Lese-Job (siehe intake.mjs).
+  // Die Vorschau sagt dieselbe Entscheidung, die runIntake dann ausfuehrt.
+  if (ABS_PATH.test(text)) return { lane: 'quick', reason: 'Zugriffspfad', role: 'code-searcher', task: text }
 
   // Recherche braucht Werkzeuge, auch als Frage formuliert. "Analysiere die
   // main" und "Kannst du analysieren, was..." sind kein Chat: der Chat sieht

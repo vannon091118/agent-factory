@@ -128,6 +128,7 @@ export function threadFromRow(row) {
     title: row.title,
     author: row.author,
     role: row.role,
+    sessionId: row.session_id || null,
     mentions: parse(row.mentions, []),
     status: row.status,
     createdAt: row.created_at,
