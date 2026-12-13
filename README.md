@@ -223,7 +223,6 @@ Dieses Repository wurde mit KI erzeugt. Das steht hier als Transparenz, nicht al
 - [Zahlen-CSV](docs/metrics/factory-metrics.csv) — datierte Kennzahlen, Aufbau in [docs/metrics](docs/metrics/README.md).
 - [Screenshots](docs/screenshots/README.md) — Versionierung und Aufnahmeregeln der Bühnenbilder.
 - [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md) — Bewertungsmaßstab für unabhängige Reviews.
-- [Meilensteine](MILESTONES.md) — Tiefenarchiv der Aufträge vor dem Changelog.
 - [Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank und Provider.
 - [Interne Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
 - [Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.

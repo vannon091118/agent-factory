@@ -637,9 +637,8 @@ der Messung: `cvarStability` rechnet mit einem eigenen Mindest-n
 Pfad und misst je n, wie weit sich der Tail beim nächsten Lauf bewegt; der Lauf
 vom 11.12.2026 wird ab n = 37 stabil, bei `CVAR_STABILITY_EPSILON = 0.01`.
 Die frühere Aussage „stabil ab 36“ war zirkulär: die Reihe begann erst bei 36
-und konnte deshalb nur 36 bestätigen. Die Tabelle mit dem erzeugenden Lauf steht
-in [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md);
-die Schwelle 37 ist der kleinste Wert, den dieser Lauf deckt. 36 wäre eine
+und konnte deshalb nur 36 bestätigen. Die Schwelle 37 ist der kleinste
+Wert, den dieser Lauf deckt. 36 wäre eine
 Schwelle, die sich selbst bestätigt; eine 32 aus einem Fremdlauf ohne Beleg im
 Repo ist verworfen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
 `risk` in Rangliste und Snapshot; die gewichtete Summe in `guild/ranking.mjs`
@@ -701,9 +700,7 @@ Betriebsart gilt, steht in [`AGENTS.md`](../AGENTS.md#zwei-betriebsarten).
 aus, weil der Daemon `Host` und `Origin` gegen dieselbe Allowlist prueft; den
 Dev-Port traegt `FACTORY_EXTRA_ORIGINS` ein. `npm run test:ui:klick`
 (`factory/test/ui-klick.mjs`) startet einen eigenen Wegwerf-Daemon, klickt jeden
-Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot. Die
-Abhakliste steht in
-[`docs/audits/ui-klick/2026-12-12-inventar.md`](audits/ui-klick/2026-12-12-inventar.md).
+Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot.
 
 **Zeitbudget.** Das Gesamtbudget steht in `factory/test/budgets.mjs`
 (`totalBudget`) und wächst mit den gemessenen Dauern der Teile, die wirklich
@@ -1023,8 +1020,6 @@ nacheinander wiederholen.
 ## Technische Nachträge
 
 Behobene Fehler stehen mit Datum, Ursache und Lauf in
-[`CHANGELOG.md`](../CHANGELOG.md); vollständige Auftragsberichte im
-[`MILESTONES.md`](../MILESTONES.md); verdichtete Phasen-Audits in
-[`docs/archiv/`](archiv/README.md). Offene technische Punkte führt `todo.md`,
+[`CHANGELOG.md`](../CHANGELOG.md). Offene technische Punkte führt `todo.md`,
 nicht dieses Handbuch. Ein Satz, der einen Zustand behauptet, ohne Lauf, ist
 Prosa (`docs/DEFINITIONEN.md`).

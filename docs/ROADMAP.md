@@ -100,9 +100,8 @@ automatisch“, sondern nur mit einem eigenen Auftrag und eigener Abnahme:
 
 Versionen sind Anker für abgeschlossene Pakete, keine Commit-Zähler. Die
 einzige lebende Chronik ist [`CHANGELOG.md`](../CHANGELOG.md); ältere Stände
-liegen unverändert im [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md), das
-Tiefenarchiv in [`MILESTONES.md`](../MILESTONES.md) ist eingefroren und wird
-nicht gepflegt. Diese Datei führt keine zweite Historie.
+liegen unverändert im [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md).
+Diese Datei führt keine zweite Historie.
 
 Aktuelle Version: `0.0.17q` (Basis-Version ohne Suffix steht in
 `package.json`).

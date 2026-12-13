@@ -165,8 +165,7 @@ Die Testlinie hat sich selbst gemessen. `testrun_pass` und
 `SUMMARY`-Zeile, und `loadMetrics()` erzwang
 `pass + fail + not_run === expected`. Ein Einbruch konnte dort nicht sichtbar
 werden. Dazu kamen Sollzahlen (`EXPECTED`, `REGISTRY_MIN`, `skills: 49`), die der
-naechste Lauf per `registry:record` nachzog. Inventar:
-[`docs/audits/testlinie-inventar-2026-12-13.md`](docs/audits/testlinie-inventar-2026-12-13.md).
+naechste Lauf per `registry:record` nachzog.
 
 - **Namens-Manifest.** `factory/test/checks.mjs` (82 Teile, 1.192 Namen, erzeugt
   von `npm run checks:record` aus einem echten Lauf) tritt an die Stelle der

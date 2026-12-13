@@ -64,9 +64,7 @@ Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
 Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt.
 Die Einträge sind unverändert übernommen.
 
-Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
-weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
-den Changelog-Überlauf auf.
+Dieses Archiv nimmt nur den Changelog-Überlauf auf.
 
 Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 über 300 Zeilen schob. `0.0.13t` (Rechte) steht hier, weil #129 dieselbe
@@ -1920,8 +1918,7 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
 - **RPM-Fenster belegt:** `rpm-window` 12/12; die Wartezeit kommt aus dem
   60-s-Fenster, der Deckel endet mit Grund.
 - **Clean State:** auf GitHub existiert nur `main`; sechs gemergte Branch-Refs
-  und vier lokale Alt-Refs sind gelöscht. Tabelle und Belege im
-  [`MILESTONES.md`](../../MILESTONES.md).
+  und vier lokale Alt-Refs sind gelöscht.
 - **Offenstands-Prüfung:** sechs read-only Slices gegen `e142d54`, Ergebnis in
   `docs/audits/status/offene-arbeit-2026-12-08.md`; die offenen Punkte stehen
   in [`todo.md`](../../todo.md), nicht hier.
