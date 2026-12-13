@@ -1,0 +1,3605 @@
+{
+  "base": "http://127.0.0.1:7911",
+  "startedAt": "2026-12-10T01:31:31.290Z",
+  "views": [
+    {
+      "label": "01-start-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Ziel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session ",
+          "scrollW": 423,
+          "clientW": 374,
+          "cls": "orch-pin-goal"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:36\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\n★\nOrchestrator · Kuro\nGesamtansicht\nZiel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.\nBEREICH\nGesamtansicht · keine Session\nSession wählen\nBüro still · Kuro wartet auf den nächsten Auftrag\n\nDirektkanal zu Kuro. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.\n\nStatus & offene Aufgaben im Projekt zusammenfassen\nCodebase auf Risiken prüfen und Review delegieren\nNächsten Umsetzungsschritt planen und verteilen\nKontext ▾\nEnter sendet · Shift+Enter Umbruch\nMission starten\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "true"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "02-tab-0-B_ro-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Ziel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session ",
+          "scrollW": 423,
+          "clientW": 374,
+          "cls": "orch-pin-goal"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:38\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\n★\nOrchestrator · Kuro\nGesamtansicht\nZiel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.\nBEREICH\nGesamtansicht · keine Session\nSession wählen\nBüro still · Kuro wartet auf den nächsten Auftrag\n\nDirektkanal zu Kuro. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.\n\nStatus & offene Aufgaben im Projekt zusammenfassen\nCodebase auf Risiken prüfen und Review delegieren\nNächsten Umsetzungsschritt planen und verteilen\nKontext ▾\nEnter sendet · Shift+Enter Umbruch\nMission starten\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "true"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "02-tab-1-Forum-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "close-session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:40\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nMission\n0 LAUFEN · 0 BLOCKIERT\nKeine Mission. Ein Orchestrator-Auftrag startet eine.\nSTUFEN\nZWISCHENBERICHTE\nsenden\nabbrechen\nForum\n0 THREADS · 0 OFFEN\nALLE\n0\nOFFEN\n0\nPINGS\n0\nERGEBNIS\n0\nTEAM-STATUS\n10 Rollen aktiv\ngit-integrator\ngit-conflict-thinker\ngit-rebaser\ngit-scout\nJenova\nLillith\n▼\nFORUM LEER. OFFENE PUNKTE UND RÜCKFRAGEN GEHÖREN HIERHER.\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "true"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "ALLE\n0",
+          "on": "true"
+        },
+        {
+          "label": "OFFEN\n0",
+          "on": "false"
+        },
+        {
+          "label": "PINGS\n0",
+          "on": "false"
+        },
+        {
+          "label": "ERGEBNIS\n0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "02-tab-2-Verlauf-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:42\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nJenova liest zwei Spuren gegeneinander und sucht den Bruch.\nJenova · legacy-jenova · Ton: trocken\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nVorgänge\ntabelle\nKLICK ÖFFNET DIE AKTE\nnoch keine Vorgänge\n1 NETZ · C CHAT · 2 VORGÄNGE · 3 FORUM · 4 STROM · 5 ROUTING · / AUFTRAG · P PAUSE · R NEU\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "true"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "03-sub-2-0-Vorg_nge-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:43\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nJenova liest zwei Spuren gegeneinander und sucht den Bruch.\nJenova · legacy-jenova · Ton: trocken\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nVorgänge\ntabelle\nKLICK ÖFFNET DIE AKTE\nnoch keine Vorgänge\n1 NETZ · C CHAT · 2 VORGÄNGE · 3 FORUM · 4 STROM · 5 ROUTING · / AUFTRAG · P PAUSE · R NEU\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "true"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "03-sub-2-1-Strom-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 237,
+          "clientW": 146,
+          "cls": "msg"
+        },
+        {
+          "text": "Fähigkeits- & Modellregister abgeglichen",
+          "scrollW": 215,
+          "clientW": 146,
+          "cls": "msg"
+        },
+        {
+          "text": "Daemon-Wache hochgefahren",
+          "scrollW": 162,
+          "clientW": 146,
+          "cls": "msg"
+        },
+        {
+          "text": "art_director.persistent",
+          "scrollW": 152,
+          "clientW": 144,
+          "cls": "type"
+        },
+        {
+          "text": "orchestrator.persistent",
+          "scrollW": 152,
+          "clientW": 144,
+          "cls": "type"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:45\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nJenova liest zwei Spuren gegeneinander und sucht den Bruch.\nJenova · legacy-jenova · Ton: trocken\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nStrom\nALLE\nJOBS\nMISSION\nSKILLS\nTOOLS\nROUTING\nFORUM\npausieren\nZEIT\nTYP\nDETAIL\n01:29:14\nhttp.listen\nLeitstand lauscht am Takt — Werkbänke bereit\n01:29:14\ncapabilities.sync\nFähigkeits- & Modellregister abgeglichen\n01:29:13\ndaemon.start\nDaemon-Wache hochgefahren\n01:29:13\ngitqa.team\n01:29:12\nlegacy.team\n01:29:09\nart_director.persistent\n01:29:08\norchestrator.persistent\norchestrator\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "true"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14\nhttp.listen\nLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14\ncapabilities.sync\nFähigkeits- & Modellregister abgeglichen",
+        "01:29:13\ndaemon.start\nDaemon-Wache hochgefahren",
+        "01:29:13\ngitqa.team",
+        "01:29:12\nlegacy.team",
+        "01:29:09\nart_director.persistent",
+        "01:29:08\norchestrator.persistent\norchestrator"
+      ]
+    },
+    {
+      "label": "03-sub-2-2-Sessions-1440",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 1440,
+      "winW": 1440,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "scrollW": 232,
+          "clientW": 87,
+          "cls": "v sm"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 820,
+          "clientW": 754,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 594,
+          "clientH": 546,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 407,
+          "clientH": 398,
+          "cls": "pn-arena"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 1470,
+          "right": 1509,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 1519,
+          "right": 1562,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nMODELL\nnvidia/nemotron-3.5-super-vl-120b-a12b\nLIVE\n02:31:47\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nZUGESTELLT\n0\nABGERUFEN\n0\nGELESEN\n0\nGEANTWORTET\n0\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nBEREIT\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nJenova liest zwei Spuren gegeneinander und sucht den Bruch.\nJenova · legacy-jenova · Ton: trocken\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nSessions\n0 · 0 AKTIV · 0 ARCHIV\nNoch keine Session. Unten eine anlegen oder einfach einen Auftrag senden — die Session entsteht automatisch.\nanlegen\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "true"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "04-start-900",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 900,
+      "winW": 900,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "BühneGildeRoutingzugestellt 0abgerufen 0gelesen 0geantwortet 0HalleFokusModelleV",
+          "scrollW": 346,
+          "clientW": 342,
+          "cls": "panel net"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 372,
+          "clientW": 342,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 473,
+          "clientH": 435,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Ziel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session ",
+          "scrollW": 423,
+          "clientW": 294,
+          "cls": "orch-pin-goal"
+        },
+        {
+          "text": "Gesamtansicht · keine Session",
+          "scrollW": 144,
+          "clientW": 139,
+          "cls": "orch-scope-static"
+        },
+        {
+          "text": "Session wählen",
+          "scrollW": 91,
+          "clientW": 88,
+          "cls": "ghost orch-scope-btn"
+        },
+        {
+          "text": "Enter sendet · Shift+Enter Umbruch",
+          "scrollW": 166,
+          "clientW": 93,
+          "cls": "orch-compose-hint"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 930,
+          "right": 969,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 979,
+          "right": 1022,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nLIVE\n02:31:52\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\n★\nOrchestrator · Kuro\nGesamtansicht\nZiel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.\nBEREICH\nGesamtansicht · keine Session\nSession wählen\nBüro still · Kuro wartet auf den nächsten Auftrag\n\nDirektkanal zu Kuro. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.\n\nStatus & offene Aufgaben im Projekt zusammenfassen\nCodebase auf Risiken prüfen und Review delegieren\nNächsten Umsetzungsschritt planen und verteilen\nKontext ▾\nEnter sendet · Shift+Enter Umbruch\nMission starten\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "true"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "05-tab-0-900",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 900,
+      "winW": 900,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "BühneGildeRoutingzugestellt 0abgerufen 0gelesen 0geantwortet 0HalleFokusModelleV",
+          "scrollW": 346,
+          "clientW": 342,
+          "cls": "panel net"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 372,
+          "clientW": 342,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 473,
+          "clientH": 435,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Ziel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session ",
+          "scrollW": 423,
+          "clientW": 294,
+          "cls": "orch-pin-goal"
+        },
+        {
+          "text": "Gesamtansicht · keine Session",
+          "scrollW": 144,
+          "clientW": 139,
+          "cls": "orch-scope-static"
+        },
+        {
+          "text": "Session wählen",
+          "scrollW": 91,
+          "clientW": 88,
+          "cls": "ghost orch-scope-btn"
+        },
+        {
+          "text": "Enter sendet · Shift+Enter Umbruch",
+          "scrollW": 166,
+          "clientW": 93,
+          "cls": "orch-compose-hint"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 930,
+          "right": 969,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 979,
+          "right": 1022,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nLIVE\n02:31:53\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\n★\nOrchestrator · Kuro\nGesamtansicht\nZiel: Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.\nBEREICH\nGesamtansicht · keine Session\nSession wählen\nBüro still · Kuro wartet auf den nächsten Auftrag\n\nDirektkanal zu Kuro. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.\n\nStatus & offene Aufgaben im Projekt zusammenfassen\nCodebase auf Risiken prüfen und Review delegieren\nNächsten Umsetzungsschritt planen und verteilen\nKontext ▾\nEnter sendet · Shift+Enter Umbruch\nMission starten\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "true"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "05-tab-1-900",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 900,
+      "winW": 900,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "BühneGildeRoutingzugestellt 0abgerufen 0gelesen 0geantwortet 0HalleFokusModelleV",
+          "scrollW": 346,
+          "clientW": 342,
+          "cls": "panel net"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 372,
+          "clientW": 342,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 473,
+          "clientH": 435,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 930,
+          "right": 969,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 979,
+          "right": 1022,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "jobtable-open",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "role",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "SELECT",
+          "id": "workspace",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "project",
+          "ph": "Projekt / Label",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "context",
+          "ph": "Kontextrahmen (optional)",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "close-session",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nLIVE\n02:31:55\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nMission\n0 LAUFEN · 0 BLOCKIERT\nKeine Mission. Ein Orchestrator-Auftrag startet eine.\nSTUFEN\nZWISCHENBERICHTE\nsenden\nabbrechen\nForum\n0 THREADS · 0 OFFEN\nALLE\n0\nOFFEN\n0\nPINGS\n0\nERGEBNIS\n0\nTEAM-STATUS\n10 Rollen aktiv\ngit-integrator\ngit-conflict-thinker\ngit-rebaser\ngit-scout\nJenova\nLillith\n▼\nFORUM LEER. OFFENE PUNKTE UND RÜCKFRAGEN GEHÖREN HIERHER.\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "true"
+        },
+        {
+          "label": "Verlauf",
+          "on": "false"
+        },
+        {
+          "label": "ALLE\n0",
+          "on": "true"
+        },
+        {
+          "label": "OFFEN\n0",
+          "on": "false"
+        },
+        {
+          "label": "PINGS\n0",
+          "on": "false"
+        },
+        {
+          "label": "ERGEBNIS\n0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    },
+    {
+      "label": "05-tab-2-900",
+      "title": "Agent Factory · L4-Bühne",
+      "docW": 900,
+      "winW": 900,
+      "overflowX": false,
+      "clipped": [
+        {
+          "text": "BühneGildeRoutingzugestellt 0abgerufen 0gelesen 0geantwortet 0HalleFokusModelleV",
+          "scrollW": 346,
+          "clientW": 342,
+          "cls": "panel net"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollW": 372,
+          "clientW": 342,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "KuroOrchestratorbereitKuroruhtart-directorruhtShinonruhtVannonruhtLhytariaruhtLi",
+          "scrollH": 473,
+          "clientH": 435,
+          "cls": "pn-stage"
+        },
+        {
+          "text": "Leitstand lauscht am Takt — Werkbänke bereit",
+          "scrollW": 244,
+          "clientW": 236,
+          "cls": "la-text"
+        },
+        {
+          "text": "Klick öffnet die Akte",
+          "scrollW": 143,
+          "clientW": 110,
+          "cls": "hint"
+        }
+      ],
+      "offscreen": [
+        {
+          "text": "zum Schwarm springen",
+          "left": -9999,
+          "right": -9835,
+          "cls": "skip"
+        },
+        {
+          "text": "Akte",
+          "left": 930,
+          "right": 969,
+          "cls": ""
+        },
+        {
+          "text": "esc",
+          "left": 979,
+          "right": 1022,
+          "cls": "ghost"
+        }
+      ],
+      "hiddenFields": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "orch-chat-input",
+          "ph": "Frage oder Auftrag ohne Session …",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "orch-chat-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "mission-message",
+          "ph": "Nachricht an den Orchestrator — Scope ändern, nachfragen",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-send",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "mission-cancel",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "INPUT",
+          "id": "",
+          "ph": "Titel, Rollen und alle Antworten durchsuchen…",
+          "w": 0,
+          "h": 0,
+          "disp": "inline-block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "pause",
+          "ph": "",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        },
+        {
+          "tag": "INPUT",
+          "id": "chat-name",
+          "ph": "neue Session — Name",
+          "w": 0,
+          "h": 0,
+          "disp": "block"
+        }
+      ],
+      "bodyText": "zum Schwarm springen\nFACTORY\nLeitstand\nWARTESCHLANGE\n0\nBLOCKIERT\n0\nENTSCHEIDUNG\n0\nIM WERK\n—\nBOARD-PINGS\n0\nREQUESTS/MIN · 2 KEYS\n0/80\nLIVE\n02:31:56\nFreigaben\nPROJEKTEWerkstatt · 1\n+\n＋\nWorkspace hinzufügen\nStandard /project\n✦\nGILDE\nPool 0 · Team 0/12\n\nKein Modell im Pool. Unter „Modelle“ auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.\n\nSESSIONSKapitel · 0\n+\nKeine aktive Session\nARCHIVChronik · 0\nArchiv leer\n⌥\nGitHub-Verbindung\nVerbindung\nVerbunden\nBühne\nGilde\nRouting\nHalle\nFokus\nModelle\nVerlauf\nLeistung\nKuro\nORCHESTRATOR\nbereit\nDAEMON\n0% Last\nPROVIDER\n0/80 RPM\nNACHTSCHICHT\nBÜHNE\nMira legt das Bild auf die Buehne und sucht den ersten Bruch.\nMira · art-director · Ton: neugierig\nIdle-Dialog\nLive-AktivitätIMPULS\nLeitstand lauscht am Takt — Werkbänke bereit\nBasis: lokal\nTalente 0\n⚡ Meisterkräfte 0\nTEAM-STATUS\nBÜHNE RUHIG\n100%\nschmiedet\n0\nwägt ab\n0\nharrt\n0\ngescheitert\n0\ngestärkt\n0\nruht\n6\nTEAM · 0 AUS 0 · XP + ROUTER\nBüro\nForum\nVerlauf\nVorgänge\nStrom\nSessions\nVorgänge\ntabelle\nKLICK ÖFFNET DIE AKTE\nnoch keine Vorgänge\n1 NETZ · C CHAT · 2 VORGÄNGE · 3 FORUM · 4 STROM · 5 ROUTING · / AUFTRAG · P PAUSE · R NEU\nBühne\nBüro\nForum\nVorgänge\nStrom\nRouting\nSessions\nMission starten\nOptionen\nNeuer Auftrag · Kuro entscheidet über die Lane\nNeue Mission",
+      "tabs": [
+        {
+          "label": "Gilde",
+          "on": "true"
+        },
+        {
+          "label": "Routing",
+          "on": "false"
+        },
+        {
+          "label": "Büro",
+          "on": "false"
+        },
+        {
+          "label": "Forum",
+          "on": "false"
+        },
+        {
+          "label": "Verlauf",
+          "on": "true"
+        },
+        {
+          "label": "Alle 0",
+          "on": "true"
+        },
+        {
+          "label": "Offen 0",
+          "on": "false"
+        },
+        {
+          "label": "Pings 0",
+          "on": "false"
+        },
+        {
+          "label": "Ergebnis 0",
+          "on": "false"
+        }
+      ],
+      "metrics": {
+        "m-queue": "0",
+        "m-blocked": "0",
+        "m-escalation": "0",
+        "m-running": "—",
+        "m-pings": "0",
+        "m-rpm": "0/80",
+        "m-model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "conn-state": "LIVE"
+      },
+      "stageCount": 6,
+      "events": [
+        "01:29:14http.listenLeitstand lauscht am Takt — Werkbänke bereit",
+        "01:29:14capabilities.syncFähigkeits- & Modellregister abgeglichen",
+        "01:29:13daemon.startDaemon-Wache hochgefahren",
+        "01:29:13gitqa.team",
+        "01:29:12legacy.team",
+        "01:29:09art_director.persistent",
+        "01:29:08orchestrator.persistentorchestrator"
+      ]
+    }
+  ],
+  "console": [],
+  "requests": [],
+  "railTabs": [
+    "Büro",
+    "Forum",
+    "Verlauf"
+  ]
+}

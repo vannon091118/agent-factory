@@ -44,6 +44,15 @@ const RAW_TOOLS = [
     },
   },
   {
+    name: 'factory_last_run',
+    description: 'Letzten abgeschlossenen oder abgebrochenen Lauf zum Auftrag lesen: Aufgabe, Rolle, Versuche, Endpunkt, Fehlerklasse, beruehrte Dateien, Ergebnis. Ohne lesbaren Lauf kommt ein benannter Grund statt einer Annahme.',
+    inputSchema: {
+      type: 'object',
+      properties: { jobId: { type: 'string', description: 'Job-ID des neuen Auftrags' } },
+      required: ['jobId'],
+    },
+  },
+  {
     name: 'factory_mission',
     description: 'Startet eine autonome Mission (Planung, Review, Implementierung, Haertung, Endabnahme) ueber den persistenten Orchestrator. Push wird ohne Repo/Freigabe als blocked gemeldet, nicht ausgefuehrt. sessionId kommt aus factory_session (anlegen) oder factory_missions (bestehende lesen); ohne gueltige ID antwortet der Daemon mit 400.',
     inputSchema: {
@@ -271,6 +280,8 @@ async function callTool(name, args) {
       return api('/api/jobs', { method: 'POST', body: JSON.stringify(args) })
     case 'factory_job':
       return api(`/api/jobs/${encodeURIComponent(args.id)}`)
+    case 'factory_last_run':
+      return api(`/api/jobs/${encodeURIComponent(args.jobId)}/last-run`)
     case 'factory_mission':
       return api('/api/missions', { method: 'POST', body: JSON.stringify({ goal: args.goal, sessionId: args.sessionId }) })
     case 'factory_session':

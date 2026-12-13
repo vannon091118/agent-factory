@@ -17,6 +17,10 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SKIP_DIRS = new Set(['node_modules', '.git', 'ui-dist', '.cache', 'coverage'])
+// Laufzeit: `factory/data/` haelt die geklonten Fremdrepos des Betriebs. Das ist
+// kein Quellstand dieses Baums und hat unsere Catch-Regel nicht zu erfuellen;
+// der Scan prueft, was hier geschrieben wird, nicht was ein Klon mitbringt.
+const SKIP_SUBTREE = path.join(ROOT, 'factory', 'data')
 const TARGET = /\.(mjs|js|jsx)$/
 const CATCH = /catch\s*(?:\([A-Za-z_$][\w$]*\))?\s*\{\s*\}/g
 
@@ -37,7 +41,9 @@ function walk(dir) {
     if (entry.name.startsWith('.') && entry.isDirectory()) continue
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walk(full)
+      if (SKIP_DIRS.has(entry.name)) continue
+      if (full === SKIP_SUBTREE || full.startsWith(SKIP_SUBTREE + path.sep)) continue
+      walk(full)
       continue
     }
     if (TARGET.test(entry.name)) files.push(full)

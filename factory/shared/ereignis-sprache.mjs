@@ -746,6 +746,18 @@ const RULES = [
     say: (d) => ({ was: `${actor(d.role)} durfte nicht starten, weil die Rolle nicht freigegeben ist.` }),
   },
   {
+    test: (t) => t === 'queue.blocked_unsafe',
+    say: (d) => ({ was: `${actor(d.role)} wurde nicht gestartet, weil der Auftrag unsicher ist und keinen Schreibzugriff bekommt.` }),
+  },
+  {
+    test: (t) => t === 'job.last_run_skipped',
+    say: () => ({ was: 'Der vorige Lauf wurde nicht fortgesetzt; der neue beginnt von vorn.' }),
+  },
+  {
+    test: (t) => t === 'job.last_run_context',
+    say: () => ({ was: 'Der vorige Lauf wird gelesen, damit der neue dort weitermacht, wo er aufgehoert hat.' }),
+  },
+  {
     test: (t) => t === 'ledger.cancel',
     say: (d) => ({ was: `${actor(d.role)} hat den Auftrag samt Folgearbeiten abgebrochen.` }),
   },

@@ -19,6 +19,7 @@
     "test:forum": "node factory/test/forum-posts.mjs",
     "test:fremd": "node factory/test/foreign-repo-order.mjs",
     "daemon": "node factory/server.mjs",
+    "daemon:restart": "node factory/tools/daemon-restart.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",
     "test": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs && node factory/test/cast-consistency.mjs && node factory/test/verify.mjs --docs-checked",
@@ -130,7 +131,9 @@
     "test:performance": "node factory/test/performance.mjs",
     "test:scheduler": "node factory/test/scheduler.mjs",
     "benchmark:live": "node factory/benchmark-live.mjs",
-    "test:portraits": "node factory/test/portraits.mjs"
+    "test:portraits": "node factory/test/portraits.mjs",
+    "test:restart": "node factory/test/restart-resume.mjs",
+    "test:last-run": "node factory/test/last-run.mjs"
   },
   "engines": {
     "node": ">=24.15.0"

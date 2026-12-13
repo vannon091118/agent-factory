@@ -97,6 +97,8 @@ const EXPECTED_NAMES = [
   'factory_missions', 'factory_board_read', 'factory_board_ack', 'factory_agents',
   'factory_agent_spawn', 'factory_agent_retire', 'factory_role_swap', 'factory_board_post',
   'factory_board_comment', 'factory_trace', 'factory_route', 'factory_runs', 'factory_patches',
+  // 0.0.17: Der letzte Lauf ist ein eigenes Werkzeug, kein Sonderfall von job.
+  'factory_last_run',
 ]
 ok('mcp.tool_count_stable', tools.length === EXPECTED_NAMES.length, `${tools.length} Werkzeuge`)
 ok('mcp.tool_names_unchanged',

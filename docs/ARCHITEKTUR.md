@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 249 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 254 Module unter `factory/lib/**` (DFS über alle relativen
 
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 28 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
@@ -22,7 +22,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | Datei | Zeilen | Rolle |
 |---|---|---|
 | `factory/server.mjs` | 217 | Bootstrap, Auth-Gate (Host + Token + Origin), Dispatch — Routen in `factory/server/routes/*.mjs` |
-| `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
+| `factory/mcp.mjs` | 426 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
@@ -37,7 +37,7 @@ Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:28`, `/api/runs`
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:53`,
 `/api/agents` `factory/server/routes/agents.mjs:21`/`:26`, `/api/patches`
-`factory/server/routes/flow.mjs:465`, `/api/routing`
+`factory/server/routes/flow.mjs:476`, `/api/routing`
 `factory/server/routes/system.mjs:66`, `/api/model-scores`
 `factory/server/routes/system.mjs:71`, `/api/capabilities`
 `factory/server/routes/system.mjs:105`, `/api/sessions`
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 249 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 254 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -170,9 +170,10 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 | `factory/lib/guild/cast.mjs` | 336 | Rollenprofile (inkl. `runner`/Reserve), Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
 | `factory/lib/guild/lines.mjs` | 183 | Zeilenpool, CSV-Export, deterministische Kompression |
 | `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
-| `factory/lib/guild/ranking.mjs` | 387 | Messwerte, Gewichte, Rangfolge, Teamwahl |
+| `factory/lib/guild/ranking.mjs` | 219 | Gewichte, Rangfolge, Teamwahl |
+| `factory/lib/guild/metrics.mjs` | 298 | Messwerte je Persona aus Jobs, Ledger und Telemetrie |
 | `factory/lib/guild/selection.mjs` | 91 | Auswahl je Rolle, Pin, Job-Bindung |
-| `factory/lib/guild/snapshot.mjs` | 314 | Projektion für UI/API, Team-Persistenz, `guildSnapshot` |
+| `factory/lib/guild/snapshot.mjs` | 317 | Projektion für UI/API, Team-Persistenz, `guildSnapshot` |
 | `factory/lib/guild/turn.mjs` | 68 | `recordGuildTurn` |
 | `factory/lib/guild/outjob.mjs` | 147 | Outjob-Texte, LLM-Aufruf, `atomizeGoal` |
 
@@ -478,7 +479,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 
 | `factory/lib/orchestrator.mjs` | 40 | Fassade: Hooks setzen, 34 Namen halten |
 | `factory/lib/orchestrator/state.mjs` | 19 | geteilter Zustand (`state`, `work`) |
-| `factory/lib/orchestrator/init.mjs` | 158 | Start: Integritaet, Katalog, Rollen, Crash-Sweep, Wiederaufnahme |
+| `factory/lib/orchestrator/init.mjs` | 104 | Start: Integritaet, Katalog, Rollen, Crash-Sweep; die Wiederaufnahme selbst liegt in `restart.mjs` |
 | `factory/lib/orchestrator/tick.mjs` | 71 | Heartbeat: Keepalive, Missions-/Release-Advance, Reconciler |
 | `factory/lib/orchestrator/lifecycle.mjs` | 28 | `status()`-Wrapper und `shutdown()` |
 | `factory/lib/orchestrator/pool.mjs` | 206 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
@@ -509,7 +510,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/setup.mjs` | 201 | Workspace, Vertrag, Rolle, Agent, Arbeitsbaum-Bindung, Start-Traces |
 | `factory/lib/orchestrator/turn/route.mjs` | 150 | Routenwahl, Route-Kette, harter Kontextdeckel |
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
-| `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
+| `factory/lib/orchestrator/turn/budget.mjs` | 204 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 246 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 235 | Manager-Entscheid, terminaler Zustand |

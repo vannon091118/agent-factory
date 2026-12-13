@@ -216,6 +216,14 @@ export const EXPECTED = {
   // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 37 mit eigenem n).
   // 11.12.2026: +2 — n=36 gegen n=37 und `stableFrom` gegen die Audit-Datei.
   analyticsRisk: 23,
+  // CVaR gegen zwei Baselines: Mittel alle Episoden, Mittel nur Erfolge, CVaR.
+  rankingQualityRisk: 10,
+  // Streuung je Versuch: gleiches Mittel, kippende Rangfolge, Fallback.
+  rankingCostRisk: 11,
+  // CUSUM: Alarm nach n, Deeskalation nach m, kein Lauf ohne Ende.
+  analyticsCusum: 11,
+  // Atome nur vollstaendig, Gamma null statt 0, Ranking ignoriert Gamma.
+  contextGammaGuard: 8,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -355,6 +363,15 @@ export const EXPECTED = {
   // Echter Lauf gegen einen echten Provider. Ohne Schluessel meldet die Suite
   // `NOT_RUN` mit Grund; dann ist der Lauf `incomplete`, nicht gruen.
   e2eLive: 10,
+  // 0.0.17: Wiederaufnahme nach Neustart — Setup/Exchange, waiting, Limit,
+  // fail-closed (Freigaben, Workspace, Revision, Mission), Sperre, echter
+  // Datenbank-Neustart und die Ledger-Zeilen. Erwartung vor dem Lauf
+  // aufgeschrieben, nicht aus der Ausgabe abgeschrieben.
+  restartResume: 18,
+  // 0.0.17: letzter Lauf — Quelle, Versuche, Fehlerklasse, Dateien, fehlender
+  // und unlesbarer Lauf, eigener Versuch, Route. Derselbe Leser fuer Route,
+  // Werkzeug und Startkontext.
+  lastRun: 13,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -674,6 +691,15 @@ export const NATIVE_SUITES = [
   { key: 'analyticsRisk', script: 'analytics-risk.mjs', expected: EXPECTED.analyticsRisk, timeoutMs: 60000, estMs: 200, gate: true },
   // Tail-Beweis: CVaR gegen Median, Wilson gegen rohe Quote, gemischter Tail.
   { key: 'analyticsTail', script: 'analytics-tail.mjs', expected: EXPECTED.analyticsTail, timeoutMs: 60000, estMs: 250, gate: true },
+  // Drei Baselines auf demselben Datensatz; CVaR und Mittel duerfen dieselbe
+  // Rangfolge ergeben, die Erfolgs-Baseline darf sie nicht heimlich drehen.
+  { key: 'rankingQualityRisk', script: 'ranking-quality-risk.mjs', expected: EXPECTED.rankingQualityRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // Kostenrisiko: gleiches Mittel, verschiedene Streuung, kippende Rangfolge.
+  { key: 'rankingCostRisk', script: 'ranking-cost-risk.mjs', expected: EXPECTED.rankingCostRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // CUSUM als reine Funktion, verdrahtet an ESCALATION.qualityDrop.
+  { key: 'analyticsCusum', script: 'analytics-cusum.mjs', expected: EXPECTED.analyticsCusum, timeoutMs: 60000, estMs: 200, gate: true },
+  // Atome: vollstaendig oder verworfen; Gamma bleibt aus der gewichteten Summe.
+  { key: 'contextGammaGuard', script: 'context-gamma-guard.mjs', expected: EXPECTED.contextGammaGuard, timeoutMs: 60000, estMs: 200, gate: true },
   // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
   // schreibt keine Overrides.
   { key: 'gammaCalibration', script: 'gamma-calibration.mjs', expected: EXPECTED.gammaCalibration, timeoutMs: 60000, estMs: 300, gate: true },
@@ -953,6 +979,12 @@ export const NATIVE_SUITES = [
   // `safeEnv` steht als Gate-Suite oben und laeuft ohne Daemon und Netz
   // (0,6 s gemessen); hier nicht ein zweites Mal registriert.
   { key: 'authRead', script: 'auth-read-default.mjs', expected: EXPECTED.authRead, timeoutMs: 120000, estMs: 10102 },
+  // 0.0.17: Der Wiederaufnahme-Lauf ist ein Startpfad, kein Skript. Gate, weil
+  // ein Neustart ohne Fortsetzung genau der Fehler ist, den er behebt.
+  { key: 'restartResume', script: 'restart-resume.mjs', expected: EXPECTED.restartResume, timeoutMs: 120000, estMs: 800, gate: true },
+  // 0.0.17: Der letzte Lauf ist nur eine Faehigkeit, wenn Route und Kontext ihn
+  // wirklich lesen; die Suite prueft beide Wege gegen dieselbe Quelle.
+  { key: 'lastRun', script: 'last-run.mjs', expected: EXPECTED.lastRun, timeoutMs: 120000, estMs: 4000, gate: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

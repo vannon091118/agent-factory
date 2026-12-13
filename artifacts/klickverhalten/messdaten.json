@@ -1,0 +1,740 @@
+{
+  "results": {
+    "klick-shinon": {
+      "label": "klick-shinon",
+      "name": "Shinon",
+      "perspective": "Die Orchestratorin",
+      "identName": "Shinon",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-shinon"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "orchestrator",
+      "selectedName": "SHINON",
+      "missingWall": 1
+    },
+    "klick-vannon": {
+      "label": "klick-vannon",
+      "name": "Vannon",
+      "perspective": "Der Solo Developer",
+      "identName": "Vannon",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-vannon"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "main",
+      "selectedName": "VANNON",
+      "missingWall": 1
+    },
+    "klick-lhytaria": {
+      "label": "klick-lhytaria",
+      "name": "Lhytaria",
+      "perspective": "Die Edit-Expertin",
+      "identName": "Lhytaria",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lhytaria"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "editor",
+      "selectedName": "LHYTARIA",
+      "missingWall": 1
+    },
+    "klick-lillith": {
+      "label": "klick-lillith",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "klick-jenova": {
+      "label": "klick-jenova",
+      "name": "Jenova",
+      "perspective": "Die Zeugin mit zwei Blicken",
+      "identName": "Jenova",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-jenova"
+      },
+      "photoMissing": 1,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "crosscheck",
+      "selectedName": "JENOVA",
+      "missingWall": 1
+    },
+    "pfeil-rechts-0": {
+      "label": "pfeil-rechts-0",
+      "name": "Shinon",
+      "perspective": "Die Orchestratorin",
+      "identName": "Shinon",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-shinon"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "orchestrator",
+      "selectedName": "SHINON",
+      "missingWall": 1
+    },
+    "pfeil-rechts-1": {
+      "label": "pfeil-rechts-1",
+      "name": "Vannon",
+      "perspective": "Der Solo Developer",
+      "identName": "Vannon",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-vannon"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "main",
+      "selectedName": "VANNON",
+      "missingWall": 1
+    },
+    "pfeil-rechts-2": {
+      "label": "pfeil-rechts-2",
+      "name": "Lhytaria",
+      "perspective": "Die Edit-Expertin",
+      "identName": "Lhytaria",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lhytaria"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "editor",
+      "selectedName": "LHYTARIA",
+      "missingWall": 1
+    },
+    "pfeil-rechts-3": {
+      "label": "pfeil-rechts-3",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "pfeil-rechts-4": {
+      "label": "pfeil-rechts-4",
+      "name": "Jenova",
+      "perspective": "Die Zeugin mit zwei Blicken",
+      "identName": "Jenova",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-jenova"
+      },
+      "photoMissing": 1,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "crosscheck",
+      "selectedName": "JENOVA",
+      "missingWall": 1
+    },
+    "pfeil-links-nachzyklus": {
+      "label": "pfeil-links",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "hover-jenova": {
+      "label": "hover-jenova",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "hover-jenova-detail": {
+      "missingWall": 1,
+      "poseBackground": "rgba(0, 0, 0, 0) linear-gradient(176deg, rgb(120, 200, 255) 0%, color(srgb 0.260941 0.388314 0.479059) 58%, rgb(20, 13, 9) 100%) repeat scroll 0% 0% / auto padding-box border-box"
+    },
+    "hover-shinon": {
+      "label": "hover-shinon",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "focus-tab": {
+      "focusVisibleCount": 0,
+      "focusRole": null,
+      "label": "focus-tab",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    },
+    "focus-tab-2": {
+      "focusVisibleCount": 0,
+      "label": "focus-tab-2",
+      "name": "Lillith",
+      "perspective": "The Evil Rein",
+      "identName": "Lillith",
+      "identRole": "Legacy-Systemauftrag",
+      "model": "— / kein Modell",
+      "zustand": "Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.",
+      "skills": [],
+      "stats": {
+        "Aufträge": "0",
+        "sauber": "nicht erfasst",
+        "gescheitert": "nicht erfasst",
+        "Identität": "legacy-lillith"
+      },
+      "photoMissing": 0,
+      "note": "Noch kein Skill im Pool. Arbeit fuellt ihn, nicht die Uhr.",
+      "selectedRole": "evil-twin",
+      "selectedName": "LILLITH",
+      "missingWall": 1
+    }
+  },
+  "imageRequests": [
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-hall.css",
+      "type": "stylesheet",
+      "method": "GET",
+      "t": 1796878076024
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/room-morning-stage.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076379
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-pendant.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076379
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-fern.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076380
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-papers.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076380
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-mug.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076380
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-toolbox.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076380
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-shinon.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878076380
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-runner.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077275
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-red-team.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077275
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-file-picker.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077275
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-compress.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077275
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-static-analyst.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077276
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-code-researcher.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077276
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-export-mapper.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077276
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-function-mapper.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077276
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-lillith.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077276
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-harden.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077279
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-department-manager.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077738
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-atomizer.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077739
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-team-lead.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077739
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/state-shinon-idle-cut.png",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878077740
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-photo.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-a.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-b.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-a.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-b.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-a.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-b.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-a.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-b.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878081232
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-photo.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878085255
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-photo.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878087598
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-photo.png?v=3",
+      "type": "image",
+      "method": "GET",
+      "t": 1796878089389
+    }
+  ],
+  "imageResponses": [
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-hall.css",
+      "status": 200,
+      "size": 12883,
+      "type": "stylesheet"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-pendant.png",
+      "status": 200,
+      "size": 27616,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-fern.png",
+      "status": 200,
+      "size": 68938,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/room-morning-stage.png",
+      "status": 200,
+      "size": 936605,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-papers.png",
+      "status": 200,
+      "size": 70858,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-toolbox.png",
+      "status": 200,
+      "size": 91579,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-shinon.png",
+      "status": 200,
+      "size": 84780,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/prop-mug.png",
+      "status": 200,
+      "size": 70495,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-export-mapper.png",
+      "status": 200,
+      "size": 85258,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-function-mapper.png",
+      "status": 200,
+      "size": 91328,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-static-analyst.png",
+      "status": 200,
+      "size": 82143,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-file-picker.png",
+      "status": 200,
+      "size": 92433,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-runner.png",
+      "status": 200,
+      "size": 93595,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-compress.png",
+      "status": 200,
+      "size": 98796,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-red-team.png",
+      "status": 200,
+      "size": 77422,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-harden.png",
+      "status": 200,
+      "size": 97742,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-code-researcher.png",
+      "status": 200,
+      "size": 92780,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-lillith.png",
+      "status": 200,
+      "size": 94483,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-department-manager.png",
+      "status": 200,
+      "size": 90477,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-atomizer.png",
+      "status": 200,
+      "size": 85737,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/agent-team-lead.png",
+      "status": 200,
+      "size": 95088,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/state-shinon-idle-cut.png",
+      "status": 200,
+      "size": 37727,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-a.png?v=3",
+      "status": 200,
+      "size": 83024,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-a.png?v=3",
+      "status": 200,
+      "size": 51108,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-b.png?v=3",
+      "status": 200,
+      "size": 55362,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-b.png?v=3",
+      "status": 200,
+      "size": 53585,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-shinon-photo.png?v=3",
+      "status": 200,
+      "size": 703952,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-a.png?v=3",
+      "status": 200,
+      "size": 44371,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-b.png?v=3",
+      "status": 200,
+      "size": 60439,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-a.png?v=3",
+      "status": 200,
+      "size": 36805,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-b.png?v=3",
+      "status": 200,
+      "size": 53905,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-vannon-photo.png?v=3",
+      "status": 200,
+      "size": 546456,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lhytaria-photo.png?v=3",
+      "status": 200,
+      "size": 662299,
+      "type": "image"
+    },
+    {
+      "url": "http://127.0.0.1:7717/ui/guild-lillith-photo.png?v=3",
+      "status": 200,
+      "size": 787108,
+      "type": "image"
+    }
+  ],
+  "failedRequests": [],
+  "consoleMsgs": []
+}
